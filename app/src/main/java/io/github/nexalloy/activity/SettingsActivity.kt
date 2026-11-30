@@ -14,6 +14,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,7 +55,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -336,9 +338,6 @@ private fun SettingsHomeScreen(
     val moduleActivated = moduleStatus == ModuleStatus.Activated
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val listState = rememberLazyListState()
-    // App rows load in above the footer once the service answers, and the list would keep
-    // the footer anchored in view, so return to the top whenever the status changes.
-    LaunchedEffect(moduleStatus) { listState.scrollToItem(0) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
 
@@ -440,134 +439,142 @@ private fun SettingsHomeScreen(
             )
         },
     ) { innerPadding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        AnimatedVisibility(
+            // The list waits for the service so the footer never shows alone and
+            // the app rows never pop in above it.
+            visible = moduleStatus != ModuleStatus.Checking,
+            enter = fadeIn(),
+            exit = fadeOut(),
         ) {
-            when (moduleStatus) {
-                ModuleStatus.Checking -> Unit
-                ModuleStatus.Inactive -> {
-                    item(key = "status_inactive") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            ),
-                            shape = RoundedCornerShape(20.dp),
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = stringResource(R.string.module_not_activated_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = stringResource(R.string.module_not_activated_summary),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                    }
-                }
-                ModuleStatus.Activated -> {
-                    if (installedApps.isNotEmpty()) {
-                        item(key = "installed_header") {
-                            SectionLabel(stringResource(R.string.settings_installed_apps))
-                        }
-                        items(installedApps, key = { it.info.packageName }) { row ->
-                            AppCard(row = row, onClick = { onOpenApp(row.info) })
-                        }
-                    }
-
-                    if (uninstalledApps.isNotEmpty()) {
-                        item(key = "uninstalled_toggle") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { showUninstalled = !showUninstalled }
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (moduleStatus) {
+                    ModuleStatus.Checking -> Unit
+                    ModuleStatus.Inactive -> {
+                        item(key = "status_inactive") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                ),
+                                shape = RoundedCornerShape(20.dp),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.settings_other_supported_apps, uninstalledApps.size),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    imageVector = if (showUninstalled) NexIcons.ExpandLess else NexIcons.ExpandMore,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.module_not_activated_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.module_not_activated_summary),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
                             }
                         }
-                        if (showUninstalled) {
-                            items(uninstalledApps, key = { it.info.packageName }) { row ->
+                    }
+                    ModuleStatus.Activated -> {
+                        if (installedApps.isNotEmpty()) {
+                            item(key = "installed_header") {
+                                SectionLabel(stringResource(R.string.settings_installed_apps))
+                            }
+                            items(installedApps, key = { it.info.packageName }) { row ->
                                 AppCard(row = row, onClick = { onOpenApp(row.info) })
                             }
                         }
+
+                        if (uninstalledApps.isNotEmpty()) {
+                            item(key = "uninstalled_toggle") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { showUninstalled = !showUninstalled }
+                                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_other_supported_apps, uninstalledApps.size),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        imageVector = if (showUninstalled) NexIcons.ExpandLess else NexIcons.ExpandMore,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (showUninstalled) {
+                                items(uninstalledApps, key = { it.info.packageName }) { row ->
+                                    AppCard(row = row, onClick = { onOpenApp(row.info) })
+                                }
+                            }
+                        }
                     }
                 }
-            }
 
-            item(key = "footer_header") {
-                SectionLabel(stringResource(R.string.settings_module_info))
-            }
-
-            item(key = "footer_card") {
-                val buildAge = remember {
-                    DateUtils.getRelativeTimeSpanString(BuildConfig.COMMIT_DATE * 1000).toString()
+                item(key = "footer_header") {
+                    SectionLabel(stringResource(R.string.settings_module_info))
                 }
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column {
-                        InfoRow(
-                            title = stringResource(R.string.check_for_update_title),
-                            subtitle = "${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT_HASH}) · ${BuildConfig.BUILD_TYPE} · $buildAge",
-                            onClick = onCheckForUpdate,
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                        InfoRow(
-                            title = stringResource(R.string.faq_title),
-                            subtitle = stringResource(R.string.settings_faq_summary),
-                            onClick = { onOpenUrl("https://github.com/NexAlloy/NexAlloy/wiki/Frequently-Asked-Questions") },
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                        InfoRow(
-                            title = stringResource(R.string.morphe_settings),
-                            subtitle = stringResource(R.string.settings_morphe_summary),
-                            onClick = { onOpenUrl("https://morphe.software") },
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                        InfoRow(
-                            title = stringResource(R.string.open_source_license),
-                            subtitle = stringResource(R.string.settings_licenses_summary),
-                            onClick = { showLicenses = true },
-                        )
+
+                item(key = "footer_card") {
+                    val buildAge = remember {
+                        DateUtils.getRelativeTimeSpanString(BuildConfig.COMMIT_DATE * 1000).toString()
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Column {
+                            InfoRow(
+                                title = stringResource(R.string.check_for_update_title),
+                                subtitle = "${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT_HASH}) · ${BuildConfig.BUILD_TYPE} · $buildAge",
+                                onClick = onCheckForUpdate,
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                            InfoRow(
+                                title = stringResource(R.string.faq_title),
+                                subtitle = stringResource(R.string.settings_faq_summary),
+                                onClick = { onOpenUrl("https://github.com/NexAlloy/NexAlloy/wiki/Frequently-Asked-Questions") },
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                            InfoRow(
+                                title = stringResource(R.string.morphe_settings),
+                                subtitle = stringResource(R.string.settings_morphe_summary),
+                                onClick = { onOpenUrl("https://morphe.software") },
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                            InfoRow(
+                                title = stringResource(R.string.open_source_license),
+                                subtitle = stringResource(R.string.settings_licenses_summary),
+                                onClick = { showLicenses = true },
+                            )
+                        }
                     }
                 }
-            }
 
-            item(key = "slogan") {
-                Text(
-                    text = stringResource(R.string.slogan_summary),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                )
-            }
+                item(key = "slogan") {
+                    Text(
+                        text = stringResource(R.string.slogan_summary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    )
+                }
 
-            item(key = "bottom_spacer") {
-                Spacer(Modifier.height(16.dp))
+                item(key = "bottom_spacer") {
+                    Spacer(Modifier.height(16.dp))
+                }
             }
         }
     }
