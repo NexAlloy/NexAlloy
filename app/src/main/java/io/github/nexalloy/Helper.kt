@@ -183,7 +183,11 @@ fun Context.addModuleAssets() {
     resources.assets.callMethod("addAssetPath", moduleFile.path)
 }
 
-fun injectHostClassLoaderToSelf(self: ClassLoader, host: ClassLoader) {
+fun injectHostClassLoaderToSelf(
+    self: ClassLoader,
+    host: ClassLoader,
+    loadExtensionClass: (String) -> Class<*>? = { null },
+) {
     val findClassMethod =
         XposedHelpers.findMethodExact(ClassLoader::class.java, "findClass", String::class.java)
     self.setObjectField("parent", object : ClassLoader(self.parent) {
@@ -217,7 +221,7 @@ fun injectHostClassLoaderToSelf(self: ClassLoader, host: ClassLoader) {
             }
 
             try {
-                return host.loadClass(name)
+                return loadExtensionClass(name) ?: host.loadClass(name)
             } catch (_: ClassNotFoundException) {
             }
 

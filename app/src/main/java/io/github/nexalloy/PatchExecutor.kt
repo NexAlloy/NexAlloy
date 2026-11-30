@@ -177,9 +177,7 @@ class PatchExecutor(
     }
 
     fun applyPatches(patches: Array<Patch>) {
-        this.patches = patches.filter { hook ->
-            patchPreferences?.getBoolean(hook.name, hook.use) ?: hook.use
-        }.toTypedArray()
+        this.patches = patches.filter(::isPatchEnabled).toTypedArray()
         val t = measureTimeMillis {
             try {
                 loadCacheIfValid()
@@ -201,6 +199,9 @@ class PatchExecutor(
         }
         Logger.printDebug { "${lpparam.packageName} handleLoadPackage: ${t}ms" }
     }
+
+    fun isPatchEnabled(patch: Patch): Boolean =
+        patchPreferences?.getBoolean(patch.name, patch.use) ?: patch.use
 
     @Suppress("UNCHECKED_CAST")
     private fun loadCacheIfValid() {

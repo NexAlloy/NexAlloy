@@ -77,6 +77,6 @@ class ApkContext(apkPath: String) : Closeable {
             EnumSet.of(AppAttribute.VERSION_NAME),
             JadxSecurity(JadxSecurityFlag.none())
         )
-        return AppVersion(manifest.parse().versionName!!.removeSuffix("-SECONDARY"))
+        return AppVersion(manifest.parse().versionName!!.substringBefore('-'))
     }
 }

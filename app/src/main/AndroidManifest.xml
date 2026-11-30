@@ -17,6 +17,7 @@
         <package android:name="com.instagram.barcelona" />
         <package android:name="com.strava" />
         <package android:name="com.alltrails.alltrails" />
+        <package android:name="com.twitter.android" />
     </queries>
 
     <application

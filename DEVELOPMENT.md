@@ -18,6 +18,7 @@ Patches adhere to a specific structure:
 -   **Upstream patches:** [Morphe patch sources](morphe-patches/patches/src/main/kotlin/app/morphe/patches)
 
 The Morphe submodule provides upstream patch sources and shared extension code.
+The [Piko submodule](piko) provides the current X extension, and [Piko Patches Library](piko-patches-library) provides the shared settings UI. NexAlloy compiles the upstream NewX Activity and registry from source, and adapts the entry and Activity launcher for Xposed. Port current X patches from [Piko NewX](piko/patches/src/main/kotlin/app/crimera/patches/newx) into [NexAlloy NewX](app/src/main/java/io/github/nexalloy/morphe/newx), following the upstream patch directories and filenames. Keep runtime matchers in each package's `Fingerprints.kt` for test discovery.
 
 ### Contoso Patch Example
 
@@ -142,10 +143,12 @@ Shared extension code lives in [morphe-patches/extensions](morphe-patches/extens
 ## Unit Testing
 
 Place original APKs in `app/binaries/` and prefix their filenames with the
-package name. The fingerprint test runner supports YouTube
-(`com.google.android.youtube`), YouTube Music
-(`com.google.android.apps.youtube.music`), and Reddit
-(`com.reddit.frontpage`). See [FingerprintsKtTest.kt](app/src/test/java/io/github/nexalloy/FingerprintsKtTest.kt).
+package name. The fingerprint test runner supports
+YouTube (`com.google.android.youtube`),
+YouTube Music (`com.google.android.apps.youtube.music`),
+Reddit (`com.reddit.frontpage`),
+X (`com.twitter.android`).
+See [FingerprintsKtTest.kt](app/src/test/java/io/github/nexalloy/FingerprintsKtTest.kt).
 
 ```sh
 ./gradlew :app:testDebugUnitTest --tests io.github.nexalloy.FingerprintsKtTest

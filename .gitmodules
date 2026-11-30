@@ -6,3 +6,11 @@
 	path = morphe-patches-library
 	url = https://github.com/NexAlloy/morphe-patches-library
 	branch = nexalloy
+[submodule "piko"]
+	path = piko
+	url = https://github.com/crimera/piko.git
+	branch = dev
+[submodule "piko-patches-library"]
+	path = piko-patches-library
+	url = https://github.com/crimera/piko-patches-library.git
+	branch = dev

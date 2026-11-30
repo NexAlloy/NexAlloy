@@ -98,6 +98,18 @@
 ### AllTrails
 - Enable Peak membership
 
+### X
+
+Support 12.46.1-prod.01
+
+- Filter promoted posts and modules
+- Hide Who to follow recommendations
+- Show sensitive media
+- Open canonical URLs
+- Hide Premium upsells
+- Customize the sharing domain and remove tracking parameters from shared links
+- Customize the navigation drawer
+
 ## Supports
 [![Discord Server](https://img.shields.io/badge/Join-Discord-5865F2.svg?logo=discord)](https://discord.gg/QWUrAA2mKq)  
 [![FAQ](https://img.shields.io/badge/Read-FAQ-orange.svg?logo=github)](https://github.com/NexAlloy/NexAlloy/wiki/Frequently-Asked-Questions)  
@@ -108,3 +120,4 @@ or [Create an issue](https://github.com/NexAlloy/NexAlloy/issues/new/choose)
 [DexKit](https://luckypray.org/DexKit/en/): a high-performance dex runtime parsing library.  
 [Morphe](https://morphe.software): Transform Your Android Apps  
 [ReVanced](https://revanced.app): Continuing the legacy of Vanced at [revanced.app](https://revanced.app)
+[Piko](https://github.com/crimera/piko): X patches

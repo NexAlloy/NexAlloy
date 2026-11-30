@@ -35,4 +35,5 @@ android {
 
 rootProject.name = "NexAlloy"
 include(":app")
+include(":piko-extension")
 include(":stub")

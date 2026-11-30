@@ -31,6 +31,7 @@ containing folder:
 | `com.google.android.youtube` | YouTube |
 | `com.google.android.apps.youtube.music` | YouTube Music |
 | `com.reddit.frontpage` | Reddit |
+| `com.twitter.android` | X |
 
 Use descriptive names such as `<package>-<versionName>-<versionCode>.apk`. Only the package prefix is required for routing. Renaming
 a file cannot add support for an application absent from the routing table.
