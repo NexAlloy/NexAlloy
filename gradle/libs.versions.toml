@@ -1,5 +1,8 @@
 [versions]
 agp = "9.4.1"
+kotlin = "2.4.20"
+compose-bom = "2026.06.01"
+activity-compose = "1.13.0"
 dexkit = "2.3.0"
 xposed = "82"
 libxposed = "102.0.0"
@@ -41,9 +44,15 @@ androidx-javascriptengine = { module = "androidx.javascriptengine:javascriptengi
 collections4 = { module = "org.apache.commons:commons-collections4", version.ref = "collections4" }
 lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "lang3" }
 hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenapibypass" }
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
+compose-ui = { group = "androidx.compose.ui", name = "ui" }
+compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 
 protobuf = { id = "com.google.protobuf", version.ref = "protobuf" }

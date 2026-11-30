@@ -158,7 +158,7 @@ class PatchExecutor(
     override val classLoader = lpparam.classLoader
 
     /**
-     * @see io.github.nexalloy.activity.AppPatchSettingsActivity.AppPatchSettingsFragment.onCreate
+     * @see io.github.nexalloy.activity.readSettingsState
      * */
     private val patchPreferences = xposed.getRemotePreferences(lpparam.packageName)
 

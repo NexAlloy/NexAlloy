@@ -6,7 +6,6 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <uses-permission android:name="android.permission.VIBRATE" />
 
     <queries>
         <package android:name="com.google.android.youtube" />
@@ -72,7 +71,8 @@
             android:name=".activity.AppPatchSettingsActivity"
             android:exported="false"
             android:parentActivityName=".activity.SettingsActivity"
-            android:theme="@style/SettingsTheme" />
+            android:theme="@style/SettingsTheme"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".activity.UpdateInstallActivity"

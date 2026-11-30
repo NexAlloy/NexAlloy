@@ -9,6 +9,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.protobuf)
 }
 
@@ -61,7 +62,10 @@ android {
             }
         }
     }
-    buildFeatures.buildConfig = true
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -172,6 +176,8 @@ dependencies {
     debugImplementation(kotlin("reflect"))
     compileOnly(libs.xposed)
     compileOnly(libs.libxposed.api)
+    testImplementation(libs.xposed)
+    testImplementation(libs.libxposed.api)
     implementation(libs.libxposed.service)
 //    implementation(project(":extensions"))
     compileOnly(project(":stub"))
@@ -180,6 +186,11 @@ dependencies {
     implementation(libs.collections4)
     implementation(libs.lang3)
     implementation(libs.hiddenapibypass)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
 }
 
 protobuf {
