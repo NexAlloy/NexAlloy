@@ -1,21 +1,78 @@
-@file:Suppress("DEPRECATION")
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package io.github.nexalloy.activity
 
-import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.preference.Preference
-import android.preference.PreferenceCategory
-import android.preference.PreferenceFragment
+import android.os.Handler
+import android.os.Looper
 import android.text.format.DateUtils
-import android.view.Menu
-import android.view.MenuItem
-import android.window.OnBackInvokedDispatcher
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
 import app.morphe.extension.shared.Utils
 import app.morphe.extension.shared.settings.preference.about.MorpheAboutPreference
 import io.github.libxposed.service.XposedService
@@ -28,32 +85,111 @@ import io.github.nexalloy.common.CHECK_BETA_UPDATES
 import io.github.nexalloy.common.UpdateChecker
 import kotlin.system.exitProcess
 
-class SettingsActivity : Activity(), SettingApplication.ServiceStateListener {
+private data class LicenseEntry(val title: String, val summary: String, val url: String)
 
-    private var mService: XposedService? = null
+private val openSourceLicenses = listOf(
+    LicenseEntry("Morphe Patches", "GNU General Public License v3.0", "https://github.com/MorpheApp/morphe-patches"),
+    LicenseEntry("hoodles Morphe Patches", "GNU General Public License v3.0", "https://github.com/hoo-dles/morphe-patches"),
+    LicenseEntry("Morphe Patcher", "GNU General Public License v3.0", "https://github.com/MorpheApp/morphe-patcher"),
+    LicenseEntry("ReVanced Patches", "GNU General Public License v3.0", "https://github.com/revanced/revanced-patches"),
+    LicenseEntry("DexKit", "LGPL-3.0 license, LuckyPray", "https://github.com/LuckyPray/DexKit"),
+    LicenseEntry("Kotlin", "Apache License 2.0, Kotlin Team", "https://kotlinlang.org/"),
+    LicenseEntry("Gson", "Apache License 2.0, Copyright 2008 Google Inc.", "https://github.com/google/gson/"),
+    LicenseEntry("Fuel", "MIT License, Copyright (c) 2020 Kittinun Vantasin", "https://github.com/kittinunf/fuel"),
+    LicenseEntry("LSPosed", "GNU General Public License v3.0, Copyright (C) 2021 LSPosed Contributors", "https://github.com/LSPosed/LSPosed"),
+)
+
+private data class AppRowModel(
+    val info: AppPatchInfo,
+    val installed: Boolean,
+    val inScope: Boolean,
+    val versionName: String?,
+    val icon: ImageBitmap?,
+    val activePatches: Int,
+    val totalPatches: Int,
+)
+
+private enum class ModuleStatus {
+    Checking,
+    Activated,
+    Inactive,
+}
+
+private const val SERVICE_BIND_GRACE_MS = 350L
+
+class SettingsActivity : ComponentActivity(), SettingApplication.ServiceStateListener {
+
+    private var mService by mutableStateOf<XposedService?>(null)
+    private var moduleStatus by mutableStateOf(ModuleStatus.Checking)
+    private var enabledScope by mutableStateOf<Set<String>?>(null)
+    private var disableAutoCheck by mutableStateOf(false)
+    private var checkBetaUpdates by mutableStateOf(false)
+    private var hideLauncherIcon by mutableStateOf(false)
+    private var refreshTick by mutableIntStateOf(0)
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val inactiveTimeout = Runnable {
+        if (moduleStatus == ModuleStatus.Checking) {
+            moduleStatus = ModuleStatus.Inactive
+        }
+    }
+
+    private var autoUpdateChecked = false
     private lateinit var aboutPreference: MorpheAboutPreference
+    private lateinit var updateDownload: UpdateDownload
+    private val updateChecker = UpdateChecker(
+        onUpdateAvailable = { release, versionName, betaUpdates, startImmediately ->
+            updateDownload.show(release, versionName, betaUpdates, startImmediately)
+        }
+    ) {
+        mService?.getRemotePreferences("prefs")?.getBoolean(CHECK_BETA_UPDATES, false) ?: false
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                OnBackInvokedDispatcher.PRIORITY_DEFAULT
-            ) {
-                onBackPressed()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                finishAndRemoveTask()
+                exitProcess(0)
             }
-        }
-        setContentView(R.layout.activity_settings)
-        actionBar?.setDisplayShowHomeEnabled(true)
+        })
 
         Utils.setContext(this)
+        updateChecker.setActivity(this)
+        updateDownload = UpdateDownload(this)
+        @Suppress("DEPRECATION")
         aboutPreference = MorpheAboutPreference(this).apply {
             setTitle(R.string.about_title)
         }
+        hideLauncherIcon = isLauncherIconHidden()
+        SettingApplication.mService?.let(::applyServiceState)
+            ?: mainHandler.postDelayed(inactiveTimeout, SERVICE_BIND_GRACE_MS)
 
-        if (savedInstanceState != null) return
-
-        fragmentManager.beginTransaction().replace(R.id.settings_container, SettingsFragment())
-            .commit()
+        setContent {
+            NexAlloyTheme {
+                SettingsHomeScreen(
+                    moduleStatus = moduleStatus,
+                    service = mService,
+                    enabledScope = enabledScope,
+                    refreshTick = refreshTick,
+                    hideLauncherIcon = hideLauncherIcon,
+                    disableAutoCheck = disableAutoCheck,
+                    checkBetaUpdates = checkBetaUpdates,
+                    onToggleHideIcon = ::toggleLauncherIcon,
+                    onToggleDisableAutoCheck = { toggleModulePref("disable_auto_check_update", !disableAutoCheck) },
+                    onToggleBetaUpdates = { toggleModulePref(CHECK_BETA_UPDATES, !checkBetaUpdates) },
+                    onCheckForUpdate = { updateChecker.checkUpdate(silent = false) },
+                    onOpenAbout = {
+                        @Suppress("DEPRECATION")
+                        aboutPreference.onPreferenceClickListener?.onPreferenceClick(aboutPreference)
+                    },
+                    onOpenUrl = ::openUrl,
+                    onOpenApp = ::openAppSettings,
+                )
+            }
+        }
     }
 
     override fun onStart() {
@@ -61,9 +197,30 @@ class SettingsActivity : Activity(), SettingApplication.ServiceStateListener {
         SettingApplication.addServiceStateListener(this, true)
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateDownload.resume()
+        refreshTick++
+        val currentIntent = intent
+        if (currentIntent.action == ACTION_CHECK_MODULE_UPDATE) {
+            currentIntent.action = null
+            autoUpdateChecked = true
+            updateChecker.checkUpdate(
+                silent = false,
+                requestedBetaUpdates = currentIntent.getBooleanExtra(CHECK_BETA_UPDATES, false),
+                startImmediately = currentIntent.component?.className == UPDATE_SETTINGS_ALIAS
+            )
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+    }
+
+    override fun onPause() {
+        updateDownload.pause()
+        super.onPause()
     }
 
     override fun onStop() {
@@ -71,243 +228,520 @@ class SettingsActivity : Activity(), SettingApplication.ServiceStateListener {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(inactiveTimeout)
+        updateDownload.close()
+        super.onDestroy()
+    }
+
     override fun onServiceStateChanged(service: XposedService?) {
+        runOnUiThread {
+            applyServiceState(service)
+        }
+    }
+
+    private fun applyServiceState(service: XposedService?) {
         mService = service
-        runOnUiThread { invalidateOptionsMenu() }
+        if (service == null) {
+            enabledScope = null
+            if (moduleStatus == ModuleStatus.Activated) {
+                moduleStatus = ModuleStatus.Inactive
+            }
+            refreshTick++
+            return
+        }
+
+        mainHandler.removeCallbacks(inactiveTimeout)
+        val activated = runCatching {
+            val prefs = service.getRemotePreferences("prefs")
+            service.apiVersion
+            disableAutoCheck = prefs.getBoolean("disable_auto_check_update", false)
+            checkBetaUpdates = prefs.getBoolean(CHECK_BETA_UPDATES, false)
+            enabledScope = runCatching { service.scope.toSet() }.getOrNull()
+            true
+        }.getOrDefault(false)
+
+        if (!activated) {
+            enabledScope = null
+        }
+        moduleStatus = if (activated) ModuleStatus.Activated else ModuleStatus.Inactive
+        refreshTick++
+
+        if (activated && !autoUpdateChecked && intent.action != ACTION_CHECK_MODULE_UPDATE) {
+            autoUpdateChecked = true
+            updateChecker.autoCheckUpdate()
+        }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.xp_settings_menu, menu)
-        menu.findItem(R.id.menu_disable_auto_check).isVisible = false
-        menu.findItem(R.id.menu_check_beta_updates).isVisible = false
-        return true
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+    private fun isLauncherIconHidden(): Boolean {
         val aliasName = ComponentName(this, SettingsActivity::class.java.name + "Alias")
-        menu.findItem(R.id.menu_hide_icon).isChecked =
-            packageManager.getComponentEnabledSetting(aliasName) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-
-        val menuDisableAutoCheck = menu.findItem(R.id.menu_disable_auto_check)
-        val menuCheckBetaUpdates = menu.findItem(R.id.menu_check_beta_updates)
-        try {
-            val prefs = mService!!.getRemotePreferences("prefs")
-            menuDisableAutoCheck.isChecked =
-                prefs.getBoolean("disable_auto_check_update", false)
-            menuDisableAutoCheck.isVisible = true
-            menuCheckBetaUpdates.isChecked = prefs.getBoolean(CHECK_BETA_UPDATES, false)
-            menuCheckBetaUpdates.isVisible = true
-        } catch (_: Throwable) {
-            menuDisableAutoCheck.isVisible = false
-            menuCheckBetaUpdates.isVisible = false
-        }
-        return true
+        return packageManager.getComponentEnabledSetting(aliasName) ==
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            R.id.menu_about -> {
-                aboutPreference.onPreferenceClickListener?.onPreferenceClick(aboutPreference)
-                true
-            }
-
-            R.id.menu_hide_icon -> {
-                val newChecked = !item.isChecked
-                item.isChecked = newChecked
-                val aliasName = ComponentName(this, SettingsActivity::class.java.name + "Alias")
-                val status = if (newChecked) PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                packageManager.setComponentEnabledSetting(
-                    aliasName,
-                    status,
-                    PackageManager.DONT_KILL_APP
-                )
-                true
-            }
-
-            R.id.menu_disable_auto_check, R.id.menu_check_beta_updates -> {
-                val newChecked = !item.isChecked
-                item.isChecked = newChecked
-                val key = if (item.itemId == R.id.menu_check_beta_updates) CHECK_BETA_UPDATES
-                else "disable_auto_check_update"
-                mService!!.getRemotePreferences("prefs")
-                    .edit().putBoolean(key, newChecked).apply()
-                true
-            }
-
-            else -> super.onOptionsItemSelected(item)
+    private fun toggleLauncherIcon() {
+        val newHidden = !hideLauncherIcon
+        hideLauncherIcon = newHidden
+        val aliasName = ComponentName(this, SettingsActivity::class.java.name + "Alias")
+        val status = if (newHidden) {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         }
+        packageManager.setComponentEnabledSetting(aliasName, status, PackageManager.DONT_KILL_APP)
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        finishAndRemoveTask()
-        exitProcess(0)
+    private fun toggleModulePref(key: String, newValue: Boolean) {
+        val prefs = mService?.let { runCatching { it.getRemotePreferences("prefs") }.getOrNull() } ?: return
+        prefs.edit().putBoolean(key, newValue).apply()
+        if (key == CHECK_BETA_UPDATES) checkBetaUpdates = newValue
+        else disableAutoCheck = newValue
     }
 
-    @Suppress("OVERRIDE_DEPRECATION")
-    class SettingsFragment : PreferenceFragment(), SettingApplication.ServiceStateListener {
-        private var mService: XposedService? = null
-        private var autoUpdateChecked = false
-        private lateinit var updateDownload: UpdateDownload
-        private val updateChecker = UpdateChecker(onUpdateAvailable = { release, versionName, betaUpdates, startImmediately ->
-            updateDownload.show(release, versionName, betaUpdates, startImmediately)
-        }) {
-            mService?.getRemotePreferences("prefs")?.getBoolean(CHECK_BETA_UPDATES, false) ?: false
-        }
+    private fun openUrl(url: String) {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
 
-        private var offPreference: Preference? = null
-        private var onCategory: PreferenceCategory? = null
-
-        fun AppPatchInfo.getPreference(): Preference {
-            return Preference(context).apply {
-                title = appName
-                key = appName
-                intent = Intent(context, AppPatchSettingsActivity::class.java).apply {
-                    putExtra(AppPatchSettingsActivity.ARGUMENT_APP_NAME, appName)
-                }
+    private fun openAppSettings(appPatchInfo: AppPatchInfo) {
+        val inScope = enabledScope == null || appPatchInfo.packageName in enabledScope!!
+        startActivity(
+            Intent(this, AppPatchSettingsActivity::class.java).apply {
+                putExtra(AppPatchSettingsActivity.ARGUMENT_APP_NAME, appPatchInfo.appName)
+                putExtra(AppPatchSettingsActivity.ARGUMENT_IN_SCOPE, inScope)
             }
-        }
+        )
+    }
+}
 
-        @Deprecated("Deprecated in Java")
-        override fun onCreate(savedInstanceState: Bundle?) {
-            super.onCreate(savedInstanceState)
-            updateChecker.setActivity(activity)
-            updateDownload = UpdateDownload(activity)
+@Composable
+private fun SettingsHomeScreen(
+    moduleStatus: ModuleStatus,
+    service: XposedService?,
+    enabledScope: Set<String>?,
+    refreshTick: Int,
+    hideLauncherIcon: Boolean,
+    disableAutoCheck: Boolean,
+    checkBetaUpdates: Boolean,
+    onToggleHideIcon: () -> Unit,
+    onToggleDisableAutoCheck: () -> Unit,
+    onToggleBetaUpdates: () -> Unit,
+    onCheckForUpdate: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onOpenApp: (AppPatchInfo) -> Unit,
+) {
+    val context = LocalContext.current
+    val moduleActivated = moduleStatus == ModuleStatus.Activated
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
 
-            val rootScreen = preferenceManager.createPreferenceScreen(context)
-            preferenceScreen = rootScreen
-
-            Preference(context).apply {
-                setSummary(R.string.slogan_summary)
-                isEnabled = false
-                rootScreen.addPreference(this)
-            }
-
-            Utils.setContext(context)
-
-            Preference(context).apply {
-                summary =
-                    "This app uses code from Morphe. To learn more, visit https://morphe.software"
-                intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://morphe.software"))
-                rootScreen.addPreference(this)
-            }
-
-            Preference(context).apply {
-                setTitle(R.string.faq_title)
-                intent = Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse("https://github.com/NexAlloy/NexAlloy/wiki/Frequently-Asked-Questions")
-                )
-                rootScreen.addPreference(this)
-            }
-
-            addPreferencesFromResource(R.xml.license_prefs)
-
-            Preference(context).apply {
-                setTitle(R.string.check_for_update_title)
-                summary =
-                    """Current version: ${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT_HASH}) ${BuildConfig.BUILD_TYPE}
-                       |Build Date: ${DateUtils.getRelativeTimeSpanString(BuildConfig.COMMIT_DATE * 1000)}""".trimMargin()
-                setOnPreferenceClickListener {
-                    updateChecker.checkUpdate(silent = false)
-                    true
-                }
-                rootScreen.addPreference(this)
-            }
-            updateDynamicUI(false)
-        }
-
-        fun updateDynamicUI(on: Boolean) {
-            val rootScreen = preferenceScreen ?: return
-            if (onCategory != null) rootScreen.removePreference(onCategory)
-            if (offPreference != null) rootScreen.removePreference(offPreference)
-
-            if (!on) {
-                offPreference = Preference(context).apply {
-                    setSummary(R.string.module_not_activated_summary)
-                    isEnabled = false
-                    rootScreen.addPreference(this)
-                }
+    val appRows = remember(service, moduleActivated, enabledScope, refreshTick) {
+        appPatchConfigurations.map { info ->
+            val pkgInfo = runCatching { context.packageManager.getPackageInfo(info.packageName, 0) }.getOrNull()
+            val installed = pkgInfo != null
+            val inScope = enabledScope == null || info.packageName in enabledScope
+            val icon = if (installed) loadAppIcon(context, info.packageName) else null
+            val userPatches = info.userPatches()
+            val active = if (moduleActivated && service != null) {
+                runCatching {
+                    val prefs = service.getRemotePreferences(info.packageName)
+                    countActivePatches(info, readSettingsState(info, prefs))
+                }.getOrDefault(0)
             } else {
-                onCategory = PreferenceCategory(context).apply {
-                    setTitle(R.string.patch_selection)
+                0
+            }
+            AppRowModel(
+                info = info,
+                installed = installed,
+                inScope = inScope,
+                versionName = pkgInfo?.versionName,
+                icon = icon,
+                activePatches = active,
+                totalPatches = userPatches.size,
+            )
+        }
+    }
 
-                    rootScreen.addPreference(this)
+    val installedApps = remember(appRows) {
+        appRows.filter { it.installed }.sortedByDescending { it.inScope }
+    }
+    val uninstalledApps = remember(appRows) { appRows.filter { !it.installed } }
+    var showUninstalled by remember(installedApps.isEmpty()) {
+        mutableStateOf(installedApps.isEmpty())
+    }
 
-                    this.addPreference(Preference(context).apply {
-                        setSummary(R.string.force_stop_to_apply_summary)
-                        isEnabled = false
-                    })
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(NexIcons.MoreVert, contentDescription = stringResource(R.string.settings_more_options))
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.hide_icon_title)) },
+                                modifier = Modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(hideLauncherIcon) },
+                                trailingIcon = { Checkbox(checked = hideLauncherIcon, onCheckedChange = null) },
+                                onClick = {
+                                    onToggleHideIcon()
+                                    menuExpanded = false
+                                },
+                            )
+                            if (moduleActivated) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.disable_auto_check_update_title)) },
+                                    modifier = Modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(disableAutoCheck) },
+                                    trailingIcon = { Checkbox(checked = disableAutoCheck, onCheckedChange = null) },
+                                    onClick = {
+                                        onToggleDisableAutoCheck()
+                                        menuExpanded = false
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.check_beta_updates_title)) },
+                                    modifier = Modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(checkBetaUpdates) },
+                                    trailingIcon = { Checkbox(checked = checkBetaUpdates, onCheckedChange = null) },
+                                    onClick = {
+                                        onToggleBetaUpdates()
+                                        menuExpanded = false
+                                    },
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.about_title)) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenAbout()
+                                },
+                            )
+                        }
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (moduleStatus) {
+                ModuleStatus.Checking -> Unit
+                ModuleStatus.Inactive -> {
+                    item(key = "status_inactive") {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            ),
+                            shape = RoundedCornerShape(20.dp),
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = stringResource(R.string.module_not_activated_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.module_not_activated_summary),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                    }
+                }
+                ModuleStatus.Activated -> {
+                    if (installedApps.isNotEmpty()) {
+                        item(key = "installed_header") {
+                            SectionLabel(stringResource(R.string.settings_installed_apps))
+                        }
+                        items(installedApps, key = { it.info.packageName }) { row ->
+                            AppCard(row = row, onClick = { onOpenApp(row.info) })
+                        }
+                    }
 
-                    for (appPatchInfo in appPatchConfigurations) {
-                        this.addPreference(appPatchInfo.getPreference())
+                    if (uninstalledApps.isNotEmpty()) {
+                        item(key = "uninstalled_toggle") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { showUninstalled = !showUninstalled }
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_other_supported_apps, uninstalledApps.size),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    imageVector = if (showUninstalled) NexIcons.ExpandLess else NexIcons.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (showUninstalled) {
+                            items(uninstalledApps, key = { it.info.packageName }) { row ->
+                                AppCard(row = row, onClick = { onOpenApp(row.info) })
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        override fun onStart() {
-            super.onStart()
-            SettingApplication.addServiceStateListener(this, true)
-        }
+            item(key = "footer_header") {
+                SectionLabel(stringResource(R.string.settings_module_info))
+            }
 
-        override fun onResume() {
-            super.onResume()
-            updateDownload.resume()
-            val intent = activity.intent
-            if (intent.action == ACTION_CHECK_MODULE_UPDATE) {
-                intent.action = null
-                autoUpdateChecked = true
-                updateChecker.checkUpdate(
-                    silent = false,
-                    requestedBetaUpdates = intent.getBooleanExtra(CHECK_BETA_UPDATES, false),
-                    startImmediately = intent.component?.className == UPDATE_SETTINGS_ALIAS
+            item(key = "footer_card") {
+                val buildAge = remember {
+                    DateUtils.getRelativeTimeSpanString(BuildConfig.COMMIT_DATE * 1000).toString()
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column {
+                        InfoRow(
+                            title = stringResource(R.string.check_for_update_title),
+                            subtitle = "${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT_HASH}) · ${BuildConfig.BUILD_TYPE} · $buildAge",
+                            onClick = onCheckForUpdate,
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        InfoRow(
+                            title = stringResource(R.string.faq_title),
+                            subtitle = stringResource(R.string.settings_faq_summary),
+                            onClick = { onOpenUrl("https://github.com/NexAlloy/NexAlloy/wiki/Frequently-Asked-Questions") },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        InfoRow(
+                            title = stringResource(R.string.morphe_settings),
+                            subtitle = stringResource(R.string.settings_morphe_summary),
+                            onClick = { onOpenUrl("https://morphe.software") },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        InfoRow(
+                            title = stringResource(R.string.open_source_license),
+                            subtitle = stringResource(R.string.settings_licenses_summary),
+                            onClick = { showLicenses = true },
+                        )
+                    }
+                }
+            }
+
+            item(key = "slogan") {
+                Text(
+                    text = stringResource(R.string.slogan_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
             }
-        }
 
-        override fun onPause() {
-            updateDownload.pause()
-            super.onPause()
-        }
-
-        override fun onDestroy() {
-            updateDownload.close()
-            super.onDestroy()
-        }
-
-        override fun onStop() {
-            SettingApplication.removeServiceStateListener(this)
-            super.onStop()
-        }
-
-        override fun onServiceStateChanged(service: XposedService?) {
-            mService = service
-
-            activity?.runOnUiThread {
-                if (service == null) {
-                    updateDynamicUI(false)
-                    return@runOnUiThread
-                }
-
-                val isModuleActivated: Boolean = try {
-                    service.getRemotePreferences("prefs")
-                    service.apiVersion
-                    true
-                } catch (_: Throwable) {
-                    false
-                }
-
-                updateDynamicUI(isModuleActivated)
-                // Wait for remote preferences before choosing the update channel.
-                if (isModuleActivated && !autoUpdateChecked &&
-                    activity.intent.action != ACTION_CHECK_MODULE_UPDATE
-                ) {
-                    autoUpdateChecked = true
-                    updateChecker.autoCheckUpdate()
-                }
+            item(key = "bottom_spacer") {
+                Spacer(Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showLicenses) {
+        AlertDialog(
+            onDismissRequest = { showLicenses = false },
+            title = { Text(stringResource(R.string.open_source_license)) },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(openSourceLicenses) { entry ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onOpenUrl(entry.url) }
+                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = entry.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = entry.summary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLicenses = false }) {
+                    Text(stringResource(R.string.settings_close))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+    )
+}
+
+@Composable
+private fun AppCard(
+    row: AppRowModel,
+    onClick: () -> Unit,
+) {
+    val notInstalledText = stringResource(R.string.settings_not_installed)
+    val notInScopeText = stringResource(R.string.settings_not_in_scope)
+    val activeText = if (row.totalPatches > 0) {
+        stringResource(R.string.settings_active_patches, row.activePatches, row.totalPatches)
+    } else {
+        null
+    }
+    val muted = !row.inScope
+    val grayscaleFilter = remember {
+        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (muted) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (row.icon != null) {
+                Image(
+                    bitmap = row.icon,
+                    contentDescription = null,
+                    colorFilter = if (muted) grayscaleFilter else null,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(11.dp)),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = row.info.appName.take(1).uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = row.info.appName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val subtitle = buildString {
+                    if (row.versionName != null) append("v${row.versionName}") else append(notInstalledText)
+                    if (muted && row.installed) {
+                        append(" · ")
+                        append(notInScopeText)
+                    } else if (activeText != null) {
+                        append(" · ")
+                        append(activeText)
+                    }
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Icon(
+                imageVector = NexIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = NexIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
