@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -115,7 +117,7 @@ private enum class ModuleStatus {
     Inactive,
 }
 
-private const val SERVICE_BIND_GRACE_MS = 350L
+private const val SERVICE_BIND_GRACE_MS = 2000L
 
 class SettingsActivity : ComponentActivity(), SettingApplication.ServiceStateListener {
 
@@ -333,6 +335,10 @@ private fun SettingsHomeScreen(
     val context = LocalContext.current
     val moduleActivated = moduleStatus == ModuleStatus.Activated
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val listState = rememberLazyListState()
+    // App rows load in above the footer once the service answers, and the list would keep
+    // the footer anchored in view, so return to the top whenever the status changes.
+    LaunchedEffect(moduleStatus) { listState.scrollToItem(0) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
 
@@ -435,6 +441,7 @@ private fun SettingsHomeScreen(
         },
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
