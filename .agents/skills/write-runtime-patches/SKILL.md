@@ -43,15 +43,20 @@ scope. Preserve meaningful null and exception behavior.
   fallback for that case.
 - Expose fixed fields with distinct roles through separate `findFieldDirect`
   finders. Use a field-list finder for an actual collection, not a fixed receiver
-  path. Expose methods and classes through the corresponding direct finders.
+  path. Use direct finders when deriving a target from a match or combining
+  queries. If a `Fingerprint` already identifies the target method, expose the
+  fingerprint itself as an object or a named `val`. Call `Name()` for `MethodData`
+  in a DexKit context. Resolve a named `val` with `::Name.method` in a patch so
+  each property has its own cache key, including instances of the same class.
 - Keep the implementation small. Avoid target-wrapper objects and repeated
   validation checks when matched references already provide the required data.
   Retain conditions needed for correct runtime scope, receivers, and results.
 
-DexKit query uniqueness and instruction matching are different checks. Use
-`match()` or `instructionMatches` to validate the instruction sequence; `run()`
-alone does not validate filter order or distance. Recheck extraction indices after
-changing filters. Version-gate fingerprints and their final finders consistently
+Use `@StrictQuery` when instruction order or distance disambiguates multiple
+query candidates. Call the fingerprint directly for the unique method. Use
+`match()` or `instructionMatches` when you need to inspect the matched instructions
+or validate their sequence even for a single candidate. Recheck extraction indices
+after changing filters. Version-gate fingerprints and their final finders consistently
 with `@RequireAppVersion` and `@get:RequireAppVersion` so tests execute the applicable
 branch rather than treating an incompatible branch as a regression.
 

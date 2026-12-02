@@ -12,6 +12,7 @@ import app.morphe.extension.newx.settings.NewXSettingsActivity
 import app.morphe.extension.newx.settings.NewXSettingsHost
 import app.morphe.extension.newx.settings.PikoSettingsIcon
 import app.morphe.extension.shared.Utils
+import io.github.nexalloy.AppVersion
 import io.github.nexalloy.BuildConfig
 import io.github.nexalloy.ExtensionResourceHook
 import io.github.nexalloy.PatchExecutor
@@ -107,16 +108,20 @@ private fun PatchExecutor.addPikoSettingsEntry() {
         }
     }
 
-    val legacyRow = LegacySettingsRow.method
-    legacyRow.hookMethod {
-        before { param ->
-            if (!ComposeSettingsHook.isAdditionalResourcesTitle(param.args[0] as? String)) return@before
-            val args = param.args.copyOf()
-            args[0] = ComposeSettingsHook.getSettingsTitle()
-            args[1] = null
-            args[2] = icon
-            args[3] = onClick
-            legacyRow.invoke(null, *args)
+    // NexAlloy: 12.48 removes the legacy settings screen. The settings model hook above still applies.
+    val versionName = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName!!
+    if (AppVersion(versionName.substringBefore('-')) <= AppVersion(LAST_LEGACY_SETTINGS_VERSION)) {
+        val legacyRow = LegacySettingsRow.method
+        legacyRow.hookMethod {
+            before { param ->
+                if (!ComposeSettingsHook.isAdditionalResourcesTitle(param.args[0] as? String)) return@before
+                val args = param.args.copyOf()
+                args[0] = ComposeSettingsHook.getSettingsTitle()
+                args[1] = null
+                args[2] = icon
+                args[3] = onClick
+                legacyRow.invoke(null, *args)
+            }
         }
     }
 

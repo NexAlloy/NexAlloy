@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.newx.settings
 
+import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
@@ -21,6 +22,7 @@ private const val STRING = "Ljava/lang/String;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
 private const val MODIFIER = "Landroidx/compose/ui/Modifier;"
 private const val DRAWER = "Lcom/x/main/drawer/"
+internal const val LAST_LEGACY_SETTINGS_VERSION = "12.46.1"
 
 private object PikoHostOnCreateFingerprint : Fingerprint(
     definingClass = HOST,
@@ -75,6 +77,7 @@ internal object SettingsIntentConstructor : Fingerprint(
     parameters = listOf("Landroid/content/Intent;"),
 )
 
+@RequireAppVersion(maxVersion = LAST_LEGACY_SETTINGS_VERSION)
 internal object LegacySettingsRow : Fingerprint(
     definingClass = "Lcom/x/settings/legacy/common/",
     returnType = "V",

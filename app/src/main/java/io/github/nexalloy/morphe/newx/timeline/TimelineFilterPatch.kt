@@ -19,7 +19,7 @@ internal val FilterTimelineEntries: Patch = patch {
     val isPromoted = if (isPatchEnabled(RemoveAds)) promotedEntryMatcher() else null
     val hideWhoToFollow = isPatchEnabled(HideWhoToFollow)
     val entryId = ::TimelineEntryId.method
-    for (converter in listOf(::ConvertTimelineEntry.method, ConvertTimelineItemFingerprint.method)) {
+    for (converter in listOf(ConvertTimelineEntry.method, ConvertTimelineItemFingerprint.method)) {
         converter.hookMethod {
             after {
                 val entry = it.result ?: return@after

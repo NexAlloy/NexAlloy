@@ -312,6 +312,13 @@ class PatchExecutor(
     val KProperty0<FindMethodFunc>.method
         get() = dexMethod.toMethod()
 
+    @get:JvmName("getFingerprintPropertyMethod")
+    val KProperty0<Fingerprint>.method: Method
+        get() {
+            val fingerprint = get()
+            return getDexMethod(name) { fingerprint() }.toMethod()
+        }
+
     val KProperty0<FindMethodFunc>.constructor
         get() = dexMethod.toConstructor()
 

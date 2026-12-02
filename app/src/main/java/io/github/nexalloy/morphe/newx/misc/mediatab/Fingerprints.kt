@@ -77,13 +77,8 @@ internal object ProfileTimelineRenderer : Fingerprint(
     definingClass = "Lcom/x/urt/ui/",
     isStatic = true,
     returnType = "V",
-    parameters = listOf(
-        "Lkotlin/Lazy;", IMMUTABLE_COLLECTIONS, "${MODEL}timelines/", "Z", PAGING, PAGING,
-        FUNCTION3, "Landroidx/compose/runtime/internal/", FUNCTION2, "Lcom/x/media/playback/",
-        FUNCTION1, FUNCTION1, FUNCTION3, FUNCTION1, FUNCTION2, FUNCTION2, FUNCTION1, FUNCTION1,
-        "Lcom/x/urt/", PADDING, "Z", "Z", "Landroidx/compose/foundation/gestures/",
-        MODIFIER, "Lcom/x/performance/", "Landroidx/compose/foundation/lazy/", COMPOSER, "I",
-    ),
+    // NexAlloy: 12.48 inserts a flow before the lazy-list state. The renderer still builds the same content lambda.
+    custom = { paramCount(28, 29) },
     filters = listOf(
         methodCall(
             definingClass = "Lcom/x/urt/ui/",
@@ -202,16 +197,10 @@ private class PhotoEventHandler(owner: String) : Fingerprint(
     filters = listOf(fieldAccess(reference = { GalleryEventItem() })),
 )
 
-private val urtPhotoEventHandler = PhotoEventHandler("Lcom/x/urt/")
-private val detailPhotoEventHandler = PhotoEventHandler("Lcom/x/postdetail/")
+internal val GalleryUrtEventHandler: Fingerprint = PhotoEventHandler("Lcom/x/urt/")
 
-internal val GalleryUrtEventHandler = findMethodDirect {
-    urtPhotoEventHandler.match().method
-}
-
-internal val GalleryDetailEventHandler = findMethodDirect {
-    detailPhotoEventHandler.match().method.also { check(it.paramTypes == GalleryUrtEventHandler().paramTypes) }
-}
+// NexAlloy: The detail handler can receive a broader event type and read the same photo event subtype.
+internal val GalleryDetailEventHandler: Fingerprint = PhotoEventHandler("Lcom/x/postdetail/")
 
 private fun MethodData.isRouteNavigation(): Boolean =
     returnType?.descriptor == "V" && paramTypes.size == 2 &&

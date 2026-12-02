@@ -10,14 +10,10 @@ import io.github.nexalloy.morphe.Fingerprint
 
 private const val HOME = "Lcom/x/home/"
 private const val TABBED = "${HOME}tabbed/"
-private const val FUNCTION0 = "Lkotlin/jvm/functions/Function0;"
-
+// NexAlloy: The navigation title stays in the top-bar composable when its parameters change.
 internal object HomeNavUpsell : Fingerprint(
     definingClass = TABBED,
     isStatic = true,
     returnType = "V",
-    parameters = listOf(
-        "Lcom/x/profilepicture/", FUNCTION0, FUNCTION0, TABBED, HOME, FUNCTION0,
-        "Landroidx/compose/ui/Modifier;", "Landroidx/compose/runtime/Composer;", "I",
-    ),
+    strings = listOf("home_navigation_bar_title"),
 )
