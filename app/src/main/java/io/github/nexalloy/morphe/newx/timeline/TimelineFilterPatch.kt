@@ -7,6 +7,7 @@
 package io.github.nexalloy.morphe.newx.timeline
 
 import app.morphe.extension.crimera.settings.SettingsRegistry
+import app.morphe.extension.shared.Logger
 import io.github.nexalloy.Patch
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.newx.ads.FILTER_PROMOTED_POSTS
@@ -42,12 +43,9 @@ internal val FilterTimelineEntries: Patch = patch {
     val hideWhoToFollow = isPatchEnabled(HideWhoToFollow)
     val hideRecommendations = isPatchEnabled(HideRecommendationItems)
     val entryId = ::TimelineEntryId.method
-    val moduleItems = ::TimelineModuleItems.field.apply { isAccessible = true }
-    val moduleItemEntry = ::TimelineModuleItemEntry.field.apply { isAccessible = true }
-    val converters = listOf(
+    val networkConverters = listOf(
         ConvertTimelineEntry.method,
         ConvertTimelineItemFingerprint.method,
-        ::DbTimelineEntryToItem.method,
     )
 
     fun shouldFilter(entry: Any): Boolean {
@@ -66,38 +64,67 @@ internal val FilterTimelineEntries: Patch = patch {
         } == true
     }
 
-    fun filterModuleChildren(entry: Any): Boolean {
-        if (!moduleItems.declaringClass.isInstance(entry)) return false
-        val children = moduleItems.get(entry) as? List<*> ?: return false
-        if (children.isEmpty()) return false
-        var changed = false
-        val kept = ArrayList<Any?>(children.size)
-        for (wrapper in children) {
-            val child = if (wrapper != null && moduleItemEntry.declaringClass.isInstance(wrapper)) {
-                moduleItemEntry.get(wrapper)
-            } else {
-                null
-            }
-            if (child != null && (shouldFilter(child) || filterModuleChildren(child))) {
-                changed = true
-                continue
-            }
-            kept.add(wrapper)
-        }
-        if (!changed) return false
-        if (kept.isEmpty()) return true
-        moduleItems.set(entry, kept)
-        return false
-    }
-
-    for (converter in converters) {
+    for (converter in networkConverters) {
         converter.hookMethod {
             after {
+                val entry = it.result ?: return@after
+                if (shouldFilter(entry)) {
+                    it.result = null
+                }
+            }
+        }
+    }
+
+    // SexAlloy: Filter cached DB rows independently so a DB mapper mismatch cannot disable network timeline filtering.
+    runCatching {
+        val dbMapper = ::DbTimelineEntryToItem.method
+        val moduleItems = ::TimelineModuleItems.field.apply { isAccessible = true }
+        val moduleItemEntry = ::TimelineModuleItemEntry.field.apply { isAccessible = true }
+
+        fun filterModuleChildren(entry: Any): Boolean {
+            if (!moduleItems.declaringClass.isInstance(entry)) return false
+            val children = moduleItems.get(entry) as? List<*> ?: return false
+            if (children.isEmpty()) return false
+            var changed = false
+            val kept = ArrayList<Any?>(children.size)
+            for (wrapper in children) {
+                val child = if (wrapper != null && moduleItemEntry.declaringClass.isInstance(wrapper)) {
+                    moduleItemEntry.get(wrapper)
+                } else {
+                    null
+                }
+                if (child != null && (shouldFilter(child) || filterModuleChildren(child))) {
+                    changed = true
+                    continue
+                }
+                kept.add(wrapper)
+            }
+            if (!changed) return false
+            if (kept.isEmpty()) return true
+            moduleItems.set(entry, kept)
+            return false
+        }
+
+        // Only filter on the outermost recursive DB mapper return so emptied modules are distinguished from originally-empty ones.
+        val depth = ThreadLocal<Int>()
+        dbMapper.hookMethod {
+            before {
+                depth.set((depth.get() ?: 0) + 1)
+            }
+            after {
+                val remaining = (depth.get() ?: 0) - 1
+                if (remaining > 0) {
+                    depth.set(remaining)
+                    return@after
+                }
+                depth.remove()
                 val entry = it.result ?: return@after
                 if (shouldFilter(entry) || filterModuleChildren(entry)) {
                     it.result = null
                 }
             }
         }
+    }.onFailure { err ->
+        Logger.printException({ "FilterTimelineEntries: cached DB timeline filter unavailable" }, err)
     }
 }
