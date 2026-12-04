@@ -1,25 +1,25 @@
 package io.github.nexalloy.revanced.zalo.ads
 
+import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
-import io.github.nexalloy.morphe.fingerprint
 import io.github.nexalloy.revanced.zalo.ZaloFeedKeys
 import org.luckypray.dexkit.query.enums.StringMatchType
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
 // 26.11 strips Kotlin null-check strings such as "zinstantMediaType", so match the bind by shape.
-val feedAdsBindFingerprint = fingerprint {
-    definingClass("Lcom/zing/zalo/social/presentation/timeline/components/ads/FeedItemZInstantAds;")
-    parameters("L", "I", "L", "I")
-    returns("V")
-}
+object FeedAdsBindFingerprint : Fingerprint(
+    definingClass = "Lcom/zing/zalo/social/presentation/timeline/components/ads/FeedItemZInstantAds;",
+    parameters = listOf("L", "I", "L", "I"),
+    returnType = "V",
+)
 
-val feedAdsLayoutHeightFingerprint = fingerprint {
-    classFingerprint(feedAdsBindFingerprint)
-    name("getZInstantLayoutHeight")
-    returns("I")
-}
+object FeedAdsLayoutHeightFingerprint : Fingerprint(
+    classFingerprint = FeedAdsBindFingerprint,
+    name = "getZInstantLayoutHeight",
+    returnType = "I",
+)
 
 val feedItemPreCheckFingerprint = findMethodDirect {
     findMethod {
@@ -33,27 +33,27 @@ val feedItemPreCheckFingerprint = findMethodDirect {
     }.single()
 }
 
-val storyAdsBindFingerprint = fingerprint {
-    strings("click_story_ad_cta", "click_name_story_ad", "send_message_story_ad")
-    returns("V")
-}
+object StoryAdsBindFingerprint : Fingerprint(
+    strings = listOf("click_story_ad_cta", "click_name_story_ad", "send_message_story_ad"),
+    returnType = "V",
+)
 
-val outstreamAdsLayoutFingerprint = fingerprint {
-    strings("outstream_ads_close", "outstream_ads_skip", "skip_ads_second")
-    returns("V")
-}
+object OutstreamAdsLayoutFingerprint : Fingerprint(
+    strings = listOf("outstream_ads_close", "outstream_ads_skip", "skip_ads_second"),
+    returnType = "V",
+)
 
-val adsTemplateLayoutFingerprint = fingerprint {
-    strings("cta_ad_show")
-    returns("V")
-}
+object AdsTemplateLayoutFingerprint : Fingerprint(
+    strings = listOf("cta_ad_show"),
+    returnType = "V",
+)
 
-val adsNativeLayoutFingerprint = fingerprint {
-    name("getStartTimeShow")
-    returns("J")
-    parameters()
-    classMatcher { className(".AdsNativeLayout", StringMatchType.EndsWith) }
-}
+object AdsNativeLayoutFingerprint : Fingerprint(
+    name = "getStartTimeShow",
+    returnType = "J",
+    parameters = emptyList(),
+    custom = { declaredClass { className(".AdsNativeLayout", StringMatchType.EndsWith) } },
+)
 
 // The ad item views implement it; an interface only declares it.
 val advertisingItemFingerprints = findMethodListDirect {

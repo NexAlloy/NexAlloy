@@ -1,8 +1,8 @@
 package io.github.nexalloy.revanced.zalo.privacy
 
+import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
-import io.github.nexalloy.morphe.fingerprint
 import java.lang.reflect.Modifier
 
 private const val SHOW_ONLINE_SETTING = "PRIVACY_SETTINGS_SHOW_ONLINE_STATUS_"
@@ -10,28 +10,28 @@ private const val ONLINE_FRIENDS_SETTING = "SETTING_SHOW_ONLINE_FRIEND_WITH_STAT
 private const val MAIN_TAB_VIEW = "com.zing.zalo.ui.maintab.MainTabView"
 
 // 26.11 strips Kotlin null-check strings such as the "ackMsgList" parameter name.
-val seenAckSocketFingerprint = fingerprint {
-    methodMatcher { usingEqStrings("seen", "data") }
-    parameters("Ljava/util/List;", "Z", "I", "I", "L")
-    returns("V")
-}
+object SeenAckSocketFingerprint : Fingerprint(
+    strings = listOf("seen", "data"),
+    parameters = listOf("Ljava/util/List;", "Z", "I", "I", "L"),
+    returnType = "V",
+)
 
-val seenAckRepositoryFingerprint = fingerprint {
-    strings("ACK receive msg | ", " | seen=")
-    returns("V")
-}
+object SeenAckRepositoryFingerprint : Fingerprint(
+    strings = listOf("ACK receive msg | ", " | seen="),
+    returnType = "V",
+)
 
-val typingSocketFingerprint = fingerprint {
-    classFingerprint(seenAckSocketFingerprint)
-    parameters("Ljava/lang/String;", "I", "Z", "Z")
-    returns("V")
-}
+object TypingSocketFingerprint : Fingerprint(
+    classFingerprint = SeenAckSocketFingerprint,
+    parameters = listOf("Ljava/lang/String;", "I", "Z", "Z"),
+    returnType = "V",
+)
 
-val typingRepositoryFingerprint = fingerprint {
-    classMatcher { usingStrings("ACK receive msg | ") }
-    parameters("Ljava/lang/String;", "I", "Z", "Z")
-    returns("V")
-}
+object TypingRepositoryFingerprint : Fingerprint(
+    custom = { declaredClass { usingStrings("ACK receive msg | ") } },
+    parameters = listOf("Ljava/lang/String;", "I", "Z", "Z"),
+    returnType = "V",
+)
 
 val showOnlineSettingFingerprint = findMethodDirect {
     findMethod {

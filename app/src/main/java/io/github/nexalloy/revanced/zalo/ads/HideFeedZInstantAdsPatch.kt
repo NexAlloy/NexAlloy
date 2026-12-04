@@ -9,11 +9,11 @@ val HideFeedZInstantAds = patch(
     name = "Hide feed ads",
     description = "Collapses sponsored zinstant items in the Nhật ký feed to zero height.",
 ) {
-    ::feedAdsLayoutHeightFingerprint.hookMethod {
+    FeedAdsLayoutHeightFingerprint.hookMethod {
         before { param -> param.result = 0 }
     }
 
-    val className = ::feedAdsBindFingerprint.dexMethod.className
+    val className = FeedAdsBindFingerprint.dexMethod.className
     classLoader.loadClass(className)
         .getDeclaredMethod("onAttachedToWindow")
         .hookMethod {

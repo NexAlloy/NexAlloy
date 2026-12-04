@@ -6,6 +6,8 @@ import io.github.nexalloy.v4n1x.morphe.soundcloud.SoundCloudPatches
 import io.github.nexalloy.morphe.google.GoogleDiscoverPatches
 import io.github.nexalloy.morphe.music.YTMusicPatches
 import io.github.nexalloy.morphe.reddit.RedditPatches
+import io.github.nexalloy.morphe.newx.NewXPatches
+import io.github.nexalloy.morphe.twitter.TwitterExtraPatches
 import io.github.nexalloy.morphe.youtube.YouTubePatches
 import io.github.nexalloy.revanced.googlephotos.GooglePhotosPatches
 import io.github.nexalloy.revanced.instagram.InstagramPatches
@@ -18,11 +20,9 @@ import io.github.nexalloy.revanced.strava.StravaPatches
 import io.github.nexalloy.revanced.zalo.ZaloPatches 
 import io.github.nexalloy.mrxsin.gmail.GMAIL_PACKAGE_NAME
 import io.github.nexalloy.mrxsin.gmail.GmailPatches
-import io.github.nexalloy.morphe.twitter.TwitterPatches
 import io.github.nexalloy.morphe.tiktok.TIKTOK_ASIA_PACKAGE_NAME
 import io.github.nexalloy.morphe.tiktok.TIKTOK_PACKAGE_NAME
 import io.github.nexalloy.morphe.tiktok.TikTokPatches
-import io.github.nexalloy.morphe.twitter.utils.Constants.PACKAGE_NAME as TWITTER_PACKAGE_NAME
 import io.github.nexalloy.v4n1x.morphe.soundcloud.shared.Constants.PACKAGE_NAME as SOUNDCLOUD_PACKAGE_NAME
 
 enum class DexSource { APK_PATH, APK_WITH_SPLITS, CLASS_LOADER }
@@ -52,7 +52,7 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("Facebook", "com.facebook.katana", FacebookPatches, DexSource.CLASS_LOADER),
     AppPatchInfo("Messenger", MESSENGER_PACKAGE_NAME, MessengerPatches),
     AppPatchInfo("Google (Discover)", "com.google.android.googlequicksearchbox", GoogleDiscoverPatches),
-    AppPatchInfo("Twitter/X", TWITTER_PACKAGE_NAME, TwitterPatches),
+    AppPatchInfo("X", "com.twitter.android", NewXPatches + TwitterExtraPatches),
     AppPatchInfo("Gmail", GMAIL_PACKAGE_NAME, GmailPatches),
     AppPatchInfo("TikTok", TIKTOK_PACKAGE_NAME, TikTokPatches, DexSource.APK_WITH_SPLITS),
     AppPatchInfo("TikTok (Asia)", TIKTOK_ASIA_PACKAGE_NAME, TikTokPatches, DexSource.APK_WITH_SPLITS),

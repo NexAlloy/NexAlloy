@@ -7,7 +7,7 @@ import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
-internal object FeatureSwitchValueFingerprint : Fingerprint(
+private object FeatureSwitchValueFingerprint : Fingerprint(
     definingClass = "Lcom/x/featureswitches/FeatureSwitchesRepositoryImpl;",
     name = "getFeatureSwitchValue",
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL),

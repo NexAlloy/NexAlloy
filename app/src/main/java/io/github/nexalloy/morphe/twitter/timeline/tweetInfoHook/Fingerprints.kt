@@ -46,7 +46,6 @@ private val FIELD_WRITE_OPCODES = setOf(
 private const val CANONICAL_POST_SERIAL = "com.x.models.CanonicalPost"
 
 internal const val PROP_IS_TRANSLATABLE = "isTranslatable"
-internal const val PROP_IS_POSSIBLY_SENSITIVE = "isPossiblySensitive"
 
 private const val PREMIUM_UPSELL_PACKAGE = "com.x.premium.upsell."
 
@@ -161,10 +160,6 @@ internal val availablePostConstructorFingerprint = findMethodDirect {
 
 internal val canonicalPostIsTranslatableField = findFieldDirect {
     canonicalPostBooleanField(PROP_IS_TRANSLATABLE)
-}
-
-internal val canonicalPostIsPossiblySensitiveField = findFieldDirect {
-    canonicalPostBooleanField(PROP_IS_POSSIBLY_SENSITIVE)
 }
 
 internal val availablePostPremiumUpsellField = findFieldDirect {

@@ -54,7 +54,7 @@ pairs = [
 pairs.extend(updates)
 pairs = sorted(
     set(pairs),
-    key=lambda pair: (tuple(map(int, pair[0].split("."))), pair[1]),
+    key=lambda pair: (tuple(map(int, pair[0].partition("-")[0].split("."))), pair[1], pair[0]),
 )
 
 if updates:
