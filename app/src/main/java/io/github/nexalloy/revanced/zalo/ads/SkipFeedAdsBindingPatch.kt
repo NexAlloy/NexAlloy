@@ -7,7 +7,7 @@ val SkipFeedAdsBinding = patch(
     description = "Prevents sponsored feed items from loading their zinstant bundle and " +
             "reporting impressions. Disable this one first if the feed misbehaves.",
 ) {
-    ::feedAdsBindFingerprint.hookMethod {
+    FeedAdsBindFingerprint.hookMethod {
         before { param -> param.result = null }
     }
 }

@@ -1,14 +1,13 @@
 package io.github.nexalloy.revanced.zalo.adtima
 
 import app.morphe.extension.shared.Logger
-import io.github.nexalloy.FindMethodFunc
 import io.github.nexalloy.PatchExecutor
+import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.patch
-import kotlin.reflect.KProperty0
 
 internal fun PatchExecutor.blockAdtimaEntryPoints(
     context: String,
-    entryPoints: List<Pair<String, KProperty0<FindMethodFunc>>>,
+    entryPoints: List<Pair<String, Fingerprint>>,
 ) {
     entryPoints.forEach { (_, fingerprint) ->
         fingerprint.hookMethod {
@@ -27,11 +26,11 @@ val DisableAdtimaAdRequests = patch(
     blockAdtimaEntryPoints(
         "Adtima display ads",
         listOf(
-            "native" to ::zAdsNativeLoadAdsFingerprint,
-            "bundle" to ::zAdsBundlePreloadFingerprint,
-            "banner" to ::zAdsBannerLoadAdsFingerprint,
-            "interstitial" to ::zAdsInterstitialLoadAdsFingerprint,
-            "incentivized" to ::zAdsIncentivizedLoadAdsFingerprint,
+            "native" to ZAdsNativeLoadAdsFingerprint,
+            "bundle" to ZAdsBundlePreloadFingerprint,
+            "banner" to ZAdsBannerLoadAdsFingerprint,
+            "interstitial" to ZAdsInterstitialLoadAdsFingerprint,
+            "incentivized" to ZAdsIncentivizedLoadAdsFingerprint,
         ),
     )
 }
@@ -45,11 +44,11 @@ val DisableAdtimaVideoAdRequests = patch(
     blockAdtimaEntryPoints(
         "Adtima video ads",
         listOf(
-            "video" to ::zAdsVideoLoadAdsFingerprint,
-            "audio" to ::zAdsAudioLoadAdsFingerprint,
-            "videoSuite" to ::zAdsVideoSuiteLoadAdsFingerprint,
-            "videoRoll" to ::zAdsVideoRollLoadAdsFingerprint,
-            "videoRollOne" to ::zAdsVideoRollOneLoadAdsFingerprint,
+            "video" to ZAdsVideoLoadAdsFingerprint,
+            "audio" to ZAdsAudioLoadAdsFingerprint,
+            "videoSuite" to ZAdsVideoSuiteLoadAdsFingerprint,
+            "videoRoll" to ZAdsVideoRollLoadAdsFingerprint,
+            "videoRollOne" to ZAdsVideoRollOneLoadAdsFingerprint,
         ),
     )
 }

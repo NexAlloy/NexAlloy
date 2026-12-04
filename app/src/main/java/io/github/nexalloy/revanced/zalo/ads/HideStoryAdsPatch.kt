@@ -10,11 +10,11 @@ val HideStoryAds = patch(
     description = "Hides sponsored items in the story viewer. Verify the story tray still " +
             "advances before relying on this.",
 ) {
-    ::storyAdsBindFingerprint.hookMethod {
+    StoryAdsBindFingerprint.hookMethod {
         after { param -> (param.thisObject as? View)?.keepHiddenAsAd() }
     }
 
-    val cls = classLoader.loadClass(::storyAdsBindFingerprint.dexMethod.className)
+    val cls = classLoader.loadClass(StoryAdsBindFingerprint.dexMethod.className)
     val constructors = cls.declaredConstructors
     check(constructors.isNotEmpty()) { "${cls.name} declares no constructor" }
 

@@ -11,9 +11,9 @@ val HideShortVideoAds = patch(
     description = "Hides ad containers, native ad layouts and outstream ads in Zalo Video.",
 ) {
     val targets = listOf(
-        "outstream" to ::outstreamAdsLayoutFingerprint.dexMethod.className,
-        "adsTemplate" to ::adsTemplateLayoutFingerprint.dexMethod.className,
-        "adsNative" to ::adsNativeLayoutFingerprint.dexMethod.className,
+        "outstream" to OutstreamAdsLayoutFingerprint.dexMethod.className,
+        "adsTemplate" to AdsTemplateLayoutFingerprint.dexMethod.className,
+        "adsNative" to AdsNativeLayoutFingerprint.dexMethod.className,
     ) + ::advertisingItemFingerprints.dexMethodList.map { "advertisingItem" to it.className }
 
     var hooked = 0

@@ -11,9 +11,49 @@ import android.util.AttributeSet
 import android.view.InflateException
 import android.view.LayoutInflater
 import android.view.View
+import dalvik.system.InMemoryDexClassLoader
 import de.robv.android.xposed.XposedHelpers
 import java.lang.reflect.Constructor
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
+
+internal fun installPikoClassLoading(moduleLoader: ClassLoader, hostLoader: ClassLoader) {
+    val nestedScrollView = "androidx.core.widget.NestedScrollView"
+    val pikoParent = object : ClassLoader(null) {
+        override fun findClass(name: String): Class<*> = when {
+            // Let the DEX loader define its own classes without routing through the module again.
+            isPikoClass(name) -> throw ClassNotFoundException(name)
+            name == nestedScrollView || name.startsWith("$nestedScrollView\$") ->
+                hostLoader.loadClass(name)
+            else -> moduleLoader.loadClass(name)
+        }
+    }
+    val buffers = ZipFile(modulePath).use { apk ->
+        apk.entries().asSequence()
+            .filter { it.name.startsWith("assets/piko/") && it.name.endsWith(".dex") }
+            .sortedBy { it.name }
+            .map { entry -> ByteBuffer.wrap(apk.getInputStream(entry).use { it.readBytes() }) }
+            .toList()
+    }
+    check(buffers.isNotEmpty()) { "Piko DEX missing from module APK" }
+    val pikoLoader = InMemoryDexClassLoader(buffers.toTypedArray(), pikoParent)
+    injectHostClassLoaderToSelf(moduleLoader, hostLoader) { name ->
+        if (isPikoClass(name)) pikoLoader.loadClass(name) else null
+    }
+}
+
+private val pikoSharedClasses = setOf(
+    "app.morphe.extension.shared.MarkChatAsReadScope",
+    "app.morphe.extension.shared.ShareLinkSanitizer",
+    "app.morphe.extension.shared.settings.preference.PikoSharedPrefCategory",
+    "app.morphe.extension.shared.ui.SelectionCheck",
+)
+
+private fun isPikoClass(name: String): Boolean =
+    name.startsWith("app.morphe.extension.newx.") ||
+        name.startsWith("app.morphe.extension.crimera.") ||
+        name.substringBefore('$') in pikoSharedClasses
 
 /**
  * Resolve module classes at framework inflation entry points. Changing the host's parent

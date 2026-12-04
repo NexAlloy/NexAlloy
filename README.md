@@ -218,15 +218,15 @@ Features marked *(off by default)* can be enabled in the NexAlloy app. Tap an ap
 <details>
 <summary><b>X (Twitter)</b></summary>
 
-- Remove promoted posts, trends, and Google ads
-- Hide "Who to follow" and "Today's news" suggestions
-- Remove Premium upgrade prompts
-- Hide the "New posts" banner at the top of the timeline
-- Show full links instead of `t.co` short links
-- Unlock media downloads and offline video saving
-- Show the translate option on all posts
-- View poll results without voting
-- Disable blur effects in the newer X interface
+- Filter promoted posts and modules
+- Hide "Who to follow" recommendations
+- Show sensitive media
+- Open canonical URLs
+- Hide Premium upsells
+- Customize the sharing domain and remove tracking parameters from shared links
+- Customize the navigation drawer
+- Set default media tab and profile photos grid
+- In-app Piko settings
 
 </details>
 
@@ -298,6 +298,7 @@ Features marked *(off by default)* can be enabled in the NexAlloy app. Tap an ap
 
 - [ChsBuffer](https://github.com/ChsBuffer) and [NexAlloy](https://github.com/NexAlloy/NexAlloy) (upstream project)
 - [gnadgnaoh](https://github.com/gnadgnaoh/SexAlloy) (original SexAlloy fork)
-- [Morphe](https://morphe.software) and [ReVanced](https://revanced.app) (the patches this project is built on)
+- [Morphe](https://morphe.software), [ReVanced](https://revanced.app), and [Piko](https://github.com/crimera/piko) (the patches this project is built on)
+- [DexKit](https://luckypray.org/DexKit/en/) (runtime dex parsing)
 
 Licensed under [GPL-3.0](LICENSE). For development and build notes, see [DEVELOPMENT.md](DEVELOPMENT.md).

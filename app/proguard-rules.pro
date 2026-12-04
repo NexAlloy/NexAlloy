@@ -38,3 +38,18 @@
 -keep,allowoptimization,allowobfuscation public class * extends io.github.libxposed.api.XposedModule {
     public <init>();
 }
+
+# Shared types referenced from the separately dexed Piko extension.
+-keep class app.morphe.extension.shared.Utils { public *; }
+-keep class app.morphe.extension.shared.Logger { public *; }
+-keep class app.morphe.extension.shared.Logger$LogMessage { *; }
+-keep class app.morphe.extension.shared.ResourceType { *; }
+-keep class app.morphe.extension.shared.ResourceUtils { public *; }
+-keep class app.morphe.extension.shared.StringRef { public *; }
+-keep class app.morphe.extension.shared.settings.Setting { public *; protected *; }
+-keep class app.morphe.extension.shared.settings.Setting$ImportExportCallback { *; }
+-keep class app.morphe.extension.shared.settings.BooleanSetting { public *; }
+-keep class app.morphe.extension.shared.settings.StringSetting { public *; }
+-keep class app.morphe.extension.shared.settings.preference.SharedPrefCategory { public *; protected *; }
+-keep interface kotlin.jvm.functions.Function0 { *; }
+-keep interface kotlin.jvm.functions.Function1 { *; }

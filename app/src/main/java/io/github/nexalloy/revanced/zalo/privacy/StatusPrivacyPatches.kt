@@ -4,20 +4,27 @@ import app.morphe.extension.shared.Logger
 import io.github.nexalloy.FindMethodFunc
 import io.github.nexalloy.IHookCallback
 import io.github.nexalloy.PatchExecutor
+import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.patch
 import kotlin.reflect.KProperty0
 
-internal class Chokepoint(
+internal class Chokepoint private constructor(
     val label: String,
-    val fingerprint: KProperty0<FindMethodFunc>,
+    val install: PatchExecutor.(IHookCallback) -> Unit,
     val block: IHookCallback,
-)
+) {
+    constructor(label: String, fingerprint: Fingerprint, block: IHookCallback) :
+        this(label, { cb -> fingerprint.hookMethod { before(cb) } }, block)
+
+    constructor(label: String, fingerprint: KProperty0<FindMethodFunc>, block: IHookCallback) :
+        this(label, { cb -> fingerprint.hookMethod { before(cb) } }, block)
+}
 
 internal fun PatchExecutor.installChokepoints(
     context: String,
     chokepoints: List<Chokepoint>,
 ) {
-    chokepoints.forEach { cp -> cp.fingerprint.hookMethod { before(cp.block) } }
+    chokepoints.forEach { cp -> cp.install(this, cp.block) }
     Logger.printInfo { "[Zalo] $context — active layers: ${chokepoints.joinToString { it.label }}" }
 }
 
@@ -39,8 +46,8 @@ val BlockSeenStatus = patch(
     installChokepoints(
         "Block seen status",
         listOf(
-            Chokepoint("socket", ::seenAckSocketFingerprint, blockWhenSeen(1)),
-            Chokepoint("repository", ::seenAckRepositoryFingerprint, blockWhenSeen(3)),
+            Chokepoint("socket", SeenAckSocketFingerprint, blockWhenSeen(1)),
+            Chokepoint("repository", SeenAckRepositoryFingerprint, blockWhenSeen(3)),
         ),
     )
 }
@@ -54,8 +61,8 @@ val BlockTypingStatus = patch(
     installChokepoints(
         "Block typing status",
         listOf(
-            Chokepoint("socket", ::typingSocketFingerprint, blockAlways),
-            Chokepoint("repository", ::typingRepositoryFingerprint, blockAlways),
+            Chokepoint("socket", TypingSocketFingerprint, blockAlways),
+            Chokepoint("repository", TypingRepositoryFingerprint, blockAlways),
         ),
     )
 }

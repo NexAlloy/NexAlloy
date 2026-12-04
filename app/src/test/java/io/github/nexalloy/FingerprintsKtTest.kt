@@ -138,7 +138,7 @@ class FingerprintsKtTest(val apkPath: Path) {
 
     /**
      * Test all fingerprints for a given package:
-     * - val properties returning [FindFunc] on the FingerprintsKt class (if it exists)
+     * - val properties returning [FindFunc] or [Fingerprint] on the FingerprintsKt class (if it exists)
      * - object : Fingerprint(...) declarations in the same package
      */
     fun testFingerprints(app: String, group: FingerprintTestReport.Group) {
@@ -168,20 +168,29 @@ class FingerprintsKtTest(val apkPath: Path) {
     }
 
     /**
-     * Test top-level val properties whose getter returns [FindFunc].
+     * Test top-level val properties whose getter returns [FindFunc] or [Fingerprint].
      */
     private fun testValProperties(app: String, clazz: Class<*>) {
         clazz.methods.asSequence()
-            .filter { it.isStatic && Function1::class.java.isAssignableFrom(it.returnType) }
+            .filter { it.isStatic && it.parameterCount == 0 && it.name.startsWith("get") }
+            .filter {
+                Function1::class.java.isAssignableFrom(it.returnType) ||
+                    Fingerprint::class.java.isAssignableFrom(it.returnType)
+            }
             .sortedBy { it.name }
             .forEach { method ->
                 val name = method.name.drop(3) // drop "get" prefix
                 if (shouldSkip(name, method.annotations, app)) return@forEach
 
                 runTest(name, method.annotations) {
-                    @Suppress("UNCHECKED_CAST")
-                    val func = method(null) as FindFunc
-                    func()
+                    val target = method(null)
+                    if (target is Fingerprint) {
+                        target()
+                    } else {
+                        @Suppress("UNCHECKED_CAST")
+                        val func = target as FindFunc
+                        func()
+                    }
                 }
             }
     }

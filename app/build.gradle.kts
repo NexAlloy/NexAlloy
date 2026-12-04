@@ -9,6 +9,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.protobuf)
 }
 
@@ -27,12 +28,16 @@ android {
 
     defaultConfig {
         applicationId = "io.github.chsbuffer.revancedxposed"
-        versionCode = 113
+        versionCode = 114
         versionName = "2.0.$versionCode"
         val patchVersion = Properties().apply {
             rootProject.file("morphe-patches/gradle.properties").inputStream().use { load(it) }
         }["version"]
         buildConfigField("String", "PATCH_VERSION", "\"$patchVersion\"")
+        val pikoPatchVersion = Properties().apply {
+            rootProject.file("piko/gradle.properties").inputStream().use { load(it) }
+        }.getProperty("version")
+        buildConfigField("String", "PIKO_PATCH_VERSION", "\"$pikoPatchVersion\"")
         buildConfigField("String", "COMMIT_HASH", "\"${gitCommitHashProvider.get().trim()}\"")
         buildConfigField("long", "COMMIT_DATE", "${gitCommitDateProvider.get().trim()}L")
     }
@@ -61,7 +66,10 @@ android {
             }
         }
     }
-    buildFeatures.buildConfig = true
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -97,10 +105,11 @@ android {
                 "../morphe-patches/extensions/youtube/src/main/java",
                 "../morphe-patches/extensions/music/src/main/java",
                 "../morphe-patches/extensions/reddit/src/main/java",
-                "../morphe-patches-library/extension-library/src/main/java"
+                "../morphe-patches-library/extension-library/src/main/java",
             )
             java.directories += srcDirs
             kotlin.directories += srcDirs
+            res.directories += "../piko/patches/src/main/resources/newx/settings"
 
             proto {
                 srcDirs(
@@ -151,7 +160,20 @@ tasks.withType<Test> {
     outputs.file(fingerprintReport)
 }
 
+val pikoClasses = configurations.create("pikoClasses") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val pikoDex = configurations.create("pikoDex") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
 dependencies {
+    add(pikoClasses.name, project(path = ":piko-extension", configuration = "pikoClasses"))
+    add(pikoDex.name, project(path = ":piko-extension", configuration = "pikoDex"))
+    compileOnly(files(pikoClasses))
+    testRuntimeOnly(files(pikoClasses))
 //    implementation(libs.dexkit)
 
     // DexKit fork with instruction operand introspection
@@ -163,6 +185,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.fuel)
     implementation(platform(libs.okhttp.bom))
+    implementation(libs.okhttp.client)
+    implementation(libs.okhttp.coroutines)
     testImplementation(kotlin("test-junit5"))
     testImplementation(libs.junit.jupiter.params)
     testImplementation(libs.jadx.core)
@@ -170,13 +194,22 @@ dependencies {
     debugImplementation(kotlin("reflect"))
     compileOnly(libs.xposed)
     compileOnly(libs.libxposed.api)
+    testImplementation(libs.xposed)
+    testImplementation(libs.libxposed.api)
     implementation(libs.libxposed.service)
 //    implementation(project(":extensions"))
     compileOnly(project(":stub"))
+    compileOnly(libs.appcompat)
     implementation(libs.androidx.javascriptengine)
     implementation(libs.protobuf.javalite)
     implementation(libs.collections4)
     implementation(libs.lang3)
+    implementation(libs.hiddenapibypass)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
 }
 
 protobuf {
@@ -199,6 +232,10 @@ abstract class GenerateStringsTask @Inject constructor(
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val inputDirectory: DirectoryProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val pikoInputDirectory: DirectoryProperty
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
@@ -289,14 +326,18 @@ abstract class GenerateStringsTask @Inject constructor(
     private val subDirs = listOf("shared", "shared-youtube", "youtube", "music", "reddit", "sponsorblock")
 
     // YouTube reads the injected settings labels directly from native preference XML.
-    private val nativeSettingsLabels = setOf("morphe_settings_title", "morphe_settings_submenu_title")
+    private val nativeSettingsLabels = setOf("morphe_settings_title", "morphe_settings_submenu_title", "piko_newx_settings_title")
 
     @TaskAction
     fun action() {
         val inputDir = inputDirectory.get().asFile
+        val pikoDir = pikoInputDirectory.get().asFile
+        fun resourceFiles(variant: String, filename: String): List<File> =
+            subDirs.map { File(inputDir, "$variant/$it/$filename") } +
+                listOf("shared", "newx").map { File(pikoDir, "$variant/$it/$filename") }
         val outputDir = outputDirectory.get().asFile
         val assetsDir = assetsDirectory.get().asFile
-        val defaultNames = readResources(subDirs.map { File(inputDir, "values/$it/strings.xml") })
+        val defaultNames = readResources(resourceFiles("values", "strings.xml"))
             .mapTo(hashSetOf()) { it.attributes()["name"] as String }
 
         outputDir.deleteRecursively()
@@ -305,12 +346,14 @@ abstract class GenerateStringsTask @Inject constructor(
 
         runCatching {
             // Process each variant directory (values, values-xx-rYY, ...)
-            inputDir.listFiles()?.filter { it.isDirectory }?.forEach { variant ->
-                val genResDir = File(outputDir, variant.name).apply { mkdirs() }
+            val variants = listOf(inputDir, pikoDir).flatMap { it.listFiles().orEmpty().toList() }
+                .filter(File::isDirectory).map(File::getName).toSortedSet()
+            variants.forEach { variant ->
+                val genResDir = File(outputDir, variant).apply { mkdirs() }
 
-                val stringFiles = subDirs.map { File(variant, "$it/strings.xml") }
-                val locale = variant.name.removePrefix("values-")
-                if (variant.name == "values") {
+                val stringFiles = resourceFiles(variant, "strings.xml")
+                val locale = variant.removePrefix("values-")
+                if (variant == "values") {
                     writeResources(readResources(stringFiles), File(genResDir, "strings.xml"), "")
                 } else {
                     val strings = readResources(stringFiles)
@@ -328,7 +371,7 @@ abstract class GenerateStringsTask @Inject constructor(
                 }
 
                 // Merge arrays.xml from all subdirectories
-                val arrayFiles = subDirs.map { File(variant, "$it/arrays.xml") }
+                val arrayFiles = subDirs.map { File(inputDir, "$variant/$it/arrays.xml") }
                 if (arrayFiles.any { it.exists() }) {
                     writeResources(readResources(arrayFiles), File(genResDir, "arrays.xml"))
                 }
@@ -385,6 +428,27 @@ abstract class CopyResourcesTask @Inject constructor() : DefaultTask() {
     }
 }
 
+@CacheableTask
+abstract class SyncPikoAssets : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dex: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assetsDirectory: DirectoryProperty
+
+    @get:Inject
+    abstract val fileSystem: FileSystemOperations
+
+    @TaskAction
+    fun syncAssets() {
+        fileSystem.sync {
+            from(dex) { into("piko") }
+            into(assetsDirectory)
+        }
+    }
+}
+
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.packaging.resources.excludes.add("kotlin/**")
@@ -392,8 +456,14 @@ androidComponents {
 
     onVariants { variant ->
         val variantName = variant.name.uppercaseFirstChar()
+        val pikoAssets = tasks.register<SyncPikoAssets>("syncPikoAssets$variantName") {
+            dex.from(pikoDex)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(pikoAssets, SyncPikoAssets::assetsDirectory)
+
         val strTask = project.tasks.register<GenerateStringsTask>("generateStrings$variantName") {
             inputDirectory.set(project.file("../morphe-patches/patches/src/main/resources/addresources"))
+            pikoInputDirectory.set(project.file("../piko/patches/src/main/resources/addresources"))
         }
         variant.sources.res?.addGeneratedSourceDirectory(
             strTask, GenerateStringsTask::outputDirectory

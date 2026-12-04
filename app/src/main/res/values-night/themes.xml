@@ -14,4 +14,9 @@
         <item name="android:textColorSecondary">@android:color/secondary_text_dark_nodisable</item>
     </style>
 
+    <style name="SettingsTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
 </resources>

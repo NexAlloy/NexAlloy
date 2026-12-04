@@ -30,6 +30,9 @@ class MainHook : XposedModule() {
 
     override fun onPackageReady(param: PackageReadyParam) {
         if (!param.isFirstPackage) return
+        if (param.packageName == "com.twitter.android") {
+            installPikoClassLoading(MainHook::class.java.classLoader!!, param.classLoader)
+        }
         if (!shouldHook(param.packageName)) return
         this.param = param
 
