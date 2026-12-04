@@ -143,12 +143,10 @@ Shared extension code lives in [morphe-patches/extensions](morphe-patches/extens
 ## Unit Testing
 
 Place original APKs in `app/binaries/` and prefix their filenames with the
-package name. The fingerprint test runner supports
-YouTube (`com.google.android.youtube`),
-YouTube Music (`com.google.android.apps.youtube.music`),
-Reddit (`com.reddit.frontpage`),
-X (`com.twitter.android`).
-See [FingerprintsKtTest.kt](app/src/test/java/io/github/nexalloy/FingerprintsKtTest.kt).
+package name. The fingerprint test runner covers all supported apps listed in
+`FingerprintTestReport.testApps` (see
+[FingerprintTestReport.kt](app/src/test/java/io/github/nexalloy/FingerprintTestReport.kt)
+and [FingerprintsKtTest.kt](app/src/test/java/io/github/nexalloy/FingerprintsKtTest.kt)).
 
 ```sh
 ./gradlew :app:testDebugUnitTest --tests io.github.nexalloy.FingerprintsKtTest

@@ -87,10 +87,11 @@ val UnlockVpnPlus = patch(
     }
 
     ::getFilterButtonsFingerprint.method.let { method ->
-        val empty: Any =
-            if (method.returnType.isAssignableFrom(Collections.emptyList<Any>().javaClass)) Collections.emptyList<Any>()
-            else ArrayList<Any>()
-        method.hookMethod(XC_MethodReplacement.returnConstant(empty))
+        if (method.returnType.isAssignableFrom(Collections.emptyList<Any>().javaClass)) {
+            method.hookMethod(XC_MethodReplacement.returnConstant(Collections.emptyList<Any>()))
+        } else {
+            method.hookMethod { before { param -> param.result = ArrayList<Any>() } }
+        }
     }
 
     val standardProfileType = ::profileTypeEnum.clazz.enumValueOf("Standard")

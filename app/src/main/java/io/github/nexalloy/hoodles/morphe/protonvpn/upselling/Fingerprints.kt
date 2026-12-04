@@ -39,7 +39,7 @@ internal val settingRowWithIconFingerprint = findMethodDirect {
 // NexAlloy: 5.22+ strips Kotlin parameter-name strings ("state", "onNavigateTo", "onRestricted"), so match by composable parameter types and state shape.
 internal val settingsValueItemFingerprint = findMethodDirect {
     val row = settingRowWithIconFingerprint(this)
-    val iconType = row.paramTypeNames[3]
+    val settingValueType = row.paramTypeNames[3]
     val function0Type = row.paramTypeNames[8]
     val composerType = row.paramTypeNames[9]
     findMethod {
@@ -56,7 +56,7 @@ internal val settingsValueItemFingerprint = findMethodDirect {
             m.paramTypeNames[5] == "int" &&
             m.paramTypes.firstOrNull()?.let { state ->
                 state.fields.count { !Modifier.isStatic(it.modifiers) && it.typeName == "boolean" } == 1 &&
-                    state.fields.any { it.typeName == iconType }
+                    state.fields.any { it.typeName == settingValueType }
             } == true
     }.only("SettingsValueItem") { it.descriptor }
 }

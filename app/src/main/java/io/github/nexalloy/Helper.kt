@@ -6,7 +6,6 @@ import android.content.res.loader.ResourcesProvider
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.annotation.RequiresApi
-import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.Utils
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -207,10 +206,8 @@ fun injectHostClassLoaderToSelf(
          *   before delegating to `parent.loadClass`. So, this customization might seem redundant for LSPosed.
          *
          * - **Other Xposed Frameworks:** Other frameworks might use a standard `PathClassLoader`
-         *   as the module's ClassLoader. A standard `PathClassLoader` typically delegates to
-         *   `parent.loadClass` *before* attempting `findClass` itself. If the host ClassLoader's parent
-         *   is replaced with another intermediary ClassLoader that attempts to load classes from the module
-         *   (see `SponsorBlockPatch.kt`), it could lead to infinite recursion.
+         *   as the module's ClassLoader. It delegates to its parent before trying its own classes,
+         *   so explicitly checking module classes here keeps the same module-first ordering.
          *
          * By inserting this intermediary ClassLoader and overriding `findClass` to prioritize
          * `self.findClass()`, we ensure that the module's classes are always checked first,

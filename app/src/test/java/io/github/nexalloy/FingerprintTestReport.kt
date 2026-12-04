@@ -44,7 +44,7 @@ object FingerprintTestReport {
         TestApp("com.reddit.frontpage", "reddit", "morphe/reddit"),
         TestApp("com.zhiliaoapp.musically", "tiktok", "morphe/tiktok"),
         TestApp("com.ss.android.ugc.trill", "tiktok", "morphe/tiktok"),
-        TestApp("com.twitter.android", "newx", "morphe/newx"),
+        TestApp("com.twitter.android", "newx", "morphe/newx", "morphe/twitter"),
         TestApp("com.google.android.googlequicksearchbox", "discover", "morphe/google"),
         TestApp("com.google.android.gm", "gmail", "mrxsin/gmail"),
         TestApp("com.google.android.apps.photos", "googlephotos", "revanced/googlephotos"),

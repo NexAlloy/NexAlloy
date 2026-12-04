@@ -221,12 +221,17 @@ Features marked *(off by default)* can be enabled in the NexAlloy app. Tap an ap
 - Filter promoted posts and modules
 - Hide "Who to follow" recommendations
 - Show sensitive media
-- Open canonical URLs
+- Open canonical URLs instead of `t.co` short links
 - Hide Premium upsells
 - Customize the sharing domain and remove tracking parameters from shared links
 - Customize the navigation drawer
 - Set default media tab and profile photos grid
 - In-app Piko settings
+- Unlock media downloads and offline video saving
+- Show the translate option on all posts
+- View poll results without voting
+- Hide the "New posts" banner at the top of the timeline
+- Disable Haze blur effects in the Compose UI
 
 </details>
 
