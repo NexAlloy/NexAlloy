@@ -79,48 +79,27 @@ internal val FilterTimelineEntries: Patch = patch {
     runCatching {
         val dbMapper = ::DbTimelineEntryToItem.method
         val moduleItems = ::TimelineModuleItems.field.apply { isAccessible = true }
-        val moduleItemEntry = ::TimelineModuleItemEntry.field.apply { isAccessible = true }
 
-        fun filterModuleChildren(entry: Any): Boolean {
-            if (!moduleItems.declaringClass.isInstance(entry)) return false
-            val children = moduleItems.get(entry) as? List<*> ?: return false
-            if (children.isEmpty()) return false
-            var changed = false
-            val kept = ArrayList<Any?>(children.size)
-            for (wrapper in children) {
-                val child = if (wrapper != null && moduleItemEntry.declaringClass.isInstance(wrapper)) {
-                    moduleItemEntry.get(wrapper)
-                } else {
-                    null
-                }
-                if (child != null && (shouldFilter(child) || filterModuleChildren(child))) {
-                    changed = true
-                    continue
-                }
-                kept.add(wrapper)
-            }
-            if (!changed) return false
-            if (kept.isEmpty()) return true
-            moduleItems.set(entry, kept)
-            return false
-        }
-
-        // Only filter on the outermost recursive DB mapper return so emptied modules are distinguished from originally-empty ones.
-        val depth = ThreadLocal<Int>()
+        // Filter children during recursive conversion so module itemCount/myIndex stay accurate, and drop modules emptied by filtering.
+        val childFilteredStack = ThreadLocal<ArrayDeque<Boolean>>()
         dbMapper.hookMethod {
             before {
-                depth.set((depth.get() ?: 0) + 1)
+                val stack = childFilteredStack.get() ?: ArrayDeque<Boolean>().also(childFilteredStack::set)
+                stack.addLast(false)
             }
             after {
-                val remaining = (depth.get() ?: 0) - 1
-                if (remaining > 0) {
-                    depth.set(remaining)
-                    return@after
-                }
-                depth.remove()
+                val stack = childFilteredStack.get()
+                val hadFilteredChild = stack?.removeLastOrNull() ?: false
+                if (stack != null && stack.isEmpty()) childFilteredStack.remove()
                 val entry = it.result ?: return@after
-                if (shouldFilter(entry) || filterModuleChildren(entry)) {
+                val emptiedByFilter = hadFilteredChild &&
+                    moduleItems.declaringClass.isInstance(entry) &&
+                    (moduleItems.get(entry) as? List<*>)?.isEmpty() == true
+                if (shouldFilter(entry) || emptiedByFilter) {
                     it.result = null
+                    if (stack != null && stack.isNotEmpty()) {
+                        stack[stack.lastIndex] = true
+                    }
                 }
             }
         }

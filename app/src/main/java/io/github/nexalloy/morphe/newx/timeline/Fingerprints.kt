@@ -38,6 +38,12 @@ internal object ConvertTimelineItemFingerprint : Fingerprint(
 private object TimelineModuleModel : Fingerprint(
     definingClass = TIMELINE_ITEM,
     name = "toString",
+    strings = listOf(string("UrtTimelineModule(innerContent=", CONTAINS)),
+)
+
+private object TimelineModuleItemsModel : Fingerprint(
+    definingClass = TIMELINE_ITEM,
+    name = "toString",
     filters = listOf(
         string("UrtTimelineModule(innerContent=", CONTAINS),
         fieldAccess(definingClass = "this", type = "Ljava/util/List;", opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(3)),
@@ -45,20 +51,7 @@ private object TimelineModuleModel : Fingerprint(
 )
 
 internal val TimelineModuleItems = findFieldDirect {
-    TimelineModuleModel.instructionMatches.last().instruction.fieldRef!!
-}
-
-private object TimelineModuleItemModel : Fingerprint(
-    definingClass = TIMELINE_ITEM,
-    name = "toString",
-    filters = listOf(
-        string("UrtTimelineModuleItem(item=", CONTAINS),
-        fieldAccess(definingClass = "this", type = TIMELINE_ITEM, opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(3)),
-    ),
-)
-
-internal val TimelineModuleItemEntry = findFieldDirect {
-    TimelineModuleItemModel.instructionMatches.last().instruction.fieldRef!!
+    TimelineModuleItemsModel.instructionMatches.last().instruction.fieldRef!!
 }
 
 @StrictQuery

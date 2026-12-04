@@ -36,23 +36,33 @@ internal val RemovePremiumUpsell = patch(
     description = "Hides the premium upsell chip from the NewX home top bar, profile, drawer, and posts.",
     legacyNames = listOf("Remove premium upsell"),
 ) {
-    // SexAlloy: Populate upsell overrides before installing hooks so profile/drawer/post upsells stay suppressed even if the home-bar chip moves.
+    // SexAlloy: Attempt flag overrides, post-upsell clearing, and home-bar chip hooking independently and report every failure.
     val isHideEnabled = { SettingsRegistry.getBooleanOrDefault(HIDE_PREMIUM_UPSELL, true) }
     val disableWhenActive: () -> Any? = { if (isHideEnabled()) false else null }
     for (flag in upsellFlags) {
         featureFlagOverrides[flag] = disableWhenActive
     }
     removePremiumUpsellPredicate = isHideEnabled
-    dependsOn(FeatureFlagHook, AvailablePostUpsellHook)
 
-    val target = HomeNavUpsell.method
-    val state = target.parameterTypes.indexOfFirst {
-        it.name.startsWith("com.x.home.") && !it.name.startsWith("com.x.home.tabbed.")
-    }
-    check(state >= 0)
-    target.hookMethod {
-        before {
-            if (isHideEnabled()) it.args[state] = null
+    var failure: Throwable? = null
+    fun runStep(step: () -> Unit) {
+        runCatching(step).onFailure { err ->
+            if (failure == null) failure = err else failure!!.addSuppressed(err)
         }
     }
+    runStep { dependsOn(FeatureFlagHook) }
+    runStep { dependsOn(AvailablePostUpsellHook) }
+    runStep {
+        val target = HomeNavUpsell.method
+        val state = target.parameterTypes.indexOfFirst {
+            it.name.startsWith("com.x.home.") && !it.name.startsWith("com.x.home.tabbed.")
+        }
+        check(state >= 0)
+        target.hookMethod {
+            before {
+                if (isHideEnabled()) it.args[state] = null
+            }
+        }
+    }
+    failure?.let { throw it }
 }

@@ -45,9 +45,15 @@ internal val RemoveAds: Patch = patch(
     for (flag in sspAdFlags) {
         featureFlagOverrides[flag] = disableWhenActive
     }
-    // SexAlloy: Keep SSP flag suppression, shared timeline hooks, and promoted model matching isolated on partial failures.
-    val flagError = runCatching { dependsOn(FeatureFlagHook) }.exceptionOrNull()
-    dependsOn(FilterTimelineEntries)
-    promotedMatcher = promotedEntryMatcher()
-    if (flagError != null) throw flagError
+    // SexAlloy: Attempt SSP flag suppression, shared timeline hooks, and promoted model matching independently and report every failure.
+    var failure: Throwable? = null
+    fun runStep(step: () -> Unit) {
+        runCatching(step).onFailure { err ->
+            if (failure == null) failure = err else failure!!.addSuppressed(err)
+        }
+    }
+    runStep { dependsOn(FeatureFlagHook) }
+    runStep { dependsOn(FilterTimelineEntries) }
+    runStep { promotedMatcher = promotedEntryMatcher() }
+    failure?.let { throw it }
 }
