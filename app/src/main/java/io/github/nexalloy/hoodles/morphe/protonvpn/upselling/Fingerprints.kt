@@ -22,26 +22,42 @@ private const val IF_NEZ = 0x39
 private const val DIV_INT_LIT8 = 0xdb
 private const val MUL_INT_LIT8 = 0xda
 
+// NexAlloy: 5.22+ strips Kotlin parameter-name strings ("title"), so match the static composable signature directly.
 internal val settingRowWithIconFingerprint = findMethodDirect {
     findMethod {
         matcher {
             returnType = "void"
             paramCount = 12
-            usingStrings(listOf("title"), StringMatchType.Equals)
         }
     }.filter { m ->
-        m.paramTypeNames[1] == "int" && m.paramTypeNames[2] == "java.lang.String" &&
+        Modifier.isStatic(m.modifiers) &&
+            m.paramTypeNames[1] == "int" && m.paramTypeNames[2] == "java.lang.String" &&
             m.paramTypeNames[4] == "java.lang.Integer" && m.paramTypeNames.subList(5, 8).all { it == "boolean" }
     }.only("SettingRowWithIcon") { it.descriptor }
 }
 
+// NexAlloy: 5.22+ strips Kotlin parameter-name strings ("state", "onNavigateTo", "onRestricted"), so match by composable parameter types and state shape.
 internal val settingsValueItemFingerprint = findMethodDirect {
+    val row = settingRowWithIconFingerprint(this)
+    val iconType = row.paramTypeNames[3]
+    val function0Type = row.paramTypeNames[8]
+    val composerType = row.paramTypeNames[9]
     findMethod {
         matcher {
             returnType = "void"
             paramCount = 6
-            usingStrings(listOf("state", "onNavigateTo", "onRestricted"), StringMatchType.Equals)
         }
+    }.filter { m ->
+        Modifier.isStatic(m.modifiers) &&
+            m.paramTypeNames[1] == function0Type &&
+            m.paramTypeNames[2] == function0Type &&
+            m.paramTypeNames[3] == function0Type &&
+            m.paramTypeNames[4] == composerType &&
+            m.paramTypeNames[5] == "int" &&
+            m.paramTypes.firstOrNull()?.let { state ->
+                state.fields.count { !Modifier.isStatic(it.modifiers) && it.typeName == "boolean" } == 1 &&
+                    state.fields.any { it.typeName == iconType }
+            } == true
     }.only("SettingsValueItem") { it.descriptor }
 }
 
@@ -151,14 +167,18 @@ private fun <T> firstOf(what: String, vararg strategies: () -> T): T {
     throw Exception("$what: all ${strategies.size} strategies failed: ${errors.joinToString(" | ")}")
 }
 
+// NexAlloy: 5.22+ strips Kotlin parameter-name strings ("upgradeSource", "upgradeTrigger"), keeping the Intent extra keys.
+// Both source and trigger are enums (distinguishing from the CountryCode overload whose 3rd param is String).
 internal val upgradeDialogLauncherFingerprint = findMethodDirect {
     findMethod {
         matcher {
             returnType = "void"
             paramTypes("android.content.Context", null, null)
-            usingEqStrings("upgradeSource", "upgradeTrigger", "Upgrade Type", "Upgrade Trigger")
+            usingEqStrings("Upgrade Type", "Upgrade Trigger")
         }
-    }.filter { java.lang.reflect.Modifier.isStatic(it.modifiers) }.let {
-        it.singleOrNull() ?: throw Exception("Expected one upgrade dialog launcher, found ${it.size}")
-    }
+    }.filter { m ->
+        Modifier.isStatic(m.modifiers) &&
+            m.paramTypes[1].superClass?.name == "java.lang.Enum" &&
+            m.paramTypes[2].superClass?.name == "java.lang.Enum"
+    }.only("upgrade dialog launcher") { it.descriptor }
 }

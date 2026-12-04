@@ -36,14 +36,29 @@ private fun <T> firstOf(what: String, vararg strategies: () -> T): T {
     throw Exception("$what: all ${strategies.size} strategies failed: ${errors.joinToString(" | ")}")
 }
 
+// NexAlloy: 5.22+ keeps VpnTelemetry.event as an instance method instead of staticizing it.
 internal val vpnTelemetryEventFingerprint = findMethodDirect {
-    findMethod {
-        matcher {
-            returnType = "java.lang.Object"
-            paramTypes(null, TELEMETRY_EVENT, "boolean", null)
-        }
-    }.filter { Modifier.isStatic(it.modifiers) && it.paramTypeNames.first() == it.className }
-        .only("VpnTelemetry event method") { it.descriptor }
+    firstOf(
+        "VpnTelemetry event method",
+        {
+            findMethod {
+                matcher {
+                    returnType = "java.lang.Object"
+                    paramTypes(TELEMETRY_EVENT, "boolean", null)
+                }
+            }.filter { !Modifier.isStatic(it.modifiers) && !it.isConstructor }
+                .only("VpnTelemetry event instance method") { it.descriptor }
+        },
+        {
+            findMethod {
+                matcher {
+                    returnType = "java.lang.Object"
+                    paramTypes(null, TELEMETRY_EVENT, "boolean", null)
+                }
+            }.filter { Modifier.isStatic(it.modifiers) && it.paramTypeNames.first() == it.className }
+                .only("VpnTelemetry event static method") { it.descriptor }
+        },
+    )
 }
 
 internal val coreTelemetryEnqueueFingerprint = findMethodDirect {

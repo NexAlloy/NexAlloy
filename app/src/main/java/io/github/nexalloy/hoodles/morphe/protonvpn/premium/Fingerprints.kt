@@ -127,15 +127,19 @@ internal val serverListFilterIncludeFreeField = findFieldDirect {
         ?.fieldRef ?: throw Exception("includeFree field not found in ${invoke.descriptor}")
 }
 
+// NexAlloy: 5.22+ strips Kotlin parameter-name strings ("serverList", "smartProtocols"), so match by signature.
 internal val getBestScoreServerFingerprint = findMethodDirect {
+    val vpnUser = vpnUserClass(this).name
     findMethod {
         matcher {
             declaredClass(SERVER_MANAGER)
             returnType = SERVER
-            usingStrings(listOf("serverList", "smartProtocols"), StringMatchType.Equals)
         }
-    }.filter { it.paramTypeNames.firstOrNull() in setOf(ITERABLE, LIST) }
-        .only("getBestScoreServer") { it.descriptor }
+    }.filter {
+        it.paramTypeNames.firstOrNull() in setOf(ITERABLE, LIST) &&
+            vpnUser in it.paramTypeNames &&
+            PROTOCOL_SELECTION in it.paramTypeNames
+    }.only("getBestScoreServer") { it.descriptor }
 }
 
 internal val serverManagerExitCountriesFingerprint = findMethodDirect {
@@ -160,11 +164,17 @@ internal val serverGroupConstructor = findMethodDirect {
         .maxByOrNull { it.paramCount } ?: throw Exception("ServerGroup constructor not found")
 }
 
+// NexAlloy: 5.22+ strips Kotlin parameter-name strings ("availableTypes", "selectedType"), so match by ServerFilterType parameter.
 internal val getFilterButtonsFingerprint = findMethodDirect {
+    val filterEnum = io.github.nexalloy.hoodles.morphe.protonvpn.freeservers.serverFilterTypeEnum(this).name
     findMethod {
-        matcher { usingStrings(listOf("availableTypes", "selectedType"), StringMatchType.Equals) }
-    }.filter { it.returnTypeName in LIST_TYPES && it.paramCount == 5 }
-        .only("getFilterButtons") { it.descriptor }
+        matcher { paramCount = 5 }
+    }.filter {
+        it.returnTypeName in LIST_TYPES &&
+            it.paramTypeNames[0] == "java.util.Set" &&
+            it.paramTypeNames[1] == filterEnum &&
+            it.paramTypeNames[2] == "int"
+    }.only("getFilterButtons") { it.descriptor }
 }
 
 internal val profileTypeEnum = findClassDirect {
@@ -188,10 +198,27 @@ internal val standardProfileStateConstructor = findMethodDirect {
         .maxByOrNull { it.paramCount } ?: throw Exception("Standard screen state constructor not found")
 }
 
-private fun DexKitBridge.serverManager2(): ClassData =
-    classByConstructorParams("serverManager", "getSmartProtocols") { ctor ->
-        ctor.paramCount == 2 && ctor.paramTypeNames.first() == SERVER_MANAGER
-    }
+// NexAlloy: 5.22+ strips Kotlin parameter-name strings ("serverManager", "getSmartProtocols"), so match by fields and getRandomServer shape.
+private fun DexKitBridge.serverManager2(): ClassData {
+    val vpnUser = vpnUserClass(this).name
+    return findMethod {
+        matcher {
+            name = "<init>"
+            paramCount = 2
+        }
+    }.filter { ctor ->
+        ctor.paramTypeNames.first() == SERVER_MANAGER &&
+            ctor.declaredClass!!.let { cls ->
+                cls.fields.any { it.typeName == SERVER_MANAGER } &&
+                    cls.methods.any { m ->
+                        m.paramCount == 3 &&
+                            m.returnTypeName in OBJECT_TYPES &&
+                            m.paramTypeNames.take(2) == listOf(vpnUser, PROTOCOL_SELECTION)
+                    }
+            }
+    }.map { it.declaredClass!! }.distinctBy { it.name }
+        .only("ServerManager2") { it.name }
+}
 
 private fun DexKitBridge.freeCountriesGetter(): MethodData =
     findMethod {
@@ -234,12 +261,12 @@ internal val serverManager2GetFreeCountriesFingerprint = findMethodDirect {
     serverManager2Wrapper(freeCountriesGetter(), "ServerManager2.getFreeCountries")
 }
 
+// NexAlloy: 5.22+ repackages obfuscated classes to the default package, so exclude coroutine continuations instead of filtering by package.
 internal val profileCountriesFingerprint = findMethodDirect {
     val getVpnCountries = serverManager2GetVpnCountriesFingerprint(this)
     val owner = getVpnCountries.className
     getVpnCountries.callers
-        .filter { it.className != owner && !it.className.startsWith("$owner\$") }
-        .filter { it.className.substringBeforeLast('.', "") != owner.substringBeforeLast('.', "") }
+        .filter { it.className != owner && !it.className.startsWith("$owner\$") && it.name != "invokeSuspend" }
         .distinctBy { it.descriptor }
         .only("ProfilesServerDataAdapter.countries") { it.descriptor }
 }
@@ -261,8 +288,24 @@ internal val serverManager2ServerManagerField = findFieldDirect {
         .only("ServerManager2.serverManager field") { it.descriptor }
 }
 
-private fun DexKitBridge.changeServerViewStateFlow(): ClassData =
-    classByConstructorParams("changeServerConfigFlow", "changeServerPrefs", "changeServerManager")
+// NexAlloy: 5.22+ strips Kotlin parameter-name strings, so locate ChangeServerViewStateFlow via ChangeServerPrefs and its Flow collect method.
+private fun DexKitBridge.changeServerViewStateFlow(): ClassData {
+    val changeServerPrefs = classesUsing("ChangeServerPrefs", StringMatchType.Equals)
+        .only("ChangeServerPrefs") { it.name }.name
+    return findMethod {
+        matcher { name = "<init>" }
+    }.filter { ctor ->
+        changeServerPrefs in ctor.paramTypeNames &&
+            ctor.declaredClass!!.let { cls ->
+                cls.interfaces.isNotEmpty() &&
+                    cls.methods.any { m ->
+                        !m.isStatic() && !m.isConstructor &&
+                            m.returnTypeName == OBJECT && m.paramCount == 2
+                    }
+            }
+    }.map { it.declaredClass!! }.distinctBy { it.name }
+        .only("ChangeServerViewStateFlow") { it.name }
+}
 
 internal val changeServerViewStateFlowCollectFingerprint = findMethodDirect {
     val owner = changeServerViewStateFlow().name
