@@ -17,6 +17,7 @@ internal const val USE_CANONICAL_URLS = "newx.content.use_canonical_urls"
 internal val UseCanonicalUrls = patch(
     name = "NewX: Open canonical URLs",
     description = "Opens the expanded (canonical) URL directly when clicking links instead of the shortened t.co link.",
+    legacyNames = listOf("No shortened URL"),
 ) {
     // The card carries its own URL, separately from the URL entity used for text.
     val expandedUrls = LruCache<String, String>(512)

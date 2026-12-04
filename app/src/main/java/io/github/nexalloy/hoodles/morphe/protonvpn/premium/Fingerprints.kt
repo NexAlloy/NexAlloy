@@ -30,18 +30,6 @@ private const val SERIALIZABLE = "java.io.Serializable"
 private val LIST_TYPES = setOf(LIST, ARRAY_LIST)
 private val OBJECT_TYPES = setOf(OBJECT, SERIALIZABLE)
 
-private fun <T> firstOf(what: String, vararg strategies: () -> T): T {
-    val errors = mutableListOf<String>()
-    for (strategy in strategies) {
-        try {
-            return strategy()
-        } catch (e: Exception) {
-            errors += e.message ?: e.toString()
-        }
-    }
-    throw Exception("$what: all ${strategies.size} strategies failed: ${errors.joinToString(" | ")}")
-}
-
 private const val IS_FREE_SERVER = "L${"com/protonvpn/android/servers/Server"};->isFreeServer()Z"
 private const val GET_TIER = "L${"com/protonvpn/android/servers/Server"};->getTier()I"
 

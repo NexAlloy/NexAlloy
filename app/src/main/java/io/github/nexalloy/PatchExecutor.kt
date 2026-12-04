@@ -7,6 +7,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context.MODE_PRIVATE
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
@@ -50,16 +51,25 @@ fun patch(
     name: String = "",
     description: String = "",
     use: Boolean = true,
+    legacyNames: List<String> = emptyList(),
     func: PatchExecutor.() -> Unit
 ) =
-    Patch(name, description, use, func)
+    Patch(name, description, use, legacyNames, func)
 
 class Patch(
     val name: String,
     val description: String,
     val use: Boolean,
+    val legacyNames: List<String> = emptyList(),
     val run: PatchExecutor.() -> Unit
 )
+
+internal fun SharedPreferences?.readPatchEnabled(patch: Patch): Boolean {
+    if (this == null) return patch.use
+    if (contains(patch.name)) return getBoolean(patch.name, patch.use)
+    patch.legacyNames.firstOrNull { contains(it) }?.let { return getBoolean(it, patch.use) }
+    return patch.use
+}
 
 abstract class IHook(val xposed: XposedInterface) : XposedInterface by xposed {
     abstract val classLoader: ClassLoader
@@ -232,7 +242,7 @@ class PatchExecutor(
     private var cacheChecked = false
 
     fun isPatchEnabled(patch: Patch): Boolean =
-        patchPreferences?.getBoolean(patch.name, patch.use) ?: patch.use
+        patchPreferences.readPatchEnabled(patch)
 
     internal val enabledPatchCount: Int
         get() = patches.size

@@ -8,13 +8,33 @@ package io.github.nexalloy.morphe.newx.premium
 
 import app.morphe.extension.crimera.settings.SettingsRegistry
 import io.github.nexalloy.hookMethod
+import io.github.nexalloy.morphe.twitter.featureFlag.featureFlagPatch.FeatureFlagHook
+import io.github.nexalloy.morphe.twitter.featureFlag.featureFlagPatch.featureFlagOverrides
+import io.github.nexalloy.morphe.twitter.timeline.tweetInfoHook.TweetInfoHook
+import io.github.nexalloy.morphe.twitter.timeline.tweetInfoHook.removePremiumUpsellPredicate
 import io.github.nexalloy.patch
 
 internal const val HIDE_PREMIUM_UPSELL = "newx.content.hide_premium_upsell"
 
+private val upsellFlags = listOf(
+    "subscriptions_enabled",
+    "subscriptions_upsells_api_enabled",
+    "subscriptions_upsells_premium_home_nav",
+    "subscriptions_upsells_get_verified_profile",
+    "subscriptions_upsells_get_verified_profile_card",
+    "subscriptions_upsells_get_verified_drawer_card_enabled",
+    "subscriptions_upsells_profile_card_enabled",
+    "subscriptions_upsells_analytics_profile_enabled",
+    "subscriptions_upsells_bookmark_folders_enabled",
+    "subscriptions_upsells_quick_display_settings",
+    "subscriptions_upsells_track_interactions_enabled",
+    "subscriptions_upsells_home_nav_migration_enabled",
+)
+
 internal val RemovePremiumUpsell = patch(
     name = "NewX: Hide premium upsell",
-    description = "Hides the premium upsell chip from the NewX home top bar.",
+    description = "Hides the premium upsell chip from the NewX home top bar, profile, drawer, and posts.",
+    legacyNames = listOf("Remove premium upsell"),
 ) {
     val target = HomeNavUpsell.method
     val state = target.parameterTypes.indexOfFirst {
@@ -26,4 +46,13 @@ internal val RemovePremiumUpsell = patch(
             if (SettingsRegistry.getBooleanOrDefault(HIDE_PREMIUM_UPSELL, true)) it.args[state] = null
         }
     }
+
+    // SexAlloy: Also suppress profile/drawer/post premium upsells beyond the home-bar chip.
+    dependsOn(FeatureFlagHook, TweetInfoHook)
+    val isHideEnabled = { SettingsRegistry.getBooleanOrDefault(HIDE_PREMIUM_UPSELL, true) }
+    val disableWhenActive: () -> Any? = { if (isHideEnabled()) false else null }
+    for (flag in upsellFlags) {
+        featureFlagOverrides[flag] = disableWhenActive
+    }
+    removePremiumUpsellPredicate = isHideEnabled
 }

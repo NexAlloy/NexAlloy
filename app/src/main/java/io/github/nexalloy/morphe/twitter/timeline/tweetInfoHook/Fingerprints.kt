@@ -11,6 +11,7 @@ import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.MethodData
 import io.github.nexalloy.morphe.twitter.utils.X_MODELS_PACKAGE
+import io.github.nexalloy.morphe.twitter.utils.X_URT_PACKAGE
 import io.github.nexalloy.morphe.twitter.utils.dataClassToString
 
 private val KOTLIN_TO_STRING_FLAGS = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL)
@@ -19,6 +20,12 @@ internal object CanonicalPostToStringFingerprint : Fingerprint(
     name = "toString",
     accessFlags = KOTLIN_TO_STRING_FLAGS,
     custom = { dataClassToString("CanonicalPost", X_MODELS_PACKAGE) },
+)
+
+internal object AvailablePostToStringFingerprint : Fingerprint(
+    name = "toString",
+    accessFlags = KOTLIN_TO_STRING_FLAGS,
+    custom = { dataClassToString("AvailablePost", X_URT_PACKAGE) },
 )
 
 private const val INT = "int"
@@ -39,6 +46,8 @@ private val FIELD_WRITE_OPCODES = setOf(
 private const val CANONICAL_POST_SERIAL = "com.x.models.CanonicalPost"
 
 internal const val PROP_IS_TRANSLATABLE = "isTranslatable"
+
+private const val PREMIUM_UPSELL_PACKAGE = "com.x.premium.upsell."
 
 private val ADD_ELEMENT_PARAMS = listOf("java.lang.String", BOOLEAN)
 
@@ -145,6 +154,20 @@ internal val canonicalPostConstructorFingerprint = findMethodDirect {
     CanonicalPostToStringFingerprint.run().declaredClass!!.primaryConstructor()
 }
 
+internal val availablePostConstructorFingerprint = findMethodDirect {
+    AvailablePostToStringFingerprint.run().declaredClass!!.primaryConstructor()
+}
+
 internal val canonicalPostIsTranslatableField = findFieldDirect {
     canonicalPostBooleanField(PROP_IS_TRANSLATABLE)
+}
+
+internal val availablePostPremiumUpsellField = findFieldDirect {
+    val availablePost = AvailablePostToStringFingerprint.run().declaredClass!!
+    val matches = availablePost.fields.filter { it.typeName.startsWith(PREMIUM_UPSELL_PACKAGE) }
+
+    matches.singleOrNull() ?: throw Exception(
+        "expected one $PREMIUM_UPSELL_PACKAGE field on ${availablePost.name}, found " +
+            "${matches.size}: ${matches.joinToString { it.descriptor }}",
+    )
 }

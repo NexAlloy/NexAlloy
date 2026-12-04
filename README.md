@@ -218,11 +218,11 @@ Features marked *(off by default)* can be enabled in the NexAlloy app. Tap an ap
 <details>
 <summary><b>X (Twitter)</b></summary>
 
-- Filter promoted posts and modules
-- Hide "Who to follow" recommendations
+- Filter promoted posts, modules, and Google SSP ads
+- Hide "Who to follow", "Today's news", suggested communities, and pinned-post/bookmark reminders
 - Show sensitive media
 - Open canonical URLs instead of `t.co` short links
-- Hide Premium upsells
+- Hide Premium upsells (home bar, profile, drawer, and posts)
 - Customize the sharing domain and remove tracking parameters from shared links
 - Customize the navigation drawer
 - Set default media tab and profile photos grid

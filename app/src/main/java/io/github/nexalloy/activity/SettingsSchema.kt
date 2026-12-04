@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import io.github.nexalloy.AppPatchInfo
 import io.github.nexalloy.Patch
 import io.github.nexalloy.R
+import io.github.nexalloy.readPatchEnabled
 
 internal data class PatchToggle(
     val key: String,
@@ -37,9 +38,8 @@ internal fun readSettingsState(
     appPatchInfo: AppPatchInfo,
     prefs: SharedPreferences,
 ): SettingsState {
-    val defaults = defaultSettingsState(appPatchInfo)
-    val booleans = defaults.booleans.mapValues { (key, defaultValue) ->
-        prefs.getBoolean(key, defaultValue)
+    val booleans = appPatchInfo.userPatches().associate { patch ->
+        patch.name to prefs.readPatchEnabled(patch)
     }
     return SettingsState(booleans = booleans)
 }
