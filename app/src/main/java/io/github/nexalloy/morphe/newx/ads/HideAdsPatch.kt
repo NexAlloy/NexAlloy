@@ -37,12 +37,12 @@ internal val RemoveAds: Patch = patch(
     description = "Filters promoted posts and modules from NewX timelines.",
     legacyNames = listOf("Remove ads"),
 ) {
-    dependsOn(FilterTimelineEntries, FeatureFlagHook)
-    // SexAlloy: Also disable SSP/Google ad feature flags when ad filtering is on.
+    // SexAlloy: Populate SSP/Google ad flag overrides before installing FeatureFlagHook.
     val disableWhenActive: () -> Any? = {
         if (SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true)) false else null
     }
     for (flag in sspAdFlags) {
         featureFlagOverrides[flag] = disableWhenActive
     }
+    dependsOn(FilterTimelineEntries, FeatureFlagHook)
 }

@@ -17,7 +17,7 @@ import io.github.nexalloy.patch
 // SexAlloy: Keep SexAlloy's broader recommendation filter on NewX's shared timeline hook without duplicating hooks.
 internal val HideRecommendationItems: Patch = patch(
     name = "Hide recommendation items",
-    description = "Hides \"Today's news\", suggested communities, creators to subscribe, pinned-post and bookmark reminders, and similar recommendation items.",
+    description = "Hides \"Who to follow\", \"Today's news\", suggested communities, creators to subscribe, pinned-post and bookmark reminders, and similar recommendation items.",
 ) {
     dependsOn(FilterTimelineEntries)
 }
@@ -29,6 +29,7 @@ private fun isRecommendationEntryId(entryId: String): Boolean {
         head == "bookmarked" ||
         head == "toptabsrpusermodule" ||
         entryId.startsWith("community-to-join") ||
+        entryId.startsWith("who-to-follow") ||
         entryId.startsWith("who-to-subscribe") ||
         entryId.startsWith("pinned-tweets") ||
         entryId.startsWith("messageprompt-") ||

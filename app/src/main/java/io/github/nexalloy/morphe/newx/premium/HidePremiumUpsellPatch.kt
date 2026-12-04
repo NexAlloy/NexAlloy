@@ -10,7 +10,7 @@ import app.morphe.extension.crimera.settings.SettingsRegistry
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.twitter.featureFlag.featureFlagPatch.FeatureFlagHook
 import io.github.nexalloy.morphe.twitter.featureFlag.featureFlagPatch.featureFlagOverrides
-import io.github.nexalloy.morphe.twitter.timeline.tweetInfoHook.TweetInfoHook
+import io.github.nexalloy.morphe.twitter.timeline.tweetInfoHook.AvailablePostUpsellHook
 import io.github.nexalloy.morphe.twitter.timeline.tweetInfoHook.removePremiumUpsellPredicate
 import io.github.nexalloy.patch
 
@@ -36,6 +36,15 @@ internal val RemovePremiumUpsell = patch(
     description = "Hides the premium upsell chip from the NewX home top bar, profile, drawer, and posts.",
     legacyNames = listOf("Remove premium upsell"),
 ) {
+    // SexAlloy: Populate upsell overrides before installing hooks so profile/drawer/post upsells stay suppressed even if the home-bar chip moves.
+    val isHideEnabled = { SettingsRegistry.getBooleanOrDefault(HIDE_PREMIUM_UPSELL, true) }
+    val disableWhenActive: () -> Any? = { if (isHideEnabled()) false else null }
+    for (flag in upsellFlags) {
+        featureFlagOverrides[flag] = disableWhenActive
+    }
+    removePremiumUpsellPredicate = isHideEnabled
+    dependsOn(FeatureFlagHook, AvailablePostUpsellHook)
+
     val target = HomeNavUpsell.method
     val state = target.parameterTypes.indexOfFirst {
         it.name.startsWith("com.x.home.") && !it.name.startsWith("com.x.home.tabbed.")
@@ -43,16 +52,7 @@ internal val RemovePremiumUpsell = patch(
     check(state >= 0)
     target.hookMethod {
         before {
-            if (SettingsRegistry.getBooleanOrDefault(HIDE_PREMIUM_UPSELL, true)) it.args[state] = null
+            if (isHideEnabled()) it.args[state] = null
         }
     }
-
-    // SexAlloy: Also suppress profile/drawer/post premium upsells beyond the home-bar chip.
-    dependsOn(FeatureFlagHook, TweetInfoHook)
-    val isHideEnabled = { SettingsRegistry.getBooleanOrDefault(HIDE_PREMIUM_UPSELL, true) }
-    val disableWhenActive: () -> Any? = { if (isHideEnabled()) false else null }
-    for (flag in upsellFlags) {
-        featureFlagOverrides[flag] = disableWhenActive
-    }
-    removePremiumUpsellPredicate = isHideEnabled
 }
