@@ -8,14 +8,21 @@ package io.github.nexalloy.morphe.newx.timeline
 
 import io.github.nexalloy.AllowAbstract
 import io.github.nexalloy.morphe.Fingerprint
+import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
+import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.StringComparisonType.CONTAINS
+import io.github.nexalloy.morphe.fieldAccess
+import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.string
+import org.luckypray.dexkit.result.MethodData
+import java.lang.reflect.Modifier
 
 internal const val INTERSTITIAL = "Lcom/x/models/interstitial/"
+private const val DATABASE_PACKAGE = "com.x.database."
 private const val FRAGMENT = "Lcom/x/android/main/fragment/"
 private const val MODEL = "Lcom/x/models/"
 private const val TIMELINE_ITEM = "${MODEL}timelines/items/"
@@ -31,8 +38,28 @@ internal object ConvertTimelineItemFingerprint : Fingerprint(
 private object TimelineModuleModel : Fingerprint(
     definingClass = TIMELINE_ITEM,
     name = "toString",
-    strings = listOf(string("UrtTimelineModule(innerContent=", CONTAINS)),
+    filters = listOf(
+        string("UrtTimelineModule(innerContent=", CONTAINS),
+        fieldAccess(definingClass = "this", type = "Ljava/util/List;", opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(3)),
+    ),
 )
+
+internal val TimelineModuleItems = findFieldDirect {
+    TimelineModuleModel.instructionMatches.last().instruction.fieldRef!!
+}
+
+private object TimelineModuleItemModel : Fingerprint(
+    definingClass = TIMELINE_ITEM,
+    name = "toString",
+    filters = listOf(
+        string("UrtTimelineModuleItem(item=", CONTAINS),
+        fieldAccess(definingClass = "this", type = TIMELINE_ITEM, opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(3)),
+    ),
+)
+
+internal val TimelineModuleItemEntry = findFieldDirect {
+    TimelineModuleItemModel.instructionMatches.last().instruction.fieldRef!!
+}
 
 @StrictQuery
 internal object ConvertTimelineEntry : Fingerprint(
@@ -48,6 +75,31 @@ internal object ConvertTimelineEntry : Fingerprint(
         ),
     ),
 )
+
+// SexAlloy: Cached timelines reconstruct UrtTimelineItem instances from the DB mapper rather than network converters.
+internal val DbTimelineEntryToItem = findMethodDirect {
+    val itemInterface = ConvertTimelineItemFingerprint().returnType!!.name
+    val mappers = findMethod {
+        matcher {
+            modifiers(Modifier.STATIC)
+            returnType = itemInterface
+            paramCount(2, Int.MAX_VALUE)
+        }
+    }
+    val fromDatabaseRow = mappers.filter {
+        it.paramTypeNames.firstOrNull()?.startsWith(DATABASE_PACKAGE) == true
+    }
+    val isRecursive: (MethodData) -> Boolean = { method ->
+        method.invokes.any { it.descriptor == method.descriptor }
+    }
+    fromDatabaseRow.singleOrNull()
+        ?: fromDatabaseRow.singleOrNull(isRecursive)
+        ?: mappers.singleOrNull(isRecursive)
+        ?: error(
+            "expected one static $itemInterface mapper taking a $DATABASE_PACKAGE row, found " +
+                "${fromDatabaseRow.size} of ${mappers.size} candidates",
+        )
+}
 
 @get:AllowAbstract
 internal val TimelineEntryId = findMethodDirect {

@@ -45,8 +45,7 @@ internal val RemoveAds: Patch = patch(
     for (flag in sspAdFlags) {
         featureFlagOverrides[flag] = disableWhenActive
     }
-    dependsOn(FilterTimelineEntries)
-    // SexAlloy: Initialize ad-only model fields after FilterTimelineEntries so a failure does not disable recommendation filtering.
+    dependsOn(FilterTimelineEntries, FeatureFlagHook)
+    // SexAlloy: Initialize ad-only model fields after FilterTimelineEntries and FeatureFlagHook so a failure does not disable recommendation filtering or SSP flag suppression.
     promotedMatcher = promotedEntryMatcher()
-    dependsOn(FeatureFlagHook)
 }

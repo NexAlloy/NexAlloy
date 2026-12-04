@@ -37,27 +37,64 @@ private fun isRecommendationEntryId(entryId: String): Boolean {
         entryId.startsWith("stories")
 }
 
-// NexAlloy: Filter nullable URT items at the entry and item converters.
+// NexAlloy: Filter nullable URT items at the entry, item, and cached DB converters.
 internal val FilterTimelineEntries: Patch = patch {
     val hideWhoToFollow = isPatchEnabled(HideWhoToFollow)
     val hideRecommendations = isPatchEnabled(HideRecommendationItems)
     val entryId = ::TimelineEntryId.method
-    for (converter in listOf(ConvertTimelineEntry.method, ConvertTimelineItemFingerprint.method)) {
+    val moduleItems = ::TimelineModuleItems.field.apply { isAccessible = true }
+    val moduleItemEntry = ::TimelineModuleItemEntry.field.apply { isAccessible = true }
+    val converters = listOf(
+        ConvertTimelineEntry.method,
+        ConvertTimelineItemFingerprint.method,
+        ::DbTimelineEntryToItem.method,
+    )
+
+    fun shouldFilter(entry: Any): Boolean {
+        val id = entryId.invoke(entry) as? String ?: return false
+        if (hideWhoToFollow && id.startsWith("who-to-follow") &&
+            SettingsRegistry.getBooleanOrDefault(HIDE_WHO_TO_FOLLOW, false)
+        ) {
+            return true
+        }
+        if (hideRecommendations && isRecommendationEntryId(id)) {
+            return true
+        }
+        return promotedMatcher?.let { isPromoted ->
+            SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true) &&
+                isPromoted(entry, id)
+        } == true
+    }
+
+    fun filterModuleChildren(entry: Any): Boolean {
+        if (!moduleItems.declaringClass.isInstance(entry)) return false
+        val children = moduleItems.get(entry) as? List<*> ?: return false
+        if (children.isEmpty()) return false
+        var changed = false
+        val kept = ArrayList<Any?>(children.size)
+        for (wrapper in children) {
+            val child = if (wrapper != null && moduleItemEntry.declaringClass.isInstance(wrapper)) {
+                moduleItemEntry.get(wrapper)
+            } else {
+                null
+            }
+            if (child != null && (shouldFilter(child) || filterModuleChildren(child))) {
+                changed = true
+                continue
+            }
+            kept.add(wrapper)
+        }
+        if (!changed) return false
+        if (kept.isEmpty()) return true
+        moduleItems.set(entry, kept)
+        return false
+    }
+
+    for (converter in converters) {
         converter.hookMethod {
             after {
                 val entry = it.result ?: return@after
-                val id = entryId.invoke(entry) as? String ?: return@after
-                if (hideWhoToFollow && id.startsWith("who-to-follow") &&
-                    SettingsRegistry.getBooleanOrDefault(HIDE_WHO_TO_FOLLOW, false)
-                ) {
-                    it.result = null
-                } else if (hideRecommendations && isRecommendationEntryId(id)) {
-                    it.result = null
-                } else if (promotedMatcher?.let { isPromoted ->
-                        SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true) &&
-                            isPromoted(entry, id)
-                    } == true
-                ) {
+                if (shouldFilter(entry) || filterModuleChildren(entry)) {
                     it.result = null
                 }
             }

@@ -231,9 +231,12 @@ class UpdateInstallStatusReceiver : BroadcastReceiver() {
 
         confirmationIntent(context, assetId, sessionId, PendingIntent.FLAG_NO_CREATE)?.cancel()
         UpdateInstaller.clearSession(context, assetId, sessionId)
-        if (status == PackageInstaller.STATUS_SUCCESS) {
+        if (status == PackageInstaller.STATUS_SUCCESS ||
+            status == PackageInstaller.STATUS_FAILURE_INVALID
+        ) {
             updateApk(context, assetId).delete()
-        } else {
+        }
+        if (status != PackageInstaller.STATUS_SUCCESS) {
             Logger.printInfo { "Update install status $status: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}" }
         }
         UpdateInstaller.foregroundActivity?.onInstallFinished(assetId, status)
