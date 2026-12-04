@@ -38,6 +38,13 @@ private fun isRecommendationEntryId(entryId: String): Boolean {
         entryId.startsWith("stories")
 }
 
+private class DbFilterState(
+    val filterWhoToFollow: Boolean,
+    val promotedMatcher: ((Any, String) -> Boolean)?,
+) {
+    val childFilteredStack = ArrayDeque<Boolean>()
+}
+
 // NexAlloy: Filter nullable URT items at the entry, item, and cached DB converters.
 internal val FilterTimelineEntries: Patch = patch {
     val hideWhoToFollow = isPatchEnabled(HideWhoToFollow)
@@ -48,27 +55,31 @@ internal val FilterTimelineEntries: Patch = patch {
         ConvertTimelineItemFingerprint.method,
     )
 
-    fun shouldFilter(entry: Any): Boolean {
+    fun shouldFilter(
+        entry: Any,
+        filterWhoToFollow: Boolean,
+        activePromotedMatcher: ((Any, String) -> Boolean)?,
+    ): Boolean {
         val id = entryId.invoke(entry) as? String ?: return false
-        if (hideWhoToFollow && id.startsWith("who-to-follow") &&
-            SettingsRegistry.getBooleanOrDefault(HIDE_WHO_TO_FOLLOW, false)
-        ) {
+        if (filterWhoToFollow && id.startsWith("who-to-follow")) {
             return true
         }
         if (hideRecommendations && isRecommendationEntryId(id)) {
             return true
         }
-        return promotedMatcher?.let { isPromoted ->
-            SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true) &&
-                isPromoted(entry, id)
-        } == true
+        return activePromotedMatcher?.invoke(entry, id) == true
     }
 
     for (converter in networkConverters) {
         converter.hookMethod {
             after {
                 val entry = it.result ?: return@after
-                if (shouldFilter(entry)) {
+                val filterWhoToFollow = hideWhoToFollow &&
+                    SettingsRegistry.getBooleanOrDefault(HIDE_WHO_TO_FOLLOW, false)
+                val activePromotedMatcher = promotedMatcher?.takeIf {
+                    SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true)
+                }
+                if (shouldFilter(entry, filterWhoToFollow, activePromotedMatcher)) {
                     it.result = null
                 }
             }
@@ -80,24 +91,31 @@ internal val FilterTimelineEntries: Patch = patch {
         val dbMapper = ::DbTimelineEntryToItem.method
         val moduleItems = ::TimelineModuleItems.field.apply { isAccessible = true }
 
-        // Filter children during recursive conversion so module itemCount/myIndex stay accurate, and drop modules emptied by filtering.
-        val childFilteredStack = ThreadLocal<ArrayDeque<Boolean>>()
+        // Snapshot filter config per outermost DB conversion so recursive passes agree on itemCount/myIndex, and drop emptied modules.
+        val dbFilterState = ThreadLocal<DbFilterState>()
         dbMapper.hookMethod {
             before {
-                val stack = childFilteredStack.get() ?: ArrayDeque<Boolean>().also(childFilteredStack::set)
-                stack.addLast(false)
+                val state = dbFilterState.get() ?: DbFilterState(
+                    filterWhoToFollow = hideWhoToFollow &&
+                        SettingsRegistry.getBooleanOrDefault(HIDE_WHO_TO_FOLLOW, false),
+                    promotedMatcher = promotedMatcher?.takeIf {
+                        SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true)
+                    },
+                ).also(dbFilterState::set)
+                state.childFilteredStack.addLast(false)
             }
             after {
-                val stack = childFilteredStack.get()
-                val hadFilteredChild = stack?.removeLastOrNull() ?: false
-                if (stack != null && stack.isEmpty()) childFilteredStack.remove()
+                val state = dbFilterState.get() ?: return@after
+                val stack = state.childFilteredStack
+                val hadFilteredChild = stack.removeLastOrNull() ?: false
+                if (stack.isEmpty()) dbFilterState.remove()
                 val entry = it.result ?: return@after
                 val emptiedByFilter = hadFilteredChild &&
                     moduleItems.declaringClass.isInstance(entry) &&
                     (moduleItems.get(entry) as? List<*>)?.isEmpty() == true
-                if (shouldFilter(entry) || emptiedByFilter) {
+                if (shouldFilter(entry, state.filterWhoToFollow, state.promotedMatcher) || emptiedByFilter) {
                     it.result = null
-                    if (stack != null && stack.isNotEmpty()) {
+                    if (stack.isNotEmpty()) {
                         stack[stack.lastIndex] = true
                     }
                 }

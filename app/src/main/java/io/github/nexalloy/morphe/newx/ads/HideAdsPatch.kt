@@ -47,13 +47,14 @@ internal val RemoveAds: Patch = patch(
     }
     // SexAlloy: Attempt SSP flag suppression, shared timeline hooks, and promoted model matching independently and report every failure.
     var failure: Throwable? = null
+    fun recordFailure(err: Throwable) {
+        failure?.addSuppressed(err) ?: run { failure = err }
+    }
     fun runStep(step: () -> Unit) {
-        runCatching(step).onFailure { err ->
-            if (failure == null) failure = err else failure!!.addSuppressed(err)
-        }
+        runCatching(step).onFailure(::recordFailure)
     }
     runStep { dependsOn(FeatureFlagHook) }
     runStep { dependsOn(FilterTimelineEntries) }
-    runStep { promotedMatcher = promotedEntryMatcher() }
+    runStep { promotedMatcher = promotedEntryMatcher(::recordFailure) }
     failure?.let { throw it }
 }
