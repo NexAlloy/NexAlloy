@@ -8,6 +8,6 @@ val ForceTranslate = patch(
     name = "Force enable translate",
     description = "Get translate option for all posts.",
 ) {
-    dependsOn(TweetInfoHook)
     forceTranslateEnabled = true
+    dependsOn(TweetInfoHook)
 }

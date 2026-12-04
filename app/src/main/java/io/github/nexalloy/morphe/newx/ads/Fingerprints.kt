@@ -23,6 +23,7 @@ private class PromotedMetadataFingerprint(model: String) : Fingerprint(
 private val timelinePost = PromotedMetadataFingerprint("UrtTimelinePost(postResult=")
 private val timelineUser = PromotedMetadataFingerprint("UrtTimelineUser(user=")
 private val timelineTrend = PromotedMetadataFingerprint("TimelineTrend(thumbnailImageUrl=")
+private val timelineEventSummary = PromotedMetadataFingerprint("EventSummary(title=")
 
 internal val PromotedPostMetadata = findFieldDirect {
     timelinePost.instructionMatches.last().instruction.fieldRef!!
@@ -36,6 +37,10 @@ internal val PromotedTrendMetadata = findFieldDirect {
     timelineTrend.instructionMatches.last().instruction.fieldRef!!
 }
 
+internal val PromotedEventSummaryMetadata = findFieldDirect {
+    timelineEventSummary.instructionMatches.last().instruction.fieldRef!!
+}
+
 private val timelineTrendItem = Fingerprint(
     definingClass = TIMELINE_ITEM,
     name = "toString",
@@ -45,4 +50,18 @@ private val timelineTrendItem = Fingerprint(
 
 internal val TrendInTimelineItem = findFieldDirect {
     timelineTrendItem.instructionMatches.single().instruction.fieldRef!!
+}
+
+private val timelineEventSummaryItem = Fingerprint(
+    definingClass = TIMELINE_ITEM,
+    name = "toString",
+    strings = listOf("UrtTimelineEventSummary(eventSummary="),
+    filters = listOf(
+        string("UrtTimelineEventSummary(eventSummary="),
+        fieldAccess(definingClass = "this", type = MODEL, opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(3)),
+    ),
+)
+
+internal val EventSummaryInTimelineItem = findFieldDirect {
+    timelineEventSummaryItem.instructionMatches.last().instruction.fieldRef!!
 }

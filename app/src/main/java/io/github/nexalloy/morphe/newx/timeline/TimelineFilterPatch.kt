@@ -10,9 +10,10 @@ import app.morphe.extension.crimera.settings.SettingsRegistry
 import io.github.nexalloy.Patch
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.newx.ads.FILTER_PROMOTED_POSTS
-import io.github.nexalloy.morphe.newx.ads.RemoveAds
-import io.github.nexalloy.morphe.newx.ads.promotedEntryMatcher
 import io.github.nexalloy.patch
+
+@Volatile
+internal var promotedMatcher: ((Any, String) -> Boolean)? = null
 
 // SexAlloy: Keep SexAlloy's broader recommendation filter on NewX's shared timeline hook without duplicating hooks.
 internal val HideRecommendationItems: Patch = patch(
@@ -38,7 +39,6 @@ private fun isRecommendationEntryId(entryId: String): Boolean {
 
 // NexAlloy: Filter nullable URT items at the entry and item converters.
 internal val FilterTimelineEntries: Patch = patch {
-    val isPromoted = if (isPatchEnabled(RemoveAds)) promotedEntryMatcher() else null
     val hideWhoToFollow = isPatchEnabled(HideWhoToFollow)
     val hideRecommendations = isPatchEnabled(HideRecommendationItems)
     val entryId = ::TimelineEntryId.method
@@ -53,9 +53,10 @@ internal val FilterTimelineEntries: Patch = patch {
                     it.result = null
                 } else if (hideRecommendations && isRecommendationEntryId(id)) {
                     it.result = null
-                } else if (isPromoted != null &&
-                    SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true) &&
-                    isPromoted(entry, id)
+                } else if (promotedMatcher?.let { isPromoted ->
+                        SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true) &&
+                            isPromoted(entry, id)
+                    } == true
                 ) {
                     it.result = null
                 }

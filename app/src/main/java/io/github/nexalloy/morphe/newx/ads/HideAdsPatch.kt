@@ -9,6 +9,7 @@ package io.github.nexalloy.morphe.newx.ads
 import app.morphe.extension.crimera.settings.SettingsRegistry
 import io.github.nexalloy.Patch
 import io.github.nexalloy.morphe.newx.timeline.FilterTimelineEntries
+import io.github.nexalloy.morphe.newx.timeline.promotedMatcher
 import io.github.nexalloy.morphe.twitter.featureFlag.featureFlagPatch.FeatureFlagHook
 import io.github.nexalloy.morphe.twitter.featureFlag.featureFlagPatch.featureFlagOverrides
 import io.github.nexalloy.patch
@@ -44,5 +45,8 @@ internal val RemoveAds: Patch = patch(
     for (flag in sspAdFlags) {
         featureFlagOverrides[flag] = disableWhenActive
     }
-    dependsOn(FilterTimelineEntries, FeatureFlagHook)
+    dependsOn(FilterTimelineEntries)
+    // SexAlloy: Initialize ad-only model fields after FilterTimelineEntries so a failure does not disable recommendation filtering.
+    promotedMatcher = promotedEntryMatcher()
+    dependsOn(FeatureFlagHook)
 }
