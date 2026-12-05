@@ -10,6 +10,7 @@ import app.morphe.extension.shared.Utils
 import app.morphe.extension.shared.settings.preference.ClearNewSettingsIndicatorPreference
 import app.morphe.extension.shared.settings.preference.ImportExportPreference
 import app.morphe.extension.shared.settings.preference.SeekBarPreference
+import app.morphe.extension.shared.settings.preference.SortedListPreference
 import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.R
 import io.github.nexalloy.hookMethod
@@ -17,6 +18,7 @@ import io.github.nexalloy.morphe.music.shared.MusicActivityOnCreateFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
+import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
@@ -71,7 +73,8 @@ val SettingsHook = patch(
             summaryKey = "morphe_pref_import_export_summary",
             inputType = InputType.TEXT_MULTI_LINE,
             tag = ImportExportPreference::class.java,
-        )
+        ),
+        ListPreference("morphe_language", tag = SortedListPreference::class.java),
     )
 
     val superOnCreateMethod =

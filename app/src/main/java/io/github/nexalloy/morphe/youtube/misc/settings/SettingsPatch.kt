@@ -6,6 +6,7 @@ import app.morphe.extension.shared.ResourceUtils
 import app.morphe.extension.shared.settings.preference.ClearNewSettingsIndicatorPreference
 import app.morphe.extension.shared.settings.preference.ImportExportPreference
 import app.morphe.extension.shared.settings.preference.SeekBarPreference
+import app.morphe.extension.shared.settings.preference.SortedListPreference
 import app.morphe.extension.youtube.settings.preference.YouTubeSettingsGroupCategory
 import app.morphe.extension.youtube.patches.NativeSnackbarPatch
 import app.morphe.extension.youtube.settings.YouTubeActivityHook
@@ -18,6 +19,7 @@ import io.github.nexalloy.morphe.shared.misc.initialization.initializationPatch
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
+import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -153,10 +155,7 @@ val SettingsHook = patch(
             inputType = InputType.TEXT_MULTI_LINE,
             tag = ImportExportPreference::class.java,
         ),
-//        ListPreference(
-//            key = "morphe_language",
-//            tag = SortedListPreference::class.java
-//        )
+        ListPreference("morphe_language", tag = SortedListPreference::class.java),
     )
 
     PreferenceScreen.close()
