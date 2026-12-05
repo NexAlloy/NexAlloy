@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.youtube.layout.hide.shorts
 
+import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
@@ -63,3 +64,61 @@ internal object DoubleTapToLikeLogicFingerprint : Fingerprint(
 val isDoubleTapField = findFieldDirect {
     DoubleTapToLikeLogicFingerprint.instructionMatches[3].instruction.fieldRef!!
 }
+
+/**
+ * 21.23+
+ */
+@RequireAppVersion(minVersion = "21.23.000")
+internal object ReelSequenceControllerClassFingerprint : Fingerprint(
+    filters = listOf(
+        string("Request is already in flight")
+    )
+)
+
+/**
+ * 21.23+
+ *
+ * Handles a ReelWatchSequenceResponse, the first parameter, before the Shorts are added.
+ * Runs the commands of the response, then adds the Shorts on the executor.
+ * 21.42+ has an additional boolean parameter.
+ */
+@RequireAppVersion(minVersion = "21.23.000")
+internal object ReelSequenceResponseFingerprint : Fingerprint(
+    classFingerprint = ReelSequenceControllerClassFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    filters = listOf(
+        methodCall(
+            definingClass = "Ljava/util/Iterator;",
+            name = "hasNext"
+        ),
+        methodCall(
+            definingClass = "Ljava/util/concurrent/Executor;",
+            name = "execute"
+        )
+    )
+)
+
+/**
+ * 20.26 - 21.22
+ */
+@RequireAppVersion(maxVersion = "21.23.000")
+internal object ReelSequenceResponseLegacyFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf(
+        "L",
+        "J",
+        $$"Lcom/google/android/libraries/youtube/reel/internal/pager/ReelSequenceController$PendingContinuation;"
+    ),
+    filters = listOf(
+        methodCall(
+            definingClass = "Ljava/util/Iterator;",
+            name = "hasNext"
+        ),
+        methodCall(
+            definingClass = "Ljava/util/concurrent/Executor;",
+            name = "execute"
+        )
+    )
+)

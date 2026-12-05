@@ -22,7 +22,7 @@ val AutoCaptions = patch(
         VideoInformationPatch
     )
 
-    PreferenceScreen.PLAYER.addPreferences(
+    PreferenceScreen.CAPTIONS.addPreferences(
         ListPreference("morphe_auto_captions_style")
     )
 

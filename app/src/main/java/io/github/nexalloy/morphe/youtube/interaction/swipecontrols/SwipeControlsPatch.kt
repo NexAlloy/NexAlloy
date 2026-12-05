@@ -117,7 +117,7 @@ val SwipeControls = patch(
             tag = SeekBarPreference::class.java,
             selectable = true,
         ),
-        ListPreference("morphe_swipe_speed_step"),
+        ListPreference("morphe_swipe_speed_step", titleKey = "morphe_speed_step_title"),
         SwitchPreference("morphe_swipe_ignore_when_locked", summary = true),
         SwitchPreference(
             key = "morphe_swipe_press_to_engage",
@@ -125,7 +125,7 @@ val SwipeControls = patch(
             // Asks which one to keep when the hold gesture is on, which starts with a long press too.
             tag = PressToSwipeSwitchPreference::class.java
         ),
-        SwitchPreference("morphe_swipe_haptic_feedback", summary = true),
+        SwitchPreference("morphe_swipe_haptic_feedback", titleKey = "morphe_haptic_feedback_title", summary = true),
         SwitchPreference("morphe_swipe_save_and_restore_brightness", summary = true),
         SwitchPreference("morphe_swipe_lowest_value_enable_auto_brightness", summary = true),
         ListPreference("morphe_swipe_overlay_style"),

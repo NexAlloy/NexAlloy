@@ -16,7 +16,7 @@ val navigationBarPatch = patch(
     name = "Navigation bar",
     description = "Adds options to hide navigation bar, labels and buttons.",
 ) {
-    PreferenceScreen.GENERAL.addPreferences(
+    PreferenceScreen.NAVIGATION.addPreferences(
         PreferenceScreenPreference(
             key = "morphe_navigation_bar_screen",
             sorting = PreferenceScreenPreference.Sorting.UNSORTED,
@@ -29,8 +29,8 @@ val navigationBarPatch = patch(
                 // TODO: Port the navigation button proto factory for the Settings button.
                 // SwitchPreference("morphe_music_show_navigation_bar_settings_button"),
                 // SwitchPreference("morphe_music_show_navigation_bar_settings_button_type", summary = true),
-                SwitchPreference("morphe_music_hide_navigation_bar"),
-                SwitchPreference("morphe_music_hide_navigation_bar_labels"),
+                SwitchPreference("morphe_music_hide_navigation_bar", titleKey = "morphe_hide_navigation_bar_title"),
+                SwitchPreference("morphe_music_hide_navigation_bar_labels", titleKey = "morphe_hide_navigation_button_labels_title"),
                 // SwitchPreference("morphe_music_navigation_bar_glass", summary = true),
                 // // Height, width, button spacing, opacity and rim brightness, with a preview.
                 // NonInteractivePreference(
@@ -51,7 +51,7 @@ val navigationBarPatch = patch(
         )
     )
 
-    // PreferenceScreen.addMiniplayerPreferences(
+    // PreferenceScreen.MINIPLAYER.addPreferences(
     // SwitchPreference("morphe_music_miniplayer_glass", summary = true),
     // // Corner radius, artwork padding, rim brightness and opacity, with a preview.
     // NonInteractivePreference(

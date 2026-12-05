@@ -203,6 +203,7 @@ dependencies {
     implementation(libs.androidx.javascriptengine)
     implementation(libs.protobuf.javalite)
     implementation(libs.collections4)
+    implementation("io.github.fastfilter.fastfilter_java:fastfilter:1.0.5")
     implementation(libs.lang3)
     implementation(libs.hiddenapibypass)
     implementation(platform(libs.compose.bom))

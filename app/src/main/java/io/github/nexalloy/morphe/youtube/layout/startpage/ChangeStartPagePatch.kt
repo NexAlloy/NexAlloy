@@ -13,7 +13,7 @@ val changeStartPagePatch = patch(
     name = "Change start page",
     description = "Adds an option to set which page the app opens in instead of the homepage.",
 ) {
-    PreferenceScreen.GENERAL.addPreferences(
+    PreferenceScreen.NAVIGATION.addPreferences(
         noTitleUnsortedPreferenceCategory(
             ListPreference(
                 key = "morphe_change_start_page",

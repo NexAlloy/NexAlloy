@@ -36,16 +36,16 @@ internal class UpdateDownload(private val activity: Activity) {
         close()
         val asset = release.getApkAsset(betaUpdates)?.takeIf { it.id > 0 }
         val apk = asset?.let { updateApk(activity, it.id) }
-        val dialogLayout = if (startImmediately) updateProgressDialog(activity)
+        val updateDialog = if (startImmediately) updateProgressDialog(activity)
         else releaseDialog(activity, release, versionName)
-        val dialog = dialogLayout.first
+        val dialog = updateDialog.dialog
         this.dialog = dialog
 
         var call: Call? = null
         var downloadJob: Job? = null
         // The built-in primary action dismisses the dialog. This button stays in place during the download.
-        val button = CustomDialog.createButton(activity, null, activity.getText(R.string.update_now), null, true, false)
-        dialogLayout.second.addView(button, LinearLayout.LayoutParams(MATCH_PARENT, Dim.dp36).apply {
+        val button = CustomDialog.createAccentButton(activity, activity.getText(R.string.update_now), null)
+        updateDialog.addContent(button, LinearLayout.LayoutParams(MATCH_PARENT, Dim.dp36).apply {
             topMargin = Dim.dp8
         })
 

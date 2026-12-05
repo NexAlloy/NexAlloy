@@ -1,20 +1,14 @@
 package io.github.nexalloy.common
 
 import android.app.Activity
-import android.app.Dialog
 import android.app.Instrumentation
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.text.Html
-import android.util.Pair
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.LinearLayout
 import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.Utils
 import app.morphe.extension.shared.ui.CustomDialog
-import app.morphe.extension.shared.ui.Dim
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import de.robv.android.xposed.XposedHelpers
@@ -224,7 +218,7 @@ class UpdateChecker(
                 } else {
                     releaseDialog(activity, release, versionName, "Update now") {
                         openModule(activity, betaUpdates)
-                    }.first.show()
+                    }.show()
                 }
             } catch (e: Exception) {
                 Logger.printException({ "showUpdateDialog error" }, e)
@@ -254,45 +248,24 @@ internal fun releaseDialog(
     versionName: String,
     primaryText: CharSequence? = null,
     onPrimaryClick: Runnable? = null
-): Pair<Dialog, LinearLayout> =
-    CustomDialog.create(
-        activity,
-        "Found new version of NexAlloy $versionName",
-        Html.fromHtml(release.releaseNoteHtml, Html.FROM_HTML_MODE_LEGACY).trimEnd(),
-        null,
-        primaryText,
-        onPrimaryClick,
-        {},
-        "GitHub",
-        {
+): CustomDialog =
+    CustomDialog.Builder(activity)
+        .setTitle("Found new version of NexAlloy $versionName")
+        .setMessage(Html.fromHtml(release.releaseNoteHtml, Html.FROM_HTML_MODE_LEGACY).trimEnd())
+        .setOkButton(primaryText, onPrimaryClick)
+        .setCancelButton()
+        .setNeutralButton("GitHub") {
             try {
                 activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.releaseUrl)))
             } catch (e: Exception) {
                 Logger.printException({ "Could not open the GitHub release page" }, e)
                 Utils.showToastLong("Could not open the GitHub release page.")
             }
-        },
-        true
-    ).withDialogInsets(activity)
+        }
+        .build()
 
-internal fun updateProgressDialog(activity: Activity): Pair<Dialog, LinearLayout> =
-    CustomDialog.create(
-        activity, activity.getText(R.string.update_progress_title), null,
-        null, null, null, {}, null, null, false
-    ).withDialogInsets(activity)
-
-private fun Pair<Dialog, LinearLayout>.withDialogInsets(activity: Activity): Pair<Dialog, LinearLayout> {
-    val root = second
-    val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-    repeat(root.childCount) {
-        val child = root.getChildAt(0)
-        root.removeViewAt(0)
-        content.addView(child)
-    }
-    // Some devices reset the dialog root's padding when the window is shown.
-    root.setPadding(0, 0, 0, 0)
-    root.addView(content, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-        setMargins(Dim.dp24, Dim.dp16, Dim.dp24, Dim.dp24)
-    })
-    return Pair(first, content)
-}
+internal fun updateProgressDialog(activity: Activity): CustomDialog =
+    CustomDialog.Builder(activity)
+        .setTitle(activity.getText(R.string.update_progress_title))
+        .setCancelButton()
+        .build()

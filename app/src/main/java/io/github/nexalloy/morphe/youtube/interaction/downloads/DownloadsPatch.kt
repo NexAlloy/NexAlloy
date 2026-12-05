@@ -54,7 +54,7 @@ val Downloads = patch(
         commandRouterHookPatch,
     )
 
-    PreferenceScreen.PLAYER.addPreferences(
+    PreferenceScreen.GENERAL.addPreferences(
         PreferenceScreenPreference(
             key = "morphe_external_downloader_screen",
             sorting = PreferenceScreenPreference.Sorting.UNSORTED,
@@ -63,6 +63,13 @@ val Downloads = patch(
                 SwitchPreference("morphe_shorts_download_flyout_button", summary = true),
                 SwitchPreference("morphe_feed_download_flyout_button", summary = true),
                 // SwitchPreference("morphe_download_force_4k", summary = true),
+                // TODO: Bridge the host format streams before exposing the preferred download audio language.
+                // ListPreference(
+                //     "morphe_download_audio_language",
+                //     tag = DownloadAudioLanguagePreference::class.java,
+                //     entriesKey = null,
+                //     entryValuesKey = null
+                // ),
                 NonInteractivePreference(
                     "morphe_export_download_folder",
                     summaryKey = null,

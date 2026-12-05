@@ -176,38 +176,19 @@ val videoQualityMenuViewInflateFingerprint = findMethodListDirect {
     }
 }
 
-val ShowVideoQualityQuickMenuFingerprint = findMethodListDirect {
-    val matcher = Fingerprint(
-        accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-        returnType = "V",
-        strings = listOf("VIDEO_QUALITIES_QUICK_MENU_BOTTOM_SHEET_FRAGMENT"),
-        filters = listOf(
-            opcode(Opcode.MOVE_RESULT),
-            opcode(
-                opcode = Opcode.IF_NEZ,
-                location = MatchAfterWithin(3)
-            ),
-            methodCall(
-                opcode = Opcode.INVOKE_VIRTUAL,
-                name = "getSupportFragmentManager",
-                location = MatchAfterWithin(3)
-            ),
-            methodCall(
-                opcode = Opcode.INVOKE_VIRTUAL,
-                parameters = listOf("L", "Ljava/lang/String;"),
-                returnType = "V",
-                location = MatchAfterWithin(5)
-            )
-        )
-    ).buildMethodMatcher()
-    findMethod { matcher(matcher) }
-}
-
+/**
+ * Opens the menu with all the qualities (if the parameter is true), or the quick menu.
+ */
 internal object ShortsQualityMenuFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     parameters = listOf("Z"),
     returnType = "V",
     filters = listOf(
+        fieldAccess( // If the menu has qualities to select.
+            opcode = Opcode.IGET_BOOLEAN,
+            definingClass = "this",
+            type = "Z"
+        ),
         resourceLiteral(
             type = ResourceType.STRING,
             name = "video_quality_unavailable_announcement"
@@ -215,14 +196,60 @@ internal object ShortsQualityMenuFingerprint : Fingerprint(
     )
 )
 
-internal object ShortsQualityConstructorFingerprint : Fingerprint(
+internal val qualityMenuAvailableField = findFieldDirect {
+    ShortsQualityMenuFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+/**
+ * The quality menu of a player, created with the activity that shows it.
+ */
+internal object QualityMenuConstructorFingerprint : Fingerprint(
     classFingerprint = ShortsQualityMenuFingerprint,
     name = "<init>",
     filters = listOf(
-        fieldAccess(
-            opcode = Opcode.IPUT_OBJECT,
-            definingClass = "this"
+        methodCall(smali = "Ljava/lang/Object;-><init>()V")
+    )
+)
+
+/**
+ * Shows the list of the qualities, the quality menu that has all the qualities.
+ */
+internal object QualityListMenuFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    filters = listOf(
+        string("VIDEO_QUALITIES_MENU_BOTTOM_SHEET_FRAGMENT")
+    )
+)
+
+/**
+ * Creates the view of the list of the qualities ([QualityListMenuFingerprint]) with the view of its style.
+ */
+internal object QualityListMenuViewFingerprint : Fingerprint(
+    classFingerprint = QualityListMenuFingerprint,
+    returnType = "Landroid/view/View;",
+    parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_INTERFACE,
+            returnType = "Landroid/view/View;",
+            parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;")
         )
+    )
+)
+
+/**
+ * Sets the size of the window of a sheet, such as the list of the qualities ([QualityListMenuFingerprint]),
+ * when the sheet is shown. The class is a superclass of the sheets.
+ */
+internal object SheetWindowLayoutFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(smali = "Landroid/app/Dialog;->getWindow()Landroid/view/Window;"),
+        methodCall(smali = "Landroid/content/res/TypedArray;->getDimension(IF)F"),
+        methodCall(smali = "Landroid/view/Window;->setLayout(II)V"),
+        methodCall(smali = "Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V")
     )
 )
 

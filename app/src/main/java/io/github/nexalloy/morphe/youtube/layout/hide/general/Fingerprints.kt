@@ -357,6 +357,27 @@ internal object MetadataHighlightsColumnMeasureFingerprint : Fingerprint(
     parameters = listOf("I", "I")
 )
 
+/**
+ * Replaces the placeholder of a conditional menu item, such as the download item, with the items
+ * it resolves to, once they are loaded in the background.
+ */
+@StrictQuery
+internal object ConditionalMenuItemResolvedFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        methodCall(smali = "Lj$/util/Collection$-EL;->stream(Ljava/util/Collection;)Lj$/util/stream/Stream;"),
+        methodCall(definingClass = "Lj$/util/stream/Stream;", name = "filter", location = MatchAfterWithin(15)),
+        methodCall(definingClass = "Lj$/util/stream/Stream;", name = "collect", location = MatchAfterWithin(15)),
+        methodCall(name = "remove", parameters = listOf("I"), returnType = "Ljava/lang/Object;"),
+        methodCall(
+            name = "addAll",
+            parameters = listOf("I", "Ljava/util/Collection;"),
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
 val menuItemsCollectorMethod = findMethodDirect {
     MenuItemListBuilderFingerprint.instructionMatches.last().instruction.methodRef!!
 }
@@ -399,3 +420,30 @@ context(_: DexKitBridge)
 private fun timeBarTimelineVisibilityMatch() =
     getTimeBarTimelineTitleVisibilityLegacyFingerprint(TimeBarChapterTitleVisibilityLegacyFingerprint().declaredClass!!.descriptor)
         .matchAll().single()
+
+/**
+ * Enum of the timeline marker types, such as chapters.
+ */
+internal object TimelineMarkerTypeFingerprint : Fingerprint(
+    name = "<clinit>",
+    strings = listOf("AD_MARKER", "LIVE_AD_MARKER", "HEATMAP_MARKER")
+)
+
+/**
+ * Adds a list of timeline markers of a type with a key, such as the Base64 entity key
+ * of the auto-generated chapters.
+ */
+internal object AddTimelineMarkersFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;", "L", "L"),
+    filters = listOf(
+        methodCall(smali = "Ljava/util/Map;->containsKey(Ljava/lang/Object;)Z"),
+        methodCall(smali = "Lj$/util/DesugarCollections;->synchronizedMap(Ljava/util/Map;)Ljava/util/Map;"),
+        fieldAccess(
+            opcode = Opcode.SGET_OBJECT,
+            definingClass = { TimelineMarkerTypeFingerprint().declaredClass!!.descriptor },
+            type = { TimelineMarkerTypeFingerprint().declaredClass!!.descriptor }
+        )
+    )
+)

@@ -90,7 +90,7 @@ val deArrowPatch = patch(
         ),
         PreferenceCategory(
             key = "morphe_dearrow_general_category",
-            titleKey = "morphe_settings_screen_04_general_title",
+            titleKey = "morphe_general_title",
             sorting = Sorting.UNSORTED,
             preferences = setOf(
                 TextPreference("morphe_dearrow_api_url"),

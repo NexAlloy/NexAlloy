@@ -31,7 +31,7 @@ val addToQueuePatch = patch(
 ) {
     dependsOn(flyoutPatch, authHookPatch, loadVideoHookPatch, VideoInformationPatch)
 
-    PreferenceScreen.FEED.addPreferences(
+    PreferenceScreen.FEED_VIDEO_MENU.addPreferences(
         noTitleUnsortedPreferenceCategory(
             // TODO: Port the native playlist queue before exposing its queue type.
             // ListPreference("morphe_queue_type"),

@@ -30,7 +30,7 @@ val postImageDownloadPatch = patch(
         feedVideoCardsHookPatch,
     )
 
-    PreferenceScreen.FEED.addPreferences(
+    PreferenceScreen.FEED_POSTS.addPreferences(
         SwitchPreference("morphe_post_image_download", summary = true)
     )
 
