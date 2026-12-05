@@ -8,6 +8,7 @@
         android:id="@+id/initialization_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minLines="2"
         android:visibility="invisible"
         android:textSize="16sp" />
 
