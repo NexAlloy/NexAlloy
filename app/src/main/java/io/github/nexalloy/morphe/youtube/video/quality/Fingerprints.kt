@@ -238,6 +238,56 @@ internal object QualityListMenuViewFingerprint : Fingerprint(
     )
 )
 
+/** Creates the quality list's renderer for the style supplied by the server. */
+@StrictQuery
+internal object QualityListStyleFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("[L", "I", "Z"),
+    filters = listOf(
+        string("menu_item_video_quality"),
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            type = { QualityListMenuFingerprint().declaredClass!!.descriptor },
+        ),
+        fieldAccess(
+            opcode = Opcode.IPUT,
+            definingClass = { QualityListMenuFingerprint().declaredClass!!.descriptor },
+            type = "I",
+        ),
+        opcode(Opcode.IF_NE, location = MatchAfterImmediately()),
+        opcode(Opcode.NEW_INSTANCE, location = MatchAfterImmediately()),
+        methodCall(opcode = Opcode.INVOKE_DIRECT, name = "<init>", location = MatchAfterImmediately()),
+        opcode(Opcode.NEW_INSTANCE, location = MatchAfterWithin(3)),
+        methodCall(opcode = Opcode.INVOKE_DIRECT, name = "<init>", location = MatchAfterImmediately()),
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = { QualityListMenuFingerprint().declaredClass!!.descriptor },
+            location = MatchAfterImmediately(),
+        ),
+    )
+)
+
+internal val qualityListFragmentField = findFieldDirect {
+    QualityListStyleFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+internal val qualityListStyleField = findFieldDirect {
+    QualityListStyleFingerprint.instructionMatches[2].instruction.fieldRef!!
+}
+
+internal val currentQualityListRendererConstructor = findMethodDirect {
+    QualityListStyleFingerprint.instructionMatches[5].instruction.methodRef!!
+}
+
+internal val defaultQualityListRendererConstructor = findMethodDirect {
+    QualityListStyleFingerprint.instructionMatches[7].instruction.methodRef!!
+}
+
+internal val qualityListRendererField = findFieldDirect {
+    QualityListStyleFingerprint.instructionMatches.last().instruction.fieldRef!!
+}
+
 /**
  * Sets the size of the window of a sheet, such as the list of the qualities ([QualityListMenuFingerprint]),
  * when the sheet is shown. The class is a superclass of the sheets.

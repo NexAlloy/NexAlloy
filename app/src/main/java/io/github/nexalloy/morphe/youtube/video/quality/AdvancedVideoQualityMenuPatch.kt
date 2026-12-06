@@ -20,6 +20,8 @@ import io.github.nexalloy.scopedHook
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
+private const val QUALITY_LIST_WITH_CURRENT_QUALITY_STYLE = 3
+
 val AdvancedVideoQualityMenu = patch {
     dependsOn(
         LithoFilter,
@@ -72,7 +74,27 @@ val AdvancedVideoQualityMenu = patch {
     // The quality item of Shorts shows the quick quality menu of the player menu of regular videos.
     hookElement(AdvancedVideoQualityMenuPatch::setShortsQuickQualityMenu)
 
-    // TODO: Override the style after the server's value is stored, so the current quality is shown above the list.
+    val fragmentField = ::qualityListFragmentField.field
+    val styleField = ::qualityListStyleField.field
+    val rendererField = ::qualityListRendererField.field
+    val currentQualityRenderer = ::currentQualityListRendererConstructor.constructor
+    val defaultRenderer = ::defaultQualityListRendererConstructor.constructor
+    QualityListStyleFingerprint.hookMethod {
+        after {
+            if (it.hasThrowable()) return@after
+            val fragment = fragmentField.get(it.thisObject) ?: return@after
+            val style = AdvancedVideoQualityMenuPatch.getQualityListStyle(styleField.getInt(fragment))
+            val renderer = if (style == QUALITY_LIST_WITH_CURRENT_QUALITY_STYLE) {
+                currentQualityRenderer
+            } else {
+                defaultRenderer
+            }
+            // NexAlloy swaps the renderer after the host stores its style.
+            if (!renderer.declaringClass.isInstance(rendererField.get(fragment))) {
+                rendererField.set(fragment, renderer.newInstance(fragment))
+            }
+        }
+    }
 
     // The list of the qualities has the drag handle of the other sheets.
     QualityListMenuViewFingerprint.hookMethod {

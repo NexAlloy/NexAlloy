@@ -2,6 +2,7 @@ package io.github.nexalloy.morphe.youtube.layout.hide.shorts
 
 import android.view.View
 import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
+import app.morphe.extension.youtube.patches.ShortsActionButtonsPatch
 import app.morphe.extension.youtube.patches.components.ShortsFilter
 import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.callMethod
@@ -11,6 +12,8 @@ import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
+import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
 import io.github.nexalloy.morphe.youtube.interaction.downloads.GeneratedRegistryFingerprint
 import io.github.nexalloy.morphe.youtube.interaction.downloads.ProtobufClassParseByteArrayWithRegistryFingerprint
 import io.github.nexalloy.morphe.youtube.layout.buttons.navigation.NavigationBar
@@ -33,10 +36,12 @@ val HideShortsComponents = patch(
         EngagementPanelHook,
         LayoutReloadObserver,
         LithoFilter,
+        lithoSpannableStringPatch,
         NavigationBar,
         pushNotificationHookPatch
     )
 
+    setExtensionIsPatchIncluded(ShortsFilter::class.java)
     filterPushNotification(ShortsFilter::hideShortsNotificationBytes)
     if (is_20_51_or_greater) {
         val actionBar = resourceMappings["id", "reel_bottom_action_bar_container"]
@@ -56,8 +61,7 @@ val HideShortsComponents = patch(
         // Like fountain may no longer be used by YT anymore.
         //SwitchPreference("morphe_hide_shorts_like_fountain"),
         SwitchPreference("morphe_disable_shorts_double_tap_to_like"),
-        // TODO: Hide action button labels and update spacing using the Shorts action buttons layout hook.
-        // SwitchPreference("morphe_hide_shorts_action_button_labels"),
+        SwitchPreference("morphe_hide_shorts_action_button_labels"),
         SwitchPreference("morphe_hide_shorts_like_button", titleKey = "morphe_hide_like_button_title"),
         SwitchPreference("morphe_hide_shorts_comments_button", titleKey = "morphe_hide_comments_button_title"),
         SwitchPreference("morphe_hide_shorts_save_button", titleKey = "morphe_hide_save_button_title"),
@@ -126,7 +130,10 @@ val HideShortsComponents = patch(
     )
 
     addLithoFilter(ShortsFilter())
-    setExtensionIsPatchIncluded(ShortsFilter::class.java)
+    hookLithoSpannableString(ShortsFilter::onLithoTextLoaded)
+    ShortsBottomBarContainerFingerprint.hookMethod {
+        before { ShortsActionButtonsPatch.onShortsViewCreated(it.args[0] as View) }
+    }
 
     // TODO Hide sound button.
     // TODO Hide the navigation bar.

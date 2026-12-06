@@ -20,7 +20,9 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.resourceLiteral
+import io.github.nexalloy.morphe.shared.FormatStreamModelToStringFingerprint
 import io.github.nexalloy.morphe.string
+import io.github.nexalloy.morphe.youtube.shared.VideoStreamingDataToStringFingerprint
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
@@ -411,4 +413,59 @@ val offlineSettingCategoryDefaultInstance = findFieldDirect {
 }
 val copyOfflineFormatListMethod = findMethodDirect {
     OfflineSettingsConstructorFingerprint.instructionMatches[0].instruction.methodRef!!
+}
+
+/** The first list in the streaming data constructor contains all available formats. */
+internal object DownloadStreamingDataConstructorFingerprint : Fingerprint(
+    classFingerprint = VideoStreamingDataToStringFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
+    returnType = "V",
+    filters = listOf(fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = "Ljava/util/List;"))
+)
+
+internal val downloadFormatStreamsField = findFieldDirect {
+    DownloadStreamingDataConstructorFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+/** Pairs the formats selected for a new download, before resolving their content lengths. */
+@StrictQuery
+internal object DownloadTransferStreamsFingerprint : Fingerprint(
+    returnType = "L",
+    parameters = {
+        listOf(
+            "I", "I", "Ljava/lang/String;", "Ljava/lang/String;",
+            VideoStreamingDataToStringFingerprint().declaredClass!!.descriptor, "L", "L", "Z",
+        )
+    },
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_INTERFACE,
+            parameters = { listOf(VideoStreamingDataToStringFingerprint().declaredClass!!.descriptor, "L", "L") },
+        ),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            parameters = emptyList(),
+            returnType = { "[" + FormatStreamModelToStringFingerprint().declaredClass!!.descriptor },
+            location = MatchAfterImmediately(),
+        ),
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT,
+            name = "<init>",
+            parameters = {
+                val format = FormatStreamModelToStringFingerprint().declaredClass!!.descriptor
+                listOf(format, format)
+            },
+            location = MatchAfterWithin(30),
+        ),
+        string("Stream pair could not be found."),
+    ),
+)
+
+internal val downloadSelectedVideoFormatsMethod = findMethodDirect {
+    DownloadTransferStreamsFingerprint.instructionMatches[2].instruction.methodRef!!
+}
+
+internal val downloadFormatPairConstructor = findMethodDirect {
+    DownloadTransferStreamsFingerprint.instructionMatches[3].instruction.methodRef!!
 }

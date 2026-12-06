@@ -12,7 +12,7 @@ private lateinit var height: Method
 private lateinit var mimeType: Method
 private lateinit var xtags: Method
 
-internal class FormatStreamProxy(private val stream: Any) : FormatStreamInterface {
+internal class FormatStreamProxy(val stream: Any) : FormatStreamInterface {
     override fun patch_getVideoId() = videoId.get(stream) as String?
     override fun patch_getItag() = itag.invoke(stream) as Int
     override fun patch_getWidth() = width.invoke(stream) as Int

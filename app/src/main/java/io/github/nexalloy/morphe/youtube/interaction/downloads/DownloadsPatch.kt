@@ -1,12 +1,16 @@
 package io.github.nexalloy.morphe.youtube.interaction.downloads
 
 import android.net.Uri
+import app.morphe.extension.shared.patches.BaseInAppDownloadsPatch.StreamingDataInterface
+import app.morphe.extension.shared.patches.DownloadMode
+import app.morphe.extension.shared.settings.SharedYouTubeSettings
 import app.morphe.extension.shared.settings.preference.ExportFolderPreference
 import app.morphe.extension.shared.settings.preference.ExternalDownloaderPreference
 import app.morphe.extension.shared.spoof.SpoofVideoStreamsPatch
 import app.morphe.extension.shared.spoof.requests.StreamingDataRequest
 import app.morphe.extension.youtube.patches.DownloadsPatch
 import app.morphe.extension.youtube.patches.InAppDownloadsPatch
+import app.morphe.extension.youtube.settings.preference.DownloadAudioLanguagePreference
 import app.morphe.extension.youtube.videoplayer.ExportDownloadButton
 import app.morphe.extension.youtube.videoplayer.ExternalDownloadButton
 import app.morphe.extension.youtube.videoplayer.ShortsDownloadButton
@@ -15,6 +19,8 @@ import io.github.nexalloy.R
 import io.github.nexalloy.callMethod
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
+import io.github.nexalloy.morphe.shared.misc.downloads.FormatStreamProxy
+import io.github.nexalloy.morphe.shared.misc.downloads.formatStreamInterfacePatch
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.request.buildRequestPatch
 import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest
@@ -46,6 +52,7 @@ val Downloads = patch(
     dependsOn(
         LegacyPlayerControls,
         VideoInformationPatch,
+        formatStreamInterfacePatch,
         buildRequestPatch,
         plainStreamRequestsPatch,
         authHookPatch,
@@ -63,13 +70,12 @@ val Downloads = patch(
                 SwitchPreference("morphe_shorts_download_flyout_button", summary = true),
                 SwitchPreference("morphe_feed_download_flyout_button", summary = true),
                 // SwitchPreference("morphe_download_force_4k", summary = true),
-                // TODO: Bridge the host format streams before exposing the preferred download audio language.
-                // ListPreference(
-                //     "morphe_download_audio_language",
-                //     tag = DownloadAudioLanguagePreference::class.java,
-                //     entriesKey = null,
-                //     entryValuesKey = null
-                // ),
+                ListPreference(
+                    "morphe_download_audio_language",
+                    tag = DownloadAudioLanguagePreference::class.java,
+                    entriesKey = null,
+                    entryValuesKey = null,
+                ),
                 NonInteractivePreference(
                     "morphe_export_download_folder",
                     summaryKey = null,
@@ -160,6 +166,30 @@ val Downloads = patch(
     // TODO: Port OfflinePlaybackWorker.patch_setDownloadStartTime from OfflineDownloadResume.kt.
 
     // region In-app downloads.
+
+    // The same constructor also pairs cached and finalized streams. Wait for fresh selection.
+    val formatStreams = ::downloadFormatStreamsField.field
+    DownloadTransferStreamsFingerprint.hookMethod(scopedHook(
+        ::downloadSelectedVideoFormatsMethod.method to {
+            after {
+                if (!it.hasThrowable()) outerParam.setObjectExtra("pairingNewDownloadFormats", true)
+            }
+        },
+        ::downloadFormatPairConstructor.constructor to {
+            before {
+                if (outerParam.getObjectExtra("pairingNewDownloadFormats") != true) return@before
+                outerParam.setObjectExtra("pairingNewDownloadFormats", false)
+                if (SharedYouTubeSettings.DOWNLOAD_MODE.get() != DownloadMode.IN_APP) return@before
+                val audio = it.args[1]?.let(::FormatStreamProxy) ?: return@before
+                val video = it.args[0]?.let(::FormatStreamProxy)
+                val data = outerParam.args[4] ?: return@before
+                val selected = InAppDownloadsPatch.selectDownloadAudioStream(audio, video, StreamingDataInterface {
+                    (formatStreams.get(data) as List<*>).filterNotNull().map(::FormatStreamProxy)
+                })
+                (selected as? FormatStreamProxy)?.let { stream -> it.args[1] = stream.stream }
+            }
+        },
+    ))
 
     // The module and host use separate protobuf implementations.
     InAppDownloadsPatch.setMessageSerializer { it.callMethod("toByteArray") as ByteArray }
