@@ -19,11 +19,13 @@ import io.github.nexalloy.morphe.youtube.misc.engagement.addEngagementPanelIdHoo
 import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_25_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_43_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.shared.BuildClientContextBodyConstructorFingerprint
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
+import java.lang.reflect.Modifier
 
 val HideAds = patch(
     name = "Hide ads",
@@ -100,19 +102,50 @@ val HideAds = patch(
         }
     }
 
-    // Hide player overlay view. This can be hidden with a regular litho filter
-    // but an empty space remains.
-
+    // Skip timely shelf layouts before they reserve space, including when YouTube skips the ID check.
+    val timelyShelfLayoutFlag = ::playerOverlayTimelyShelfLayoutFlag.field
+    val timelyShelfLayoutType = timelyShelfLayoutFlag.declaringClass
+    val optionalClass = classLoader.loadClass("j\$.util.Optional")
+    val optionalOrElse = optionalClass.getMethod("orElse", Any::class.java)
     PlayerOverlayTimelyShelfFingerprint.hookMethod {
-        val playerOverlayEventClass = ::PlayerOverlayEventType.clazz
-        val playerOverlayIdField = ::PlayerOverlayIdField.field
         before {
-            val obj = it.args[0]
-            if (playerOverlayEventClass.isInstance(obj)) {
-                val id = playerOverlayIdField.get(obj) as String
+            if (AdsFilter.allowAds(true)) return@before
+            val argument = it.args[0]
+            val layout = if (optionalClass.isInstance(argument)) {
+                optionalOrElse.invoke(argument, null)
+            } else {
+                argument
+            }
+            if (timelyShelfLayoutType.isInstance(layout) && timelyShelfLayoutFlag.getBoolean(layout)) {
+                it.result = null
+            }
+        }
+    }
 
-                if (!AdsFilter.allowAds(id == "player_overlay_timely_shelf"))
-                    it.result = null
+    if (is_21_43_or_greater) {
+        val batchMethods = ::playerOverlayTimelyShelvesMethods.dexMethodList
+        if (batchMethods.isNotEmpty()) {
+            val layoutField = ::playerOverlayTimelyShelvesLayout.field
+            val mapType = ::playerOverlayTimelyShelvesMap.clazz
+            val copyOf = mapType.declaredMethods.single {
+                Modifier.isStatic(it.modifiers) && it.returnType == mapType &&
+                    it.parameterTypes.contentEquals(arrayOf(Map::class.java))
+            }.apply { isAccessible = true }
+
+            batchMethods.forEach { method ->
+                method.hookMethod {
+                    before {
+                        if (AdsFilter.allowAds(true)) return@before
+                        val layouts = it.args[0] as Map<*, *>
+                        // Keep the batch callback and its cleanup when the last shelf is removed.
+                        val visibleLayouts = layouts.filterValues { entry ->
+                            entry == null || !timelyShelfLayoutFlag.getBoolean(layoutField.get(entry))
+                        }
+                        if (visibleLayouts.size != layouts.size) {
+                            it.args[0] = copyOf.invoke(null, visibleLayouts)
+                        }
+                    }
+                }
             }
         }
     }
