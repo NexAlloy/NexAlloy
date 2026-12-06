@@ -22,7 +22,7 @@ val appPatchConfigurations = listOf(
     AppPatchInfo("Threads", "com.instagram.barcelona", MetaPatches),
     AppPatchInfo("Strava", "com.strava", StravaPatches),
     AppPatchInfo("AllTrails", "com.alltrails.alltrails", AllTrailsPatches),
-    AppPatchInfo("X (12.46.1-prod.01)", "com.twitter.android", NewXPatches),
+    AppPatchInfo("X (12.48.1-prod.01)", "com.twitter.android", NewXPatches),
 )
 
 val patchesByPackage = appPatchConfigurations.associate { it.packageName to it.patches }

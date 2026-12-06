@@ -100,10 +100,11 @@
 
 ### X
 
-Support 12.46.1-prod.01
+Latest supported version is `12.48.1-prod.01`.
 
 - Filter promoted posts and modules
 - Hide Who to follow recommendations
+- Hide Videos for you carousels
 - Show sensitive media
 - Open canonical URLs
 - Hide Premium upsells

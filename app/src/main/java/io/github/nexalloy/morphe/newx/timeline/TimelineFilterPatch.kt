@@ -18,14 +18,17 @@ import io.github.nexalloy.patch
 internal val FilterTimelineEntries: Patch = patch {
     val isPromoted = if (isPatchEnabled(RemoveAds)) promotedEntryMatcher() else null
     val hideWhoToFollow = isPatchEnabled(HideWhoToFollow)
+    val hideVideosForYou = isPatchEnabled(HideVideosForYou)
     val entryId = ::TimelineEntryId.method
     for (converter in listOf(ConvertTimelineEntry.method, ConvertTimelineItemFingerprint.method)) {
         converter.hookMethod {
             after {
                 val entry = it.result ?: return@after
                 val id = entryId.invoke(entry) as? String ?: return@after
-                if (hideWhoToFollow && id.startsWith("who-to-follow") &&
-                    SettingsRegistry.getBooleanOrDefault(HIDE_WHO_TO_FOLLOW, false)
+                if ((hideWhoToFollow && id.startsWith("who-to-follow") &&
+                        SettingsRegistry.getBooleanOrDefault(HIDE_WHO_TO_FOLLOW, false)) ||
+                    (hideVideosForYou && id.startsWith("video-carousel-") &&
+                        SettingsRegistry.getBooleanOrDefault(HIDE_VIDEOS_FOR_YOU, false))
                 ) {
                     it.result = null
                 } else if (isPromoted != null &&

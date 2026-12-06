@@ -32,6 +32,9 @@ tasks.withType<JavaCompile>().configureEach {
             it.name in setOf("Requester.java", "Route.java", "CustomDialog.java", "SheetBottomDialog.java")
     }
     exclude("app/morphe/extension/crimera/legacydownloader/**")
+    // Bookmark folders are wired by upstream patches and use the inline downloader.
+    exclude("app/morphe/extension/newx/bookmarks/**")
+
     // These sources require upstream inline-action and folder-picker hooks.
     val unsupportedDownloads = listOf(
         "DownloadOptionsFragment",
