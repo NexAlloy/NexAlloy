@@ -32,7 +32,7 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreferenc
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.interaction.downloads.GeneratedRegistryFingerprint
 import io.github.nexalloy.morphe.youtube.interaction.downloads.ProtobufClassParseByteArrayWithRegistryFingerprint
-import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsBottomBarContainerFingerprint
+import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCreatedFingerprint
 import io.github.nexalloy.morphe.youtube.misc.contexthook.Endpoint
 import io.github.nexalloy.morphe.youtube.misc.contexthook.addOSNameHook
 import io.github.nexalloy.morphe.youtube.misc.contexthook.clientContextHookPatch
@@ -284,21 +284,31 @@ val NavigationBar = patch(
         }
     })
 
+    // https://github.com/MorpheApp/morphe-patches/issues/5911
+    // On a page with two panes, such as the subscriptions on a tablet, the pane on the side is given
+    // the room for the navigation bar as bottom padding, so its list ends above the bar, and the room
+    // beside the bar is left empty. The room is given to the list instead, which draws into its padding,
+    // as the feed beside it. The pane is given no bottom padding when it is moved above the feed,
+    // so every padding of the pane set here is handed to the extension.
+    // TODO Hook the side pane's bottom padding.
+
     // endregion
 
     // With the translucent navigation bar, the navigation bar makes room for the system
     // navigation buttons. If the navigation bar is hidden in the Shorts player, nothing makes
     // that room, so the Shorts player makes it itself. The first parameter is the layout
     // of the Shorts player fragment.
-    ShortsBottomBarContainerFingerprint.hookMethod {
+    ShortsPlayerViewCreatedFingerprint.hookMethod {
         before { NavigationBarPatch.setShortsPlayerBottomInset(it.args[0] as View) }
     }
-    // Replace the height at the constructor call, after other hooks may have changed getHeight().
+    // The height of the navigation bar is passed to the object that reserves that room below
+    // the Shorts player, right after the view. Other patches can change the height after
+    // it's read, so the room is replaced where it's passed.
     val reserveRoom = ::shortsBottomRoomConstructor.constructor
     val heightParameter = reserveRoom.parameterTypes.toList().zipWithNext().indexOfFirst { (view, height) ->
         view == View::class.java && height == Int::class.javaPrimitiveType
     } + 1
-    ShortsBottomBarContainerFingerprint.hookMethod(scopedHook(reserveRoom) {
+    ShortsPlayerViewCreatedFingerprint.hookMethod(scopedHook(reserveRoom) {
         before {
             it.args[heightParameter] = NavigationBarPatch.getShortsPlayerBottomRoom(it.args[heightParameter] as Int)
         }

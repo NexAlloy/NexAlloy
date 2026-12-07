@@ -10,6 +10,7 @@ import io.github.nexalloy.morphe.shared.ad.HideFullscreenAds
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.youtube.layout.hide.shelves.HideHorizontalShelves
 import io.github.nexalloy.morphe.youtube.misc.contexthook.Endpoint
 import io.github.nexalloy.morphe.youtube.misc.contexthook.addOSNameHook
@@ -20,6 +21,7 @@ import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_25_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_43_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_49_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.shared.BuildClientContextBodyConstructorFingerprint
@@ -55,6 +57,7 @@ val HideAds = patch(
         SwitchPreference("morphe_hide_youtube_premium_promotions"),
     )
 
+    setExtensionIsPatchIncluded(AdsFilter::class.java)
     addLithoFilter(AdsFilter())
     addEngagementPanelIdHook(AdsFilter::hidePlayerPopupAds)
 
@@ -93,16 +96,22 @@ val HideAds = patch(
     // TODO: Hide end screen store banner
 
     // Hide get premium
-    GetPremiumViewFingerprint.hookMethod {
-        after {
-            if (AdsFilter.hideGetPremiumView()) {
-                val view = it.thisObject as View
-                XposedHelpers.callMethod(view, "setMeasuredDimension", 0, 0)
+    // 21.49+ does not have the view.
+    if (!is_21_49_or_greater) {
+        GetPremiumViewFingerprint.hookMethod {
+            after {
+                if (AdsFilter.hideGetPremiumView()) {
+                    val view = it.thisObject as View
+                    // Override the internal measurement of the layout with zero values.
+                    XposedHelpers.callMethod(view, "setMeasuredDimension", 0, 0)
+                }
             }
         }
     }
 
-    // Skip timely shelf layouts before they reserve space, including when YouTube skips the ID check.
+    // Hide player overlay view. This can be hidden with a regular litho filter
+    // but an empty space remains. The layouts of the timely shelf are skipped
+    // where the timely shelf reads them, also when an A/B flag skips the layout id check.
     val timelyShelfLayoutFlag = ::playerOverlayTimelyShelfLayoutFlag.field
     val timelyShelfLayoutType = timelyShelfLayoutFlag.declaringClass
     val optionalClass = classLoader.loadClass("j\$.util.Optional")

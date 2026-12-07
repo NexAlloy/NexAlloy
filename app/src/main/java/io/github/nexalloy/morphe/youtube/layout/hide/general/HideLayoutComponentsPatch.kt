@@ -289,7 +289,15 @@ val HideLayoutComponents = patch(
         SwitchPreference("morphe_hide_album_cards", summary = true),
         SwitchPreference("morphe_hide_artist_cards", summary = true),
         SwitchPreference("morphe_hide_channel_buttons", summary = true),
-        SwitchPreference("morphe_hide_community_posts"),
+        PreferenceScreenPreference(
+            key = "morphe_hide_community_posts_screen",
+            titleKey = "morphe_hide_community_posts_title",
+            preferences = setOf(
+                SwitchPreference("morphe_hide_community_posts_channel", titleKey = "morphe_hide_in_channel_page_title"),
+                SwitchPreference("morphe_hide_community_posts_home", titleKey = "morphe_hide_shorts_home_title"),
+                SwitchPreference("morphe_hide_community_posts_subscriptions", titleKey = "morphe_hide_shorts_subscriptions_title")
+            )
+        ),
             PreferenceScreenPreference(
                 key = "morphe_post_buttons_screen",
                 sorting = Sorting.UNSORTED,
@@ -607,7 +615,9 @@ val HideLayoutComponents = patch(
         }
     })
 
-    // Filter the resolved items after the placeholder has loaded its background data.
+    // The placeholder of a conditional item, such as the download item, is not filtered.
+    // Otherwise, the menu leaves it out and never shows the items it is replaced with in the background,
+    // such as the items of a downloaded video. The items it is replaced with are filtered instead.
     ConditionalMenuItemResolvedFingerprint.hookMethod(scopedHook(
         DexMethod("Lj$/util/Collection$-EL;->stream(Ljava/util/Collection;)Lj$/util/stream/Stream;").toMethod()
     ) {
@@ -752,6 +762,7 @@ val HideLayoutComponents = patch(
     // layout hook
     DexMethod("Landroid/view/LayoutInflater;->inflate(ILandroid/view/ViewGroup;)Landroid/view/View;").hookMethod {
         val live_chat_ticker_item = getLayoutIdentifier("live_chat_ticker_item")
+        // 21.49+ does not have the layout.
         val donation_companion = getLayoutIdentifier("donation_companion")
         val album_card = getLayoutIdentifier("album_card")
         val content_pill = getLayoutIdentifier("content_pill")

@@ -14,16 +14,14 @@ import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.string
 
-internal object ShortsBottomBarContainerFingerprint : Fingerprint(
+/**
+ * Sets up the Shorts player when its layout is created. The first parameter is the layout.
+ */
+internal object ShortsPlayerViewCreatedFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"),
-    filters = listOf(
-        string("r_pfvc"),
-        resourceLiteral(ResourceType.ID, "bottom_bar_container"),
-        methodCall(name = "getHeight"),
-        opcode(Opcode.MOVE_RESULT)
-    )
+    strings = listOf("r_pfvc")
 )
 
 internal object ShortsExperimentalPlayerFeatureFlagFingerprint : Fingerprint(

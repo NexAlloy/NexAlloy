@@ -95,8 +95,9 @@ val RenderNextConfigFieldReadFingerprint = findMethodListDirect {
 /**
  * Checks if a component identifier is in the comma separated list of the flag 45661551
  * ("template" or "parentTemplate:template"). If true, the Litho component is converted to RenderNext.
+ * 20.29 - 21.48.
  */
-@RequireAppVersion(minVersion = "20.29.00")
+@RequireAppVersion(minVersion = "20.29.00", maxVersion = "21.49.000")
 internal object RenderNextTemplateCheckFingerprint : Fingerprint(
     isStatic = true,
     returnType = "Z",

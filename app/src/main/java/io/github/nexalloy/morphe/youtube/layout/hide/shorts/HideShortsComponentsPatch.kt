@@ -131,11 +131,13 @@ val HideShortsComponents = patch(
 
     addLithoFilter(ShortsFilter())
     hookLithoSpannableString(ShortsFilter::onLithoTextLoaded)
-    ShortsBottomBarContainerFingerprint.hookMethod {
+    ShortsPlayerViewCreatedFingerprint.hookMethod {
         before { ShortsActionButtonsPatch.onShortsViewCreated(it.args[0] as View) }
     }
 
     // TODO Hide sound button.
+
+    // Hide the bottom bar container of the Shorts player.
     // TODO Hide the navigation bar.
 
     // region Disable experimental Shorts flags.
@@ -178,7 +180,7 @@ val HideShortsComponents = patch(
 
     // region Filter the Shorts sequence.
 
-    // Removing live streams, posts and surveys before the player queues them avoids empty pages.
+    // Removing live streams, posts, promotions and surveys before the player queues them avoids empty pages.
     val sequenceResponse = if (is_21_23_or_greater) ReelSequenceResponseFingerprint
         else ReelSequenceResponseLegacyFingerprint
     val responseType = sequenceResponse.method.parameterTypes.first()

@@ -19,7 +19,7 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.string
-import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsBottomBarContainerFingerprint
+import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCreatedFingerprint
 import io.github.nexalloy.morphe.youtube.misc.toolbar.ToolBarButtonFingerprint
 import java.lang.reflect.Modifier
 
@@ -234,15 +234,13 @@ internal object NavigationBarBlurDrawFingerprint : Fingerprint(
 )
 
 internal val shortsBottomRoomConstructor = findMethodDirect {
-    val match = ShortsBottomBarContainerFingerprint.match()
-    match.method.instructions.drop(match.instructionMatches[2].index + 1).first {
-        it.opcode in listOf(Opcode.INVOKE_DIRECT.opCode, Opcode.INVOKE_DIRECT_RANGE.opCode) &&
-                it.methodRef?.name == "<init>"
-    }.methodRef!!.also { constructor ->
-        check(constructor.paramTypes.zipWithNext().any { (view, height) ->
-            view.descriptor == "Landroid/view/View;" && height.descriptor == "I"
-        })
-    }
+    ShortsPlayerViewCreatedFingerprint().instructions.first { instruction ->
+        val target = instruction.methodRef
+        instruction.opcode == Opcode.INVOKE_DIRECT_RANGE.opCode && target?.name == "<init>" &&
+                target.paramTypes.zipWithNext().any { (view, height) ->
+                    view.descriptor == "Landroid/view/View;" && height.descriptor == "I"
+                }
+    }.methodRef!!
 }
 
 internal object PivotBarRendererFingerprint : Fingerprint(

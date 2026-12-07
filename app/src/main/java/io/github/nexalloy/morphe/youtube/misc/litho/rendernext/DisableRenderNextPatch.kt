@@ -3,6 +3,7 @@ package io.github.nexalloy.morphe.youtube.misc.litho.rendernext
 import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_49_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_29_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_47_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
@@ -16,7 +17,8 @@ val disableRenderNextPatch = patch(
     dependsOn(VersionCheck)
 
     // Do not provide ElementsServices to the section list, required to convert Litho components.
-    insertLiteralOverride(45661418L)
+    // 21.49+ never provides ElementsServices to the section list.
+    if (!is_21_49_or_greater) insertLiteralOverride(45661418L)
 
     // Do not present elements with RenderNext, even if the server enables it.
     // An element is RenderNext if the enablement check of its proto
@@ -34,8 +36,9 @@ val disableRenderNextPatch = patch(
         }
     }
 
-    if (is_20_29_or_greater) {
+    if (is_20_29_or_greater && !is_21_49_or_greater) {
         // Do not convert Litho components to RenderNext.
+        // 21.49+ no longer converts them.
         RenderNextTemplateCheckFingerprint.hookMethod(XC_MethodReplacement.returnConstant(false))
     }
 
