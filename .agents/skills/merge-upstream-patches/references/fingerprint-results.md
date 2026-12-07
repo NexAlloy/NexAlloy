@@ -6,7 +6,7 @@
 ./gradlew :app:testDebugUnitTest --tests io.github.nexalloy.FingerprintsKtTest
 ```
 
-The report is `app/build/reports/fingerprints/testDebugUnitTest.json`. Other Gradle test tasks use their task name as the filename. Read this JSON directly, or use the standard-library Python helper for filtering and the skill's isolated failure rule:
+The report is `app/build/reports/fingerprints/testDebugUnitTest.json`. Other Gradle test tasks use their task name as the filename. Read this JSON directly, or use the standard-library Python helper to filter results:
 
 ```sh
 python .agents/skills/merge-upstream-patches/scripts/summarize_fingerprints.py
@@ -29,15 +29,13 @@ The helper adds `unobserved` when a fingerprint recorded for one APK is absent f
 
 ## Failure and coverage rules
 
-The raw JSON preserves actual outcomes. The helper applies the isolated failure rule before filtering: a named fingerprint's single failure is silently omitted when at least one other APK actually matches it and every other relevant execution passes. Explicit version/app skips are outside that fingerprint's applicability and are excluded from this decision; they never count as passes. `skip_test`, missing observations, null results, a second failure, or lack of any actual pass prevents suppression. Unidentified group failures are never suppressed. Do not include accepted isolated failures in user-facing reports or validation gaps.
-
 The report is reset at the start of the parameterized test and written after the test class, including when fingerprint assertions fail. `complete` means all expected APKs initialized and all discovered groups finished; it does not mean every fingerprint passed. An interrupted run can leave an incomplete report, which the helper rejects. Check the timestamps against the run you requested. APK filenames unrecognized by the test factory are excluded from validation. `FilePathArgumentsProvider` also excludes paths containing hidden components; preserve those deliberate exclusions when checking coverage. Confirm added inputs through the report's APK paths and manifest versions.
 
-Helper exit status is `0` when no retained failures or null results remain, `1` when either remains, and `2` for invalid/incomplete reports or unmatched filters. Exit `0` alone does not establish coverage: inspect skips and unobserved records for affected fingerprints. Preserve the Gradle outcome separately to assess build or infrastructure failures.
+The helper exits with status `0` when the selected results contain no failures or null results, `1` when either occurs, and `2` for invalid/incomplete reports or unmatched filters. Inspect skips and unobserved records to assess coverage. Preserve the Gradle outcome separately to assess build or infrastructure failures.
 
 Use matched member identities for subsequent `dexsql` inspection. Keep patch-specific control-flow checks and comparisons with a patched APK of the same version in the individual task. No HTML, XML, console parsing, or APK-order inference is needed.
 
-For retained failures across multiple APKs, group them by fingerprint and inspect shared parent fingerprints or finders before treating dependent failures as separate defects. Compare local constraints with the corresponding upstream alternatives, then inspect failing APKs for missing signatures, unstable method names, or overly broad parent queries. After a fix, rerun the available relevant APKs and verify the final finders and their dependent groups, including both older and newer signatures.
+For failures across multiple APKs, group them by fingerprint and inspect shared parent fingerprints or finders before treating dependent failures as separate defects. Compare local constraints with the corresponding upstream alternatives, then inspect failing APKs for missing signatures, unstable method names, or overly broad parent queries. After a fix, rerun the available relevant APKs and verify the final finders and their dependent groups, including both older and newer signatures.
 
 After changing the helper, run:
 

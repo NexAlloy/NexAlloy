@@ -27,7 +27,7 @@ Use constant return APIs according to upstream's current conditions: if upstream
 
 For injection points inside a method, check when values are produced and consumed. Hook the corresponding getter, setter, or child method to obtain the target value. If the hook also affects other branches, add conditions equivalent to the original injection point.
 
-Recheck the register contents at the actual injected call in the patched APK. Local variable names and apparent intent can be misleading: an argument may still hold a protocol object rather than display text. Match the surrounding calls and visibility changes as well as the argument source when choosing `before` or `after`.
+When comparing a patched APK, recheck the register contents at the actual injected call. Local variable names and apparent intent can be misleading: an argument may still hold a protocol object rather than display text. Match the surrounding calls and visibility changes as well as the argument source when choosing `before` or `after`.
 
 ## 3. Preserve call scope and prefer existing shared hooks
 
@@ -82,8 +82,6 @@ Distinguish explicit upstream version guards from comments describing signature 
 `@RequireAppVersion` is read by fingerprint tests and does not automatically guard runtime hooks. The current `UnitTestAnnotations.kt` treats both min and max boundaries as inclusive; check the implementation when specifying test ranges. `@SkipTest` is for helper fingerprints that are not used directly or intentionally match multiple targets and are covered by another finder. The final finder actually used should still be validated.
 If the last version targeted by a fingerprint is `x.y.z`, `@RequireAppVersion` can use `x.y+1.000` as `maxVersion`, because YouTube does not release versions where `z` is zero.
 
-`FingerprintsKtTest` does not have to pass completely. If the same Fingerprint fails only on one APK/version but actually runs and passes on all other available relevant APKs (without being skipped), ignore that isolated failure. Short-lived A/B tests may leave two code variants. There is no need to prove the cause, explain, investigate, or attempt a fix; do not list such failures in reports or validation gaps. Skipped tests do not count as passes.
-
 ## 7. Port settings keys and structure alongside behavior
 
 Copy all Preference declarations in `*Patch.kt` from upstream, preserving entries, order, grouping, version conditions, and related comments. When a feature is not implemented, comment out its Preference declaration; if an entire group is unimplemented, the whole group may be commented out. Preserve complete declarations and their arguments for comparison and later restoration.
@@ -111,7 +109,7 @@ Preserve upstream nullability, including enum lookups that may return null and a
 
 ## 10. Sync upstream comments and preserve implementation locations and progress markers
 
-Sync comments in `*Patch.kt` with upstream, preserving the original wording, feature descriptions, and `region` / `endregion` sections wherever possible for comparison. Minimize new local comments; add brief explanations only when necessary to describe porting differences or additional constraints.
+Sync comments in `*Patch.kt` and `Fingerprints.kt` with upstream. Preserve the original wording of applicable rationale, version notes, KDoc, feature descriptions, and `region` / `endregion` sections. Add a brief local explanation where the runtime hook needs a different approach.
 
 Organize implementations using upstream feature descriptions or regions. For unimplemented features, retain the original description or region at the corresponding location and add a `TODO`. For partial implementations, place the `TODO` at the missing part. This makes coverage visible from the implementation and ties it to the commented-out Preference.
 
@@ -123,8 +121,8 @@ When upstream removes a hook, flag override, or call chain, or replaces it with 
 
 When upstream renames or extracts logic into shared directories, follow references to update local imports, dependencies, callback registration, screen definitions, and resource names, and remove unused fingerprints and registrations. Check whether an existing shared hook already covers the behavior to avoid duplicate hooks.
 
-New upstream leaf directories may contain new features or newly extracted dependencies of existing features. Sync existing local ports without independently adding patches, including new upstream patches, unless the user explicitly requests them. Port extracted dependencies and structural changes required to preserve existing behavior without enabling additional features. In the working checklist, group these dependencies with their affected local patches. Changes fully provided by the extension itself with compatible interfaces can be recorded as taking effect through the submodule merge.
+New upstream leaf directories may contain independent patches or dependencies extracted from existing patches. Follow each dependency to the existing patch that uses it. When the merged extension supplies the change, verify the corresponding local call and its inputs.
 
 ## Limits of these rules
 
-Record commented-out features, unregistered patches, and incomplete branches separately. Check the execution paths affected by the sync, identify covered behavior and gaps, and validate changes using the original APK, fingerprint tests, and the upstream patched APK.
+Check which branches execute, including the effect of registration and disabled Preferences. Use the sync workflow's [verification scope](../SKILL.md#4-verify).
