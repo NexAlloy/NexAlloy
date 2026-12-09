@@ -1,9 +1,14 @@
 package io.github.nexalloy.morphe.youtube.misc.settings
 
+import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.Fingerprint
+import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
+import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.resourceMappings
 import io.github.nexalloy.morphe.string
@@ -76,3 +81,43 @@ internal object BottomUiContainerOnLayoutFingerprint : Fingerprint(
         methodCall(smali = "Landroid/widget/FrameLayout;->onLayout(ZIIII)V")
     )
 )
+
+/**
+ * Binds a section title of the settings and shows it in the font the app chooses.
+ * Found in 21.45 and later.
+ */
+@RequireAppVersion(minVersion = "21.45.000")
+internal object SettingsSectionHeaderCategoryBindFingerprint : Fingerprint(
+    definingClass = "Lcom/google/android/apps/youtube/app/settings/SettingsSectionHeaderCategory;",
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        literal(0x1020016L), // android.R.id.title.
+        // Sets the font, or is null if the app does not use its own font.
+        fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT),
+        // Style of the section titles.
+        fieldAccess(definingClass = "this", opcode = Opcode.SGET_OBJECT),
+        methodCall(
+            returnType = "V",
+            parameters = listOf(
+                "L", "Landroid/content/Context;",
+                "Lcom/google/android/libraries/youtube/common/ui/YouTubeTextView;"
+            )
+        )
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.45.000")
+internal val settingsSectionHeaderFontField = findFieldDirect {
+    SettingsSectionHeaderCategoryBindFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.45.000")
+internal val settingsSectionHeaderStyleField = findFieldDirect {
+    SettingsSectionHeaderCategoryBindFingerprint.instructionMatches[2].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.45.000")
+internal val settingsSectionHeaderSetFontMethod = findMethodDirect {
+    SettingsSectionHeaderCategoryBindFingerprint.instructionMatches[3].instruction.methodRef!!
+}

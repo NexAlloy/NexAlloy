@@ -57,6 +57,7 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_11_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_25_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_46_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.speed.custom.TapAndHoldSpeedFingerprint
@@ -128,6 +129,7 @@ val HideLayoutComponents = patch(
                 SwitchPreference("morphe_hide_live_chat_gift_button"),
                 SwitchPreference("morphe_hide_live_chat_donators_bar"),
                 SwitchPreference("morphe_hide_live_chat_scroll_to_bottom_button"),
+                SwitchPreference("morphe_hide_live_chat_timed_reactions"),
                 SwitchPreference("morphe_hide_live_chat_tooltips", summary = true),
                 SwitchPreference("morphe_hide_live_chat_top_fans_button"),
                 SwitchPreference("morphe_hide_live_chat_replay_button", summary = true),
@@ -328,10 +330,10 @@ val HideLayoutComponents = patch(
 //            SwitchPreference("morphe_hide_account_menu_downloads") // TODO: Account menu filtering.
 //        ),
 //        SwitchPreference("morphe_hide_floating_microphone_button", summary = true),
-        SwitchPreference("morphe_hide_get_premium_button"),
         SwitchPreference("morphe_hide_history_shelf"),
         SwitchPreference("morphe_hide_horizontal_shelves", summary = true),
         SwitchPreference("morphe_hide_image_shelf", summary = true),
+        SwitchPreference("morphe_hide_get_premium_button"),
         SwitchPreference("morphe_hide_handle", summary = true),
         SwitchPreference(
             "morphe_hide_help_feedback_menu",
@@ -362,6 +364,9 @@ val HideLayoutComponents = patch(
 //        ),
         SwitchPreference("morphe_hide_video_thumbnail"),
         SwitchPreference("morphe_hide_video_labels", summary = true),
+        SwitchPreference("morphe_hide_view_channel_button"),
+        SwitchPreference("morphe_hide_visit_channel_button"),
+        SwitchPreference("morphe_hide_visit_community_button"),
 //        SwitchPreference(
 //            "morphe_hide_view_count",
 //            summary = true,
@@ -464,6 +469,12 @@ val HideLayoutComponents = patch(
 
     // hide page header buttons
     hookElement(LayoutComponentsFilter::hidePageHeaderButtons)
+
+    // region hide Subscriptions section header buttons
+
+    hookElement(LayoutComponentsFilter::hideSubscriptionsHeaderButtons)
+
+    // endregion
 
     // Hide auto-generated chapters before adding their timeline markers.
     AddTimelineMarkersFingerprint.hookMethod {
@@ -690,6 +701,17 @@ val HideLayoutComponents = patch(
             it.args[1] = LayoutComponentsFilter.hideHelpFeedbackMenuRow(
                 it.thisObject as View, it.args[1] as Int
             )
+        }
+    }
+
+    // endregion
+
+    // region hide live chat timed reactions button
+
+    // 21.46+ shows the reactions button in the chat input bar, outside the Litho emoji panel.
+    if (is_21_46_or_greater) {
+        ::liveChatHeartButtonContainerMethods.dexMethodList.forEach { getter ->
+            getter.hookMethod { after { CommentsFilter.hideLiveChatTimedReactionsButton(it.result as? View) } }
         }
     }
 

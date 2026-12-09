@@ -10,6 +10,7 @@ import app.morphe.extension.shared.Utils
 import app.morphe.extension.shared.settings.preference.ClearNewSettingsIndicatorPreference
 import app.morphe.extension.shared.settings.preference.ImportExportPreference
 import app.morphe.extension.shared.settings.preference.SeekBarPreference
+import app.morphe.extension.shared.settings.preference.SettingsGroupCategory
 import app.morphe.extension.shared.settings.preference.SortedListPreference
 import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.R
@@ -114,6 +115,9 @@ val SettingsHook = patch(
             MusicActivityHook.onMainActivityCreate()
         }
     }
+
+    // Sections without titles when the menu icons are off, like the YouTube Music settings.
+    SettingsGroupCategory.setHideTitleWithoutIcons(true)
 
     PreferenceScreen.close()
 }

@@ -1,13 +1,15 @@
 package io.github.nexalloy.morphe.youtube.misc.settings
 
 import android.app.Activity
+import android.content.Context
 import android.widget.FrameLayout
+import android.widget.TextView
 import app.morphe.extension.shared.ResourceUtils
 import app.morphe.extension.shared.settings.preference.ClearNewSettingsIndicatorPreference
 import app.morphe.extension.shared.settings.preference.ImportExportPreference
 import app.morphe.extension.shared.settings.preference.SeekBarPreference
 import app.morphe.extension.shared.settings.preference.SortedListPreference
-import app.morphe.extension.youtube.settings.preference.YouTubeSettingsGroupCategory
+import app.morphe.extension.shared.settings.preference.TitledPreferenceCategory
 import app.morphe.extension.youtube.patches.NativeSnackbarPatch
 import app.morphe.extension.youtube.settings.YouTubeActivityHook
 import de.robv.android.xposed.XC_MethodHook
@@ -32,7 +34,9 @@ import io.github.nexalloy.morphe.youtube.misc.commandrouter.commandRouterHookPat
 import io.github.nexalloy.morphe.youtube.misc.fix.accessibility.fixAccessibilityPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.guidecache.fixGuideCachePatch
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_45_or_greater
 import io.github.nexalloy.morphe.youtube.shared.YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -104,6 +108,27 @@ val SettingsHook = patch(
         }
     }
 
+    // Show a line above the titled categories of the Morphe settings, like the YouTube settings.
+    TitledPreferenceCategory.setShowDividers(true)
+
+    // Show the section and toolbar titles of the Morphe settings in the style of the app section titles.
+    if (is_21_45_or_greater) {
+        val fontField = ::settingsSectionHeaderFontField.field
+        val styleField = ::settingsSectionHeaderStyleField.field
+        val setFont = ::settingsSectionHeaderSetFontMethod.method
+        val headerConstructor = fontField.declaringClass.getDeclaredConstructor(Context::class.java)
+            .apply { isAccessible = true }
+        val textViewConstructor = setFont.parameterTypes[2].getConstructor(Context::class.java)
+        TitledPreferenceCategory.setAppTitleStyleProvider { context ->
+            // A new section of the app chooses the style as for the sections of the app settings.
+            val header = headerConstructor.newInstance(context)
+            val font = fontField.get(header) ?: return@setAppTitleStyleProvider null
+            val textView = textViewConstructor.newInstance(context) as TextView
+            setFont.invoke(font, styleField.get(null), context, textView)
+            textView
+        }
+    }
+
     // Show extension messages in the YouTube snackbar using the shared command router.
     DexMethod("$YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE->onCreate(Landroid/os/Bundle;)V").hookMethod {
         before { NativeSnackbarPatch.initialize() }
@@ -163,8 +188,9 @@ val SettingsHook = patch(
 
 object PreferenceScreen : BasePreferenceScreen(
     rootScreenLayout = "@layout/preference_with_icon",
-    // Sections with a line above them, like the YouTube settings.
-    groupTag = YouTubeSettingsGroupCategory::class.java
+    groupLayout = "@layout/preference_group_title",
+    // The bold app icons are found starting in 20.31, the first version that shows bold icons.
+    hasAppBoldIcons = { is_20_31_or_greater }
 ) {
     // Groups and the screens of a group are shown in the order they are declared.
     // If no preferences are added to a screen, the screen will not be added to the settings.
@@ -182,27 +208,35 @@ object PreferenceScreen : BasePreferenceScreen(
     val FEED = rootScreen(
         key = "morphe_feed_screen",
         icon = "feed",
+        appIconBold = "@drawable/yt_outline_experimental_play_square_stack_vd_theme_24",
         group = CONTENT
     )
     val SHORTS = rootScreen(
         key = "morphe_shorts_screen",
         icon = "shorts",
+        appIconBold = "@drawable/yt_outline_experimental_shorts_vd_theme_24",
         titleKey = "morphe_shorts_title",
         group = CONTENT
     )
     val COMMENTS = rootScreen(
         key = "morphe_comments_screen",
         icon = "comments",
+        appIcon = "@drawable/yt_outline_message_bubble_left_vd_theme_24",
+        appIconBold = "@drawable/yt_outline_experimental_text_bubble_vd_theme_24",
         group = CONTENT
     )
     val PLAYER = rootScreen(
         key = "morphe_player_screen",
         icon = "player",
+        appIcon = "@drawable/yt_outline_play_arrow_vd_theme_24",
+        appIconBold = "@drawable/yt_outline_experimental_play_vd_theme_24",
         group = PLAYBACK
     )
     val VIDEO = rootScreen(
         key = "morphe_video_screen",
         icon = "video",
+        appIcon = "@drawable/yt_outline_hd_vd_theme_24",
+        appIconBold = "@drawable/yt_outline_experimental_hd_vd_theme_24",
         sorting = Sorting.UNSORTED,
         group = PLAYBACK
     )
@@ -214,6 +248,8 @@ object PreferenceScreen : BasePreferenceScreen(
     val CAPTIONS = rootScreen(
         key = "morphe_captions_screen",
         icon = "captions",
+        appIcon = "@drawable/yt_outline_closed_caption_vd_theme_24",
+        appIconBold = "@drawable/yt_outline_experimental_closed_captions_vd_theme_24",
         sorting = Sorting.UNSORTED,
         group = PLAYBACK
     )
@@ -233,6 +269,7 @@ object PreferenceScreen : BasePreferenceScreen(
     val RETURN_YOUTUBE_DISLIKE = rootScreen(
         key = "morphe_return_youtube_dislike_screen",
         icon = "return_youtube_dislike",
+        appIconBold = "@drawable/yt_outline_experimental_thumb_down_vd_theme_24",
         titleKey = "morphe_ryd_screen_title",
         sorting = Sorting.UNSORTED,
         group = INTEGRATIONS
@@ -240,6 +277,8 @@ object PreferenceScreen : BasePreferenceScreen(
     val GENERAL = rootScreen(
         key = "morphe_general_screen",
         icon = "general",
+        appIcon = "@drawable/yt_outline_gear_vd_theme_24",
+        appIconBold = "@drawable/yt_outline_experimental_gear_vd_theme_24",
         titleKey = "morphe_general_title",
         group = APP
     )

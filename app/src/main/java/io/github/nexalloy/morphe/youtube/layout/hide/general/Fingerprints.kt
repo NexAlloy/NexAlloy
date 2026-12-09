@@ -24,6 +24,19 @@ import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
 
+@get:RequireAppVersion(minVersion = "21.46.000")
+internal val liveChatHeartButtonContainerMethods = findMethodListDirect {
+    Fingerprint(
+        returnType = "Landroid/view/ViewGroup;",
+        parameters = emptyList(),
+        filters = listOf(
+            resourceLiteral(ResourceType.ID, "lwe_heart_button_container"),
+            methodCall(opcode = Opcode.INVOKE_VIRTUAL, name = "findViewById"),
+            opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately())
+        )
+    ).matchAll().map { it.method }
+}
+
 internal object ParseElementFromBufferFingerprint : Fingerprint(
     parameters = listOf("L", "L", "[B", "L", "L"),
     filters = listOf(
