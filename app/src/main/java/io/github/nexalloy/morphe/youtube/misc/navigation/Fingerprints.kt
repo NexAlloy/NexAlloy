@@ -15,6 +15,7 @@ import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.indexOfFirstInstructionOrThrow
+import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
@@ -252,3 +253,29 @@ internal object SearchResultsFragmentOnCreateViewFingerprint : Fingerprint(
         string("search_cache_key")
     )
 )
+
+/**
+ * Tabs of the browse response (singleColumnBrowseResultsRenderer).
+ * The tab protos are converted to tab items, that are cached in a field of the class.
+ */
+@RequireAppVersion(minVersion = "21.35.000")
+internal object BrowseResponseTabsFingerprint : Fingerprint(
+    interfaces = listOf("Landroid/os/Parcelable;"),
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
+    returnType = "L",
+    parameters = listOf(),
+    filters = listOf(
+        literal(58173949L),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            name = "stream",
+            parameters = listOf("Ljava/util/Collection;")
+        ),
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this")
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.35.000")
+internal val browseResponseTabsStreamMethod = findMethodDirect {
+    BrowseResponseTabsFingerprint.instructionMatches[1].instruction.methodRef!!
+}

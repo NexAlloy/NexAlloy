@@ -7,6 +7,7 @@ import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_29_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_46_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_49_or_greater
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -28,7 +29,7 @@ val disableRenderNextPatch = patch(
     // Do not present elements with RenderNext, even if the server enables it.
     // An element is RenderNext if the enablement check of its proto
     // or the RenderNext field of its config is true.
-    // The elements styled with CSS keep the check, as Litho cannot style them and they are
+    // The elements styled with CSS keep the check, as Litho cannot style them, and they are
     // presented with RenderNext as the stock app does.
     val enablementCheck = RenderNextEnablementCheckFingerprint.method
     if (enablementCheck.parameterTypes.first() == ByteArray::class.java) {
@@ -76,5 +77,13 @@ val disableRenderNextPatch = patch(
                 if (it.args[0] == 1073830434) it.result = false
             }
         })
+    }
+
+    if (is_21_46_or_greater) {
+        // Do not send the Elements runtime metadata with the requests. With it, the server sends
+        // elements materialized by the app from a component template, which can style them with
+        // CSS that Litho cannot style.
+        // NexAlloy: The metadata provider returns null when its flag is false.
+        ElementsRuntimeMetadataFingerprint.hookMethod(XC_MethodReplacement.returnConstant(null))
     }
 }

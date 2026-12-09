@@ -41,6 +41,7 @@ import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsListSetPa
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBottomBarContainerHook
+import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.hookNavigationButtonCreated
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
@@ -400,16 +401,9 @@ val NavigationBar = patch(
         })
 
         // Show only the selected tab of the Home and Subscriptions feeds.
-        // Keep the original tab objects so their proto extensions are retained.
-        BrowseResponseTabsFingerprint.hookMethod(scopedHook(::browseResponseTabsStreamMethod.method) {
-            before {
-                if (innerDepth == 0) {
-                    @Suppress("UNCHECKED_CAST")
-                    val tabs = it.args[0] as? List<Any> ?: return@before
-                    it.args[0] = ClassicSubscriptionsLayoutPatch.filterBrowseTabs(tabs)
-                }
-            }
-        })
+        // The tab protos are filtered instead of the browse response,
+        // because the response would lose the proto extensions if it's parsed again.
+        addBrowseResponseTabsHook(ClassicSubscriptionsLayoutPatch::filterBrowseTabs)
 
         // Navigation bar used before the guide response is loaded.
         insertLiteralOverride(45780222L, ClassicSubscriptionsLayoutPatch::hideOfflineSubscriptionsButton)

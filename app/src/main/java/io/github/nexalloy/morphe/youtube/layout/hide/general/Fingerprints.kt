@@ -24,6 +24,39 @@ import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
 
+/**
+ * Starts the live chat of a live chat renderer with the reload continuation data
+ * of its first continuation. The match at index 2 is the read of the reload continuation data.
+ */
+@StrictQuery
+internal object LiveChatControllerStartFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        methodCall(name = "get", parameters = listOf("I"), returnType = "Ljava/lang/Object;"),
+        opcode(Opcode.CHECK_CAST, MatchAfterWithin(4)),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(5)),
+        // Creates the continuation from the continuation data.
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("Ljava/lang/Object;"),
+            location = MatchAfterWithin(6)
+        ),
+        methodCall(definingClass = "Ljava/lang/String;", name = "equals", location = MatchAfterWithin(10))
+    )
+)
+
+internal val liveChatContinuationFactory = findMethodDirect {
+    LiveChatControllerStartFingerprint.instructionMatches[3].instruction.methodRef!!
+}
+
+internal val liveChatContinuationField = findFieldDirect {
+    LiveChatControllerStartFingerprint.instructionMatches[2].instruction.fieldRef!!.type.fields.single {
+        it.type.descriptor == "Ljava/lang/String;"
+    }
+}
+
 @get:RequireAppVersion(minVersion = "21.46.000")
 internal val liveChatHeartButtonContainerMethods = findMethodListDirect {
     Fingerprint(

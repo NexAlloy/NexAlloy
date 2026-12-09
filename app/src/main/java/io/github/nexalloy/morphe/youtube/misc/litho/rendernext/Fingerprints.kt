@@ -156,3 +156,18 @@ val pageFragmentRouteFlagMethod = findMethodDirect {
         parameters = listOf("I")
     )()
 }
+
+/**
+ * Gets the Elements runtime metadata that is sent with every InnerTube request,
+ * if the client flag 45864244 (enableRuntimeMetadataTracking) is enabled.
+ * 21.46+.
+ */
+@RequireAppVersion(minVersion = "21.46.000")
+internal object ElementsRuntimeMetadataFingerprint : Fingerprint(
+    returnType = "Lcom/google/protos/youtube/api/innertube/ElementsRuntimeMetadataOuterClass\$ElementsRuntimeMetadata;",
+    parameters = emptyList(),
+    filters = listOf(
+        literal(45864244L),
+        string("Failed to read Elements runtime metadata")
+    )
+)

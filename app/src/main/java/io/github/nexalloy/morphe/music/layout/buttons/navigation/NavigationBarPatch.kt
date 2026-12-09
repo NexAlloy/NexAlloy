@@ -31,6 +31,7 @@ val navigationBarPatch = patch(
                 // SwitchPreference("morphe_music_show_navigation_bar_settings_button_type", summary = true),
                 SwitchPreference("morphe_music_hide_navigation_bar", titleKey = "morphe_hide_navigation_bar_title"),
                 SwitchPreference("morphe_music_hide_navigation_bar_labels", titleKey = "morphe_hide_navigation_button_labels_title"),
+                // TODO: Port the glass navigation bar and its selection indicator hook.
                 // SwitchPreference("morphe_music_navigation_bar_glass", summary = true),
                 // // Height, width, button spacing, opacity and rim brightness, with a preview.
                 // NonInteractivePreference(
@@ -40,6 +41,8 @@ val navigationBarPatch = patch(
                 // tag = app.morphe.extension.music.settings.preference.MusicGlassNavigationBarPreference::class.java,
                 // selectable = true
                 // ),
+                // SwitchPreference("morphe_music_navigation_bar_glass_full_width", summary = true),
+                // SwitchPreference("morphe_music_navigation_bar_glass_round", summary = true),
                 // NonInteractivePreference(
                 // key = "morphe_music_navigation_bar_glass_blur",
                 // tag = app.morphe.extension.shared.settings.preference.SeekBarPreference::class.java
