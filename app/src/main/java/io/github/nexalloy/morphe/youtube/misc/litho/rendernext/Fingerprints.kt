@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.youtube.misc.litho.rendernext
 
+import io.github.nexalloy.FingerprintNotApplicableException
 import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.SkipTest
 import io.github.nexalloy.morphe.AccessFlags
@@ -30,6 +31,23 @@ internal object RenderNextEnablementCheckFingerprint : Fingerprint(
         string("Failed to read Element proto passed in to RenderNextEnablementCheck: ")
     )
 )
+
+/**
+ * The array-backed protobuf reader used by the enablement check on APKs where the check
+ * takes a reader. Its constructor stores the element bytes in this field.
+ */
+internal val renderNextReaderBytesField = findFieldDirect {
+    val readerType = RenderNextEnablementCheckFingerprint().parameters.first()
+    if (readerType == "[B") {
+        throw FingerprintNotApplicableException("The RenderNext check takes the element bytes directly")
+    }
+    Fingerprint(
+        name = "<init>",
+        superclass = readerType,
+        parameters = listOf("[B", "I", "I", "Z"),
+        filters = listOf(fieldAccess(definingClass = "this", opcode = Opcode.IPUT_OBJECT, type = "[B"))
+    ).instructionMatches.single().instruction.fieldRef!!
+}
 
 /**
  * Callers of the enablement check, that decide if an element is RenderNext.
