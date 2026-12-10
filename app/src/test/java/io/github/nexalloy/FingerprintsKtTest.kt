@@ -87,6 +87,11 @@ class FingerprintsKtTest(val apkPath: Path) {
             resultGroup.results.add(FingerprintTestReport.Result(
                 name, if (value == null) "unvalidated" else "matched", matches, time
             ))
+        } catch (e: FingerprintNotApplicableException) {
+            println("Skipping: ${e.message}")
+            resultGroup.results.add(FingerprintTestReport.Result(
+                name, "skipped", reason = e.message
+            ))
         } catch (e: Throwable) {
             println()
             errors.add(e)

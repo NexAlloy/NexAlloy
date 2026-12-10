@@ -78,7 +78,6 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import app.morphe.extension.shared.Utils
-import app.morphe.extension.shared.settings.preference.about.MorpheAboutPreference
 import io.github.libxposed.service.XposedService
 import io.github.nexalloy.AppPatchInfo
 import io.github.nexalloy.BuildConfig
@@ -91,12 +90,14 @@ import kotlin.system.exitProcess
 
 private data class LicenseEntry(val title: String, val summary: String, val url: String)
 
+private const val PIKO_PROJECT_URL = "https://github.com/crimera/piko"
+
 private val openSourceLicenses = listOf(
     LicenseEntry("Morphe Patches", "GNU General Public License v3.0", "https://github.com/MorpheApp/morphe-patches"),
     LicenseEntry("hoodles Morphe Patches", "GNU General Public License v3.0", "https://github.com/hoo-dles/morphe-patches"),
     LicenseEntry("Morphe Patcher", "GNU General Public License v3.0", "https://github.com/MorpheApp/morphe-patcher"),
     LicenseEntry("ReVanced Patches", "GNU General Public License v3.0", "https://github.com/revanced/revanced-patches"),
-    LicenseEntry("Piko", "GNU General Public License v3.0", "https://github.com/crimera/piko"),
+    LicenseEntry("Piko", "GNU General Public License v3.0", PIKO_PROJECT_URL),
     LicenseEntry("Piko Patches Library", "GNU General Public License v3.0 or later", "https://github.com/crimera/piko-patches-library"),
     LicenseEntry("DexKit", "LGPL-3.0 license, LuckyPray", "https://github.com/LuckyPray/DexKit"),
     LicenseEntry("Kotlin", "Apache License 2.0, Kotlin Team", "https://kotlinlang.org/"),
@@ -141,7 +142,6 @@ class SettingsActivity : ComponentActivity(), SettingApplication.ServiceStateLis
     }
 
     private var autoUpdateChecked = false
-    private lateinit var aboutPreference: MorpheAboutPreference
     private lateinit var updateDownload: UpdateDownload
     private val updateChecker = UpdateChecker(
         onUpdateAvailable = { release, versionName, betaUpdates, startImmediately ->
@@ -165,10 +165,6 @@ class SettingsActivity : ComponentActivity(), SettingApplication.ServiceStateLis
         Utils.setContext(this)
         updateChecker.setActivity(this)
         updateDownload = UpdateDownload(this)
-        @Suppress("DEPRECATION")
-        aboutPreference = MorpheAboutPreference(this).apply {
-            setTitle(R.string.about_title)
-        }
         hideLauncherIcon = isLauncherIconHidden()
         SettingApplication.mService?.let(::applyServiceState)
             ?: mainHandler.postDelayed(inactiveTimeout, SERVICE_BIND_GRACE_MS)
@@ -187,10 +183,6 @@ class SettingsActivity : ComponentActivity(), SettingApplication.ServiceStateLis
                     onToggleDisableAutoCheck = { toggleModulePref("disable_auto_check_update", !disableAutoCheck) },
                     onToggleBetaUpdates = { toggleModulePref(CHECK_BETA_UPDATES, !checkBetaUpdates) },
                     onCheckForUpdate = { updateChecker.checkUpdate(silent = false) },
-                    onOpenAbout = {
-                        @Suppress("DEPRECATION")
-                        aboutPreference.onPreferenceClickListener?.onPreferenceClick(aboutPreference)
-                    },
                     onOpenUrl = ::openUrl,
                     onOpenApp = ::openAppSettings,
                 )
@@ -332,7 +324,6 @@ private fun SettingsHomeScreen(
     onToggleDisableAutoCheck: () -> Unit,
     onToggleBetaUpdates: () -> Unit,
     onCheckForUpdate: () -> Unit,
-    onOpenAbout: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onOpenApp: (AppPatchInfo) -> Unit,
 ) {
@@ -426,14 +417,6 @@ private fun SettingsHomeScreen(
                                     },
                                 )
                             }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.about_title)) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenAbout()
-                                },
-                            )
                         }
                     }
                 },
@@ -552,8 +535,14 @@ private fun SettingsHomeScreen(
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                             InfoRow(
                                 title = stringResource(R.string.morphe_settings),
-                                subtitle = stringResource(R.string.settings_morphe_summary),
+                                subtitle = stringResource(R.string.settings_patch_version, BuildConfig.PATCH_VERSION),
                                 onClick = { onOpenUrl("https://morphe.software") },
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                            InfoRow(
+                                title = stringResource(R.string.piko_settings),
+                                subtitle = stringResource(R.string.settings_patch_version, BuildConfig.PIKO_PATCH_VERSION),
+                                onClick = { onOpenUrl(PIKO_PROJECT_URL) },
                             )
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                             InfoRow(

@@ -1,7 +1,9 @@
 package io.github.nexalloy.morphe.youtube.misc.engagement
 
-
+import app.morphe.extension.shared.innertube.MusicVideoActionBarElementOuterClass.ActionBarInnertubeCommand
+import app.morphe.extension.youtube.innertube.queue.fullscreen.QueueFullscreenRenderer
 import app.morphe.extension.youtube.shared.EngagementPanel
+import io.github.nexalloy.callMethod
 import io.github.nexalloy.morphe.youtube.shared.EngagementPanelControllerFingerprint
 import io.github.nexalloy.patch
 
@@ -19,8 +21,28 @@ val EngagementPanelHook = patch(
         }
     }
     EngagementPanelControllerFingerprint.hookMethod {
+        before { param ->
+            val command = param.args[0] ?: return@before
+            if (engagementPanelIdHooks.isEmpty()) return@before
+
+            // The controller can attach the panel before returning. Reject known blocked
+            // show commands before it can create an empty panel.
+            val bytes = command.callMethod("toByteArray") as ByteArray
+            val endpoint = ActionBarInnertubeCommand.parseFrom(bytes)
+            if (!endpoint.hasShowEngagementPanelEndpoint()) return@before
+            val id = endpoint.showEngagementPanelEndpoint.identifier.tag.ifEmpty {
+                QueueFullscreenRenderer.Endpoint.parseFrom(bytes).showEngagementPanel.panelId
+            }
+            if (id.isNotEmpty() && engagementPanelIdHooks.any { it(id) }) {
+                panelId.remove()
+                param.result = null
+            }
+        }
+
         after { param ->
             val id = panelId.get()
+            panelId.remove()
+            if (param.hasThrowable()) return@after
             engagementPanelIdHooks.forEach { hook ->
                 if (hook(id)) {
                     param.result = null
@@ -29,7 +51,6 @@ val EngagementPanelHook = patch(
             }
 
             EngagementPanel.open(id)
-            panelId.remove()
         }
     }
 

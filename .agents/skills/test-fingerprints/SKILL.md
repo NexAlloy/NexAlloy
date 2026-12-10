@@ -16,9 +16,9 @@ working directory. APKs are ignored by Git; use ignored `captures/` for logs and
 temporary inspection output. Keep patched comparison APKs outside the active
 test input tree.
 
-For missing original APKs, use [download-apks](../download-apks/SKILL.md) to obtain
-the latest and Morphe supported/experimental versions, reusing its tracked
-version-name/code cache before querying APKMirror.
+Obtain missing original APKs for the versions in scope with
+[download-apks](../download-apks/SKILL.md). For upstream syncs, use the
+[version coverage defined by merge-upstream-patches](../merge-upstream-patches/SKILL.md#4-verify).
 
 ## File names and application folders
 
@@ -110,13 +110,13 @@ python .agents/skills/merge-upstream-patches/scripts/summarize_fingerprints.py -
 ```
 
 Read the [fingerprint result analysis rules](../merge-upstream-patches/references/fingerprint-results.md)
-for the report schema, filter options, and isolated-failure handling. 
+for the report schema, filter options, and coverage checks.
 
 Check the affected final finders and their dependencies on every relevant active
 APK. Inspect the actual matched method, field, and class identities, not just test
 counts. A skipped, undiscovered, or null result is not a validated match. For
-version-specific branches, verify actual matches on both sides of the boundary;
-report missing coverage rather than inferring it from skips or absent samples.
+version-specific branches, check matches on both sides of the boundary within
+the versions in scope. Report missing coverage for those versions.
 
 Reuse the general multi-version runner. Do not retain unit tests tied to a
 particular APK path, version, or obfuscated member.

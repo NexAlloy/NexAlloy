@@ -14,7 +14,7 @@ val DisableVideoCodecs = patch(
     name = "Disable video codecs",
     description = "Adds options to disable or force HDR, and to disable VP9 or AV1 codecs.",
 ) {
-    PreferenceScreen.VIDEO.addPreferences(
+    PreferenceScreen.VIDEO_PICTURE.addPreferences(
         noTitleUnsortedPreferenceCategory(
             SwitchPreference("morphe_disable_hdr_video"),
             SwitchPreference("morphe_force_hdr_video", summary = true),

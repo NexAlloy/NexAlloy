@@ -1,6 +1,7 @@
 package io.github.nexalloy.morphe.youtube.layout.captions
 
-import app.morphe.extension.youtube.patches.AutoCaptionsPatch
+import app.morphe.extension.youtube.patches.captions.AutoCaptionsPatch
+import app.morphe.extension.youtube.settings.preference.captions.CaptionVisibilityPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
@@ -22,9 +23,12 @@ val AutoCaptions = patch(
         VideoInformationPatch
     )
 
-    PreferenceScreen.PLAYER.addPreferences(
-        ListPreference("morphe_auto_captions_style")
+    PreferenceScreen.CAPTIONS.addPreferences(
+        ListPreference("morphe_auto_captions_style", tag = CaptionVisibilityPreference::class.java),
     )
+
+    // Known languages use the audio accepted for playback, which is hooked in 21.30+.
+    // TODO Port the known-language audio hooks and preference.
 
     val reason = ::captionSelectionReasonField.field
     val forced = ::forcedCaptionTrackField.field

@@ -125,13 +125,11 @@ internal class InitializationProgress private constructor(
         }
         context = ContextThemeWrapper(windowContext, theme)
         if (closed) return
-        val created = CustomDialog.create(
-            context, context.getString(R.string.initialization_title), null, null,
-            null, null, null, null, null, false
-        )
-        val container = created.second
         val view = View.inflate(context, R.layout.initialization_progress, null)
-        container.addView(view, container.childCount - 1)
+        val progressDialog = CustomDialog.Builder(context)
+            .setTitle(context.getString(R.string.initialization_title))
+            .addContent(view)
+            .build()
         view.findViewById<TextView>(R.id.initialization_status)
             .setTextColor(ThemeUtils.getDialogTextColor())
         view.findViewById<TextView>(R.id.initialization_count)
@@ -143,8 +141,8 @@ internal class InitializationProgress private constructor(
             progressBackgroundTintList = ColorStateList.valueOf((foreground and 0x00FFFFFF) or 0x33000000)
         }
         content = view
-        dialog = created.first
-        created.first.apply {
+        dialog = progressDialog.dialog
+        progressDialog.dialog.apply {
             setCanceledOnTouchOutside(false)
             window!!.attributes = window!!.attributes.apply {
                 this.token = token

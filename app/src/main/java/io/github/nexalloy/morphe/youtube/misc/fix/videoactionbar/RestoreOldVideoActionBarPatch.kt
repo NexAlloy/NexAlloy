@@ -9,6 +9,8 @@ import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.request.buildRequestPatch
 import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.interaction.downloads.GeneratedRegistryFingerprint
 import io.github.nexalloy.morphe.youtube.interaction.downloads.ProtobufClassParseByteArrayWithRegistryFingerprint
@@ -26,13 +28,18 @@ internal val restoreOldVideoActionBarPatch = patch(
     dependsOn(VersionCheck, elementProtoParserHookPatch)
 
     PreferenceScreen.PLAYER.addPreferences(
-        ListPreference("morphe_video_action_bar_layout")
+        noTitleUnsortedPreferenceCategory(
+            ListPreference("morphe_video_action_bar_layout"),
+            SwitchPreference("morphe_show_full_video_title", summary = true),
+        )
     )
 
     // The layout of the action bar is a field of its element, so the Classic and Minimal layouts
     // do not depend on the layout that the server sends.
     hookElement(RestoreOldVideoActionBarPatch::setVideoActionBarLayout)
-    hookElement(RestoreOldVideoActionBarPatch::removeSubtitleChannelCommand)
+    // The channel name below the title of the watch page opens the channel instead of the
+    // description, as the rest of the text below the title does. Also shows the full title.
+    hookElement(RestoreOldVideoActionBarPatch::setVideoMetadata)
 
     // The two rows of the Classic Two-Rows layout are two elements, and the server sends one.
     val sectionsField = ::watchNextSectionsField.field

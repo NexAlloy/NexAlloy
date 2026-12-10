@@ -23,7 +23,7 @@ val VideoQuality = patch(
         VersionCheck
     )
 
-    PreferenceScreen.VIDEO.addPreferences(
+    PreferenceScreen.VIDEO_QUALITY.addPreferences(
         // Keep the preferences organized together.
         PreferenceCategory(
             key = "morphe_01_video_key", // Dummy key to force the quality preferences first.

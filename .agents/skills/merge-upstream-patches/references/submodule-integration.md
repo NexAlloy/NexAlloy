@@ -4,7 +4,7 @@ Read this document when merging `morphe-patches` or `morphe-patches-library` and
 
 ## Which diffs to review before and after merging
 
-For each submodule, record the old fork commit, old upstream baseline, new upstream target, and merge result. Identify the upstream baseline from the merge parents; do not substitute the previous root repository sync commit or an arbitrary nearby tag.
+Resolve the old fork commit, old upstream baseline, new upstream target, and merge commit from Git. Identify the upstream baseline from the merge parents.
 
 | Comparison | Purpose |
 | --- | --- |

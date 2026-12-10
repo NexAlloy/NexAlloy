@@ -12,7 +12,7 @@ import io.github.nexalloy.scopedHook
 val enableTapToSeekPatch = patch(
     description = "Adds an option to enable tap to seek on the seekbar of the video player.",
 ) {
-    PreferenceScreen.SEEKBAR.addPreferences(
+    PreferenceScreen.GESTURES.addPreferences(
         SwitchPreference("morphe_tap_to_seek", summary = true),
     )
 

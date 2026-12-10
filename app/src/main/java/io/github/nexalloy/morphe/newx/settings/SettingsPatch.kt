@@ -11,9 +11,7 @@ import app.morphe.extension.newx.settings.ComposeSettingsHook
 import app.morphe.extension.newx.settings.NewXSettingsActivity
 import app.morphe.extension.newx.settings.NewXSettingsHost
 import app.morphe.extension.newx.settings.PikoSettingsIcon
-import app.morphe.extension.shared.Utils
 import io.github.nexalloy.AppVersion
-import io.github.nexalloy.BuildConfig
 import io.github.nexalloy.ExtensionResourceHook
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.addModuleAssets
@@ -35,9 +33,6 @@ internal val PikoSettings = patch(name = "<PikoSettings>") {
     hookExtensionClassLoading(moduleLoader)
     dependsOn(ExtensionResourceHook)
 
-    Utils::class.java.getDeclaredMethod("getPatchesReleaseVersion").hookMethod {
-        before { it.result = BuildConfig.PIKO_PATCH_VERSION }
-    }
     NewXSettingsHost.install()
     registerNewXSettings()
     SettingsRegistry.load()

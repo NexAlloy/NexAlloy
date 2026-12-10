@@ -5,6 +5,9 @@ package io.github.nexalloy
 @Target(AnnotationTarget.PROPERTY_GETTER, AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 annotation class SkipTest()
 
+// A fingerprint is only needed when the APK uses a particular implementation.
+class FingerprintNotApplicableException(message: String) : Exception(message)
+
 @Target(AnnotationTarget.PROPERTY_GETTER, AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 annotation class TargetApp(val app: String)
 

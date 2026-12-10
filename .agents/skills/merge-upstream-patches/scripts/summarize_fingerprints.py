@@ -85,15 +85,7 @@ def classify(rows, groups):
             for apk in apks[app] - executions.keys():
                 executions[apk] = Result(app, apk, versions[apk], example.group, package,
                                          fingerprint, "unobserved")
-        failures = [row for row in executions.values() if row.status == "failed"]
-        isolated = (
-            fingerprint != "<test group>" and len(failures) == 1
-            and any(row.status == "matched" for row in executions.values())
-            and all(row.status in ("matched", "failed") or
-                    (row.status == "skipped" and row.reason in ("version", "target_app"))
-                    for row in executions.values())
-        )
-        output.extend(row for row in executions.values() if not (isolated and row.status == "failed"))
+        output.extend(executions.values())
     return sorted(output, key=lambda row: (row.app, row.group_id, row.fingerprint, row.apk))
 
 
@@ -121,9 +113,9 @@ def main(argv=None):
     try:
         raw, groups = read_report(args.report)
         classified = classify(raw, groups)
-        if not any(included(row) for row in raw + classified):
-            raise ReportError("No results for these filters; no match has been validated")
         rows = [row for row in classified if included(row)]
+        if not rows:
+            raise ReportError("No results for these filters; no match has been validated")
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(2, f"error: {error}\n")
 
@@ -131,8 +123,7 @@ def main(argv=None):
     if args.format == "json":
         print(json.dumps({"counts": counts, "results": [asdict(row) for row in rows]}, indent=2))
     else:
-        print("Fingerprint results: " + (", ".join(f"{key}={value}" for key, value in counts.items())
-                                         or "no retained records"))
+        print("Fingerprint results: " + ", ".join(f"{key}={value}" for key, value in counts.items()))
         for row in rows:
             if args.details or row.status in ("failed", "unvalidated"):
                 suffix = f" -> {', '.join(row.matches)}" if row.matches else ""

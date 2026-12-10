@@ -15,6 +15,7 @@ import io.github.nexalloy.morphe.youtube.misc.backgesture.addBackPressedHook
 import io.github.nexalloy.morphe.youtube.misc.backgesture.addPredictiveBackGestureHook
 import io.github.nexalloy.morphe.youtube.misc.backgesture.backGesturePatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_43_or_greater
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -22,6 +23,18 @@ import org.luckypray.dexkit.wrap.DexMethod
 
 private val navigationButtonCreatedHooks = mutableListOf<(NavigationBar.NavigationButton, View) -> Unit>()
 private val bottomBarContainerHooks = mutableListOf<(View) -> Unit>()
+private val browseResponseTabsHooks = mutableListOf<(List<Any>) -> List<Any>>()
+
+/**
+ * Calls the extension method with the tab protos of every browse response, before the tabs are
+ * converted to the tabs that are shown. The tabs that are removed from the list are not shown.
+ * Only for YouTube 21.35 and newer.
+ *
+ * @param hook Extension method with a List parameter, that returns the List of tabs to show.
+ */
+fun addBrowseResponseTabsHook(hook: (List<Any>) -> List<Any>) {
+    browseResponseTabsHooks.add(hook)
+}
 
 fun addBottomBarContainerHook(hook: (View) -> Unit) {
     bottomBarContainerHooks.add(hook)
@@ -44,6 +57,17 @@ val NavigationBarHook = patch(
     InitializeButtonsFingerprint.hookMethod(scopedHook(::getNavigationEnumMethod.member) {
         after { NavigationBar.setLastAppNavigationEnum(it.result as Enum<*>) }
     })
+
+    if (is_21_35_or_greater) {
+        BrowseResponseTabsFingerprint.hookMethod(scopedHook(::browseResponseTabsStreamMethod.method) {
+            before {
+                if (innerDepth != 0 || browseResponseTabsHooks.isEmpty()) return@before
+                @Suppress("UNCHECKED_CAST")
+                val tabs = it.args[0] as? List<Any> ?: return@before
+                it.args[0] = browseResponseTabsHooks.fold(tabs) { currentTabs, hook -> hook(currentTabs) }
+            }
+        })
+    }
 
     // Hook the creation of navigation tab views.
     if (!is_21_43_or_greater) {

@@ -28,7 +28,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.chsbuffer.revancedxposed"
-        versionCode = 114
+        versionCode = 115
         versionName = "2.0.$versionCode"
         val patchVersion = Properties().apply {
             rootProject.file("morphe-patches/gradle.properties").inputStream().use { load(it) }
@@ -203,6 +203,7 @@ dependencies {
     implementation(libs.androidx.javascriptengine)
     implementation(libs.protobuf.javalite)
     implementation(libs.collections4)
+    implementation("io.github.fastfilter.fastfilter_java:fastfilter:1.0.5")
     implementation(libs.lang3)
     implementation(libs.hiddenapibypass)
     implementation(platform(libs.compose.bom))

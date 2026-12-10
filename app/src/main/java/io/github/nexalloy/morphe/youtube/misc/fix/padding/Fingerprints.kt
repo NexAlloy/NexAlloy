@@ -10,6 +10,7 @@ import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.youtube.misc.navigation.SearchResultsFragmentOnCreateViewFingerprint
 
 @RequireAppVersion(maxVersion = "21.46.000")
 internal object PageBottomMarginLegacyFingerprint : Fingerprint(
@@ -75,34 +76,35 @@ internal object FeedListPaddingFingerprint : Fingerprint(
 
 
 /**
- * Sets the bottom padding of the list of a browse page laid out behind the navigation bar,
+ * Sets the bottom padding of the list of the search results page, laid out behind the navigation bar,
  * to the navigation bar height plus the bottom window inset, once the window insets are known.
+ * The list is the RecyclerView field of the search results fragment.
  */
 @StrictQuery
-internal object BrowseListBottomPaddingFingerprint : Fingerprint(
+internal object SearchResultsListBottomPaddingFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/lang/Object;"),
     filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            definingClass = { SearchResultsFragmentOnCreateViewFingerprint().declaredClass!!.descriptor },
+            type = { "Landroid/support/v7/widget/RecyclerView;" }
+        ),
         methodCall(
             definingClass = "Landroid/support/v7/widget/RecyclerView;",
-            name = "getPaddingRight"
-        ),
-        fieldAccess(
-            opcode = Opcode.IGET,
-            definingClass = "Landroid/graphics/Rect;",
-            name = "bottom",
-            location = MatchAfterWithin(6)
+            name = "getPaddingRight",
+            location = MatchAfterImmediately()
         ),
         methodCall(
             definingClass = "Landroid/support/v7/widget/RecyclerView;",
             name = "setPadding",
-            location = MatchAfterWithin(3)
+            location = MatchAfterWithin(12)
         )
     )
 )
 
-internal val browseListSetPaddingMethod = findMethodDirect {
-    BrowseListBottomPaddingFingerprint.instructionMatches.last().instruction.methodRef!!
+internal val searchResultsListSetPaddingMethod = findMethodDirect {
+    SearchResultsListBottomPaddingFingerprint.instructionMatches.last().instruction.methodRef!!
 }
 
 

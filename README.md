@@ -220,6 +220,7 @@ Features marked *(off by default)* can be enabled in the NexAlloy app. Tap an ap
 
 - Filter promoted posts, modules, and Google SSP ads
 - Hide "Who to follow", "Today's news", suggested communities, and pinned-post/bookmark reminders
+- Hide "Videos for you" carousels *(off by default)*
 - Show sensitive media
 - Open canonical URLs instead of `t.co` short links
 - Hide Premium upsells (home bar, profile, drawer, and posts)

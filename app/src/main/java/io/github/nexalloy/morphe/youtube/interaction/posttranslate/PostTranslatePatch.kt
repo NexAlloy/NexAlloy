@@ -35,7 +35,7 @@ val postTranslatePatch = patch(
         feedVideoCardsHookPatch,
     )
 
-    PreferenceScreen.FEED.addPreferences(
+    PreferenceScreen.FEED_POSTS.addPreferences(
         SwitchPreference("morphe_post_translate", summary = true),
         ListPreference("morphe_post_translate_language"),
     )

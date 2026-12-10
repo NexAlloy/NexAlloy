@@ -555,6 +555,8 @@ val ExtensionResourceHook = patch {
     }
 
     appContext.addModuleAssets()
+    // Morphe creates a separate configuration context for an explicit language.
+    Utils.getContext().takeIf { it !== appContext }?.addModuleAssets()
     ResourceUtils.fallbackPackageName = BuildConfig.APPLICATION_ID
 
     appContext.callMethod(

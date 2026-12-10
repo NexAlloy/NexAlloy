@@ -39,8 +39,8 @@ internal val fixPagePaddingPatch = patch {
         })
     }
 
-    val setPadding = ::browseListSetPaddingMethod.method
-    val listFingerprints = mutableListOf<Fingerprint>(BrowseListBottomPaddingFingerprint)
+    val setPadding = ::searchResultsListSetPaddingMethod.method
+    val listFingerprints = mutableListOf<Fingerprint>(SearchResultsListBottomPaddingFingerprint)
     if (is_20_26_or_greater) listFingerprints += FeedListPaddingFingerprint
     listFingerprints.forEach { fingerprint ->
         fingerprint.hookMethod(scopedHook(setPadding) {

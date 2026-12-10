@@ -52,10 +52,16 @@ abstract class BasePreference(
             trySetString(summaryKey) { pref.summary = it }
 
             val iconUsed = if (Utils.appIsUsingBoldIcons()) iconBold else icon
-            trySetRes(iconUsed, "drawable") { res, id ->
-                pref.icon = res.getDrawable(id, res.newTheme().apply {
-                    applyStyle(R.style.MainTheme, true)
-                })
+            iconUsed?.let { name ->
+                val id = ResourceUtils.getDrawableIdentifier(name)
+                if (id != 0) {
+                    val resources = pref.context.resources
+                    val theme = resources.newTheme().apply {
+                        setTo(pref.context.theme)
+                        applyStyle(R.style.MainTheme, false)
+                    }
+                    pref.icon = resources.getDrawable(id, theme)
+                }
             }
             layout?.let {
                 pref.layoutResource = ResourceUtils.getLayoutIdentifier(layout)

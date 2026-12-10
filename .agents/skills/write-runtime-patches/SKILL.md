@@ -1,11 +1,17 @@
 ---
 name: write-runtime-patches
-description: Write or fix NexAlloy DexKit/Xposed runtime patches, diagnose patch crashes, and adapt fingerprints across app versions. Use merge-upstream-patches for upstream version syncs.
+description: Implement a known change to NexAlloy DexKit/Xposed hooks or fingerprints. Start with merge-upstream-patches for patch bug triage and Morphe release syncs. During those tasks use this skill only when the identified change needs a different Xposed hook strategy.
 ---
 
 # Write runtime patches
 
 Apply these conventions to local patches under `app/src/main/java/io/github/nexalloy/morphe`.
+For a Morphe-derived patch bug or release sync, start with
+[merge-upstream-patches](../merge-upstream-patches/SKILL.md). Consult this skill
+after identifying a change that the existing Xposed hook approach cannot
+reproduce. During a sync, use the merge workflow's
+[verification scope](../merge-upstream-patches/SKILL.md#4-verify).
+
 Read [DEVELOPMENT.md](../../../DEVELOPMENT.md) for the repository's APIs and
 [test-fingerprints](../test-fingerprints/SKILL.md) when preparing APK inputs and
 running matching tests. Use the current compatibility APIs
@@ -13,11 +19,10 @@ and nearby ports when older examples in the development guide differ.
 
 ## Establish the behavior
 
-Compare the local port with the upstream source in the checked-out `morphe-patches`
-submodule. Trace the selected instruction, the value it consumes or produces, and
-the intended call scope. Use logs and the original APK's bytecode to distinguish an
-upstream defect from a runtime-port defect; a matching fingerprint alone does not
-establish that the hook is correct.
+Use the relevant upstream implementation to trace the selected instruction, the
+value it consumes or produces, and the intended call scope. Check the original
+APK's bytecode and use runtime logs to confirm that the chosen hook reaches the
+intended path.
 
 Prefer a business method or the producer of the required value as the injection
 point. Preserve upstream timing, conditions, and value flow when choosing an

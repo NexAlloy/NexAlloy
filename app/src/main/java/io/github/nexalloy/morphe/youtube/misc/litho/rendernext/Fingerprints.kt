@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.youtube.misc.litho.rendernext
 
+import io.github.nexalloy.FingerprintNotApplicableException
 import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.SkipTest
 import io.github.nexalloy.morphe.AccessFlags
@@ -30,6 +31,23 @@ internal object RenderNextEnablementCheckFingerprint : Fingerprint(
         string("Failed to read Element proto passed in to RenderNextEnablementCheck: ")
     )
 )
+
+/**
+ * The array-backed protobuf reader used by the enablement check on APKs where the check
+ * takes a reader. Its constructor stores the element bytes in this field.
+ */
+internal val renderNextReaderBytesField = findFieldDirect {
+    val readerType = RenderNextEnablementCheckFingerprint().parameters.first()
+    if (readerType == "[B") {
+        throw FingerprintNotApplicableException("The RenderNext check takes the element bytes directly")
+    }
+    Fingerprint(
+        name = "<init>",
+        superclass = readerType,
+        parameters = listOf("[B", "I", "I", "Z"),
+        filters = listOf(fieldAccess(definingClass = "this", opcode = Opcode.IPUT_OBJECT, type = "[B"))
+    ).instructionMatches.single().instruction.fieldRef!!
+}
 
 /**
  * Callers of the enablement check, that decide if an element is RenderNext.
@@ -95,8 +113,9 @@ val RenderNextConfigFieldReadFingerprint = findMethodListDirect {
 /**
  * Checks if a component identifier is in the comma separated list of the flag 45661551
  * ("template" or "parentTemplate:template"). If true, the Litho component is converted to RenderNext.
+ * 20.29 - 21.48.
  */
-@RequireAppVersion(minVersion = "20.29.00")
+@RequireAppVersion(minVersion = "20.29.00", maxVersion = "21.49.000")
 internal object RenderNextTemplateCheckFingerprint : Fingerprint(
     isStatic = true,
     returnType = "Z",
@@ -137,3 +156,18 @@ val pageFragmentRouteFlagMethod = findMethodDirect {
         parameters = listOf("I")
     )()
 }
+
+/**
+ * Gets the Elements runtime metadata that is sent with every InnerTube request,
+ * if the client flag 45864244 (enableRuntimeMetadataTracking) is enabled.
+ * 21.46+.
+ */
+@RequireAppVersion(minVersion = "21.46.000")
+internal object ElementsRuntimeMetadataFingerprint : Fingerprint(
+    returnType = "Lcom/google/protos/youtube/api/innertube/ElementsRuntimeMetadataOuterClass\$ElementsRuntimeMetadata;",
+    parameters = emptyList(),
+    filters = listOf(
+        literal(45864244L),
+        string("Failed to read Elements runtime metadata")
+    )
+)

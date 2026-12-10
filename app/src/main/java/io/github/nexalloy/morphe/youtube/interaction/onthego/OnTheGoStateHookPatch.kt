@@ -3,6 +3,7 @@ package io.github.nexalloy.morphe.youtube.interaction.onthego
 import app.morphe.extension.youtube.patches.onthego.OnTheGoPatch
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_49_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_05_or_greater
 import io.github.nexalloy.patch
 
@@ -10,7 +11,11 @@ import io.github.nexalloy.patch
 internal val onTheGoStateHookPatch = patch {
     dependsOn(VersionCheck)
     if (is_21_05_or_greater) {
-        val getter = OnTheGoStateGetterFingerprint.method
+        val getter = if (is_21_49_or_greater) {
+            OnTheGoStateGetterFingerprint.method
+        } else {
+            OnTheGoStateGetterLegacyFingerprint.method
+        }
         val setter = OnTheGoStateSetterFingerprint.method
         OnTheGoStateConstructorFingerprint.hookMethod {
             after {

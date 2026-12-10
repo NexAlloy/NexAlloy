@@ -24,6 +24,52 @@ import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
 
+/**
+ * Starts the live chat of a live chat renderer with the reload continuation data
+ * of its first continuation. The match at index 2 is the read of the reload continuation data.
+ */
+@StrictQuery
+internal object LiveChatControllerStartFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        methodCall(name = "get", parameters = listOf("I"), returnType = "Ljava/lang/Object;"),
+        opcode(Opcode.CHECK_CAST, MatchAfterWithin(4)),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(5)),
+        // Creates the continuation from the continuation data.
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("Ljava/lang/Object;"),
+            location = MatchAfterWithin(6)
+        ),
+        methodCall(definingClass = "Ljava/lang/String;", name = "equals", location = MatchAfterWithin(10))
+    )
+)
+
+internal val liveChatContinuationFactory = findMethodDirect {
+    LiveChatControllerStartFingerprint.instructionMatches[3].instruction.methodRef!!
+}
+
+internal val liveChatContinuationField = findFieldDirect {
+    LiveChatControllerStartFingerprint.instructionMatches[2].instruction.fieldRef!!.type.fields.single {
+        it.type.descriptor == "Ljava/lang/String;"
+    }
+}
+
+@get:RequireAppVersion(minVersion = "21.46.000")
+internal val liveChatHeartButtonContainerMethods = findMethodListDirect {
+    Fingerprint(
+        returnType = "Landroid/view/ViewGroup;",
+        parameters = emptyList(),
+        filters = listOf(
+            resourceLiteral(ResourceType.ID, "lwe_heart_button_container"),
+            methodCall(opcode = Opcode.INVOKE_VIRTUAL, name = "findViewById"),
+            opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately())
+        )
+    ).matchAll().map { it.method }
+}
+
 internal object ParseElementFromBufferFingerprint : Fingerprint(
     parameters = listOf("L", "L", "[B", "L", "L"),
     filters = listOf(
@@ -357,6 +403,27 @@ internal object MetadataHighlightsColumnMeasureFingerprint : Fingerprint(
     parameters = listOf("I", "I")
 )
 
+/**
+ * Replaces the placeholder of a conditional menu item, such as the download item, with the items
+ * it resolves to, once they are loaded in the background.
+ */
+@StrictQuery
+internal object ConditionalMenuItemResolvedFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        methodCall(smali = "Lj$/util/Collection$-EL;->stream(Ljava/util/Collection;)Lj$/util/stream/Stream;"),
+        methodCall(definingClass = "Lj$/util/stream/Stream;", name = "filter", location = MatchAfterWithin(15)),
+        methodCall(definingClass = "Lj$/util/stream/Stream;", name = "collect", location = MatchAfterWithin(15)),
+        methodCall(name = "remove", parameters = listOf("I"), returnType = "Ljava/lang/Object;"),
+        methodCall(
+            name = "addAll",
+            parameters = listOf("I", "Ljava/util/Collection;"),
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
 val menuItemsCollectorMethod = findMethodDirect {
     MenuItemListBuilderFingerprint.instructionMatches.last().instruction.methodRef!!
 }
@@ -399,3 +466,30 @@ context(_: DexKitBridge)
 private fun timeBarTimelineVisibilityMatch() =
     getTimeBarTimelineTitleVisibilityLegacyFingerprint(TimeBarChapterTitleVisibilityLegacyFingerprint().declaredClass!!.descriptor)
         .matchAll().single()
+
+/**
+ * Enum of the timeline marker types, such as chapters.
+ */
+internal object TimelineMarkerTypeFingerprint : Fingerprint(
+    name = "<clinit>",
+    strings = listOf("AD_MARKER", "LIVE_AD_MARKER", "HEATMAP_MARKER")
+)
+
+/**
+ * Adds a list of timeline markers of a type with a key, such as the Base64 entity key
+ * of the auto-generated chapters.
+ */
+internal object AddTimelineMarkersFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;", "L", "L"),
+    filters = listOf(
+        methodCall(smali = "Ljava/util/Map;->containsKey(Ljava/lang/Object;)Z"),
+        methodCall(smali = "Lj$/util/DesugarCollections;->synchronizedMap(Ljava/util/Map;)Ljava/util/Map;"),
+        fieldAccess(
+            opcode = Opcode.SGET_OBJECT,
+            definingClass = { TimelineMarkerTypeFingerprint().declaredClass!!.descriptor },
+            type = { TimelineMarkerTypeFingerprint().declaredClass!!.descriptor }
+        )
+    )
+)

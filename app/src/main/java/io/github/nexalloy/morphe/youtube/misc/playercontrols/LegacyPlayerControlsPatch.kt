@@ -19,6 +19,7 @@ import io.github.nexalloy.morphe.shared.misc.spans.addSpanFilter
 import io.github.nexalloy.morphe.shared.misc.spans.inclusiveSpanPatch
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_49_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_28_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
@@ -65,7 +66,8 @@ internal fun PatchExecutor.disableNewPlayerControlsFeatureFlag() {
     if (newPlayerControlsOverride) return
     newPlayerControlsOverride = true
 
-    if (is_20_31_or_greater) {
+    // 21.49+ always uses the player seekbar.
+    if (is_20_31_or_greater && !is_21_49_or_greater) {
         insertLiteralOverride(45698813, LegacyPlayerControlsPatch::forcePlayerSeekbar)
     }
 

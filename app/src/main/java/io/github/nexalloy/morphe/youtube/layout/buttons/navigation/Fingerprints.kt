@@ -19,7 +19,7 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.string
-import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsBottomBarContainerFingerprint
+import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCreatedFingerprint
 import io.github.nexalloy.morphe.youtube.misc.toolbar.ToolBarButtonFingerprint
 import java.lang.reflect.Modifier
 
@@ -234,15 +234,13 @@ internal object NavigationBarBlurDrawFingerprint : Fingerprint(
 )
 
 internal val shortsBottomRoomConstructor = findMethodDirect {
-    val match = ShortsBottomBarContainerFingerprint.match()
-    match.method.instructions.drop(match.instructionMatches[2].index + 1).first {
-        it.opcode in listOf(Opcode.INVOKE_DIRECT.opCode, Opcode.INVOKE_DIRECT_RANGE.opCode) &&
-                it.methodRef?.name == "<init>"
-    }.methodRef!!.also { constructor ->
-        check(constructor.paramTypes.zipWithNext().any { (view, height) ->
-            view.descriptor == "Landroid/view/View;" && height.descriptor == "I"
-        })
-    }
+    ShortsPlayerViewCreatedFingerprint().instructions.first { instruction ->
+        val target = instruction.methodRef
+        instruction.opcode == Opcode.INVOKE_DIRECT_RANGE.opCode && target?.name == "<init>" &&
+                target.paramTypes.zipWithNext().any { (view, height) ->
+                    view.descriptor == "Landroid/view/View;" && height.descriptor == "I"
+                }
+    }.methodRef!!
 }
 
 internal object PivotBarRendererFingerprint : Fingerprint(
@@ -310,32 +308,6 @@ internal object PivotBarRendererListBuilderFingerprint : Fingerprint(
     returnType = { PivotBarRendererListFingerprint.instructionMatches[2].instruction.fieldRef!!.type!!.descriptor },
     parameters = listOf("Ljava/util/Collection;")
 )
-
-/**
- * Tabs of the browse response (singleColumnBrowseResultsRenderer).
- * The tab protos are converted to tab items, that are cached in a field of the class.
- */
-@RequireAppVersion(minVersion = "21.35.000")
-internal object BrowseResponseTabsFingerprint : Fingerprint(
-    interfaces = listOf("Landroid/os/Parcelable;"),
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
-    returnType = "L",
-    parameters = listOf(),
-    filters = listOf(
-        literal(58173949L),
-        methodCall(
-            opcode = Opcode.INVOKE_STATIC,
-            name = "stream",
-            parameters = listOf("Ljava/util/Collection;")
-        ),
-        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this")
-    )
-)
-
-@get:RequireAppVersion(minVersion = "21.35.000")
-internal val browseResponseTabsStreamMethod = findMethodDirect {
-    BrowseResponseTabsFingerprint.instructionMatches[1].instruction.methodRef!!
-}
 
 /**
  * Creates a navigation bar item proto with a browse endpoint.

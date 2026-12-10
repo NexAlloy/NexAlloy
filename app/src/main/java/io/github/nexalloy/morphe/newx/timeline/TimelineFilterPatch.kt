@@ -40,6 +40,7 @@ private fun isRecommendationEntryId(entryId: String): Boolean {
 
 private class DbFilterState(
     val filterWhoToFollow: Boolean,
+    val filterVideosForYou: Boolean,
     val promotedMatcher: ((Any, String) -> Boolean)?,
 ) {
     val childFilteredStack = ArrayDeque<Boolean>()
@@ -49,6 +50,7 @@ private class DbFilterState(
 internal val FilterTimelineEntries: Patch = patch {
     val hideWhoToFollow = isPatchEnabled(HideWhoToFollow)
     val hideRecommendations = isPatchEnabled(HideRecommendationItems)
+    val hideVideosForYou = isPatchEnabled(HideVideosForYou)
     val entryId = ::TimelineEntryId.method
     val networkConverters = listOf(
         ConvertTimelineEntry.method,
@@ -58,10 +60,14 @@ internal val FilterTimelineEntries: Patch = patch {
     fun shouldFilter(
         entry: Any,
         filterWhoToFollow: Boolean,
+        filterVideosForYou: Boolean,
         activePromotedMatcher: ((Any, String) -> Boolean)?,
     ): Boolean {
         val id = entryId.invoke(entry) as? String ?: return false
         if (filterWhoToFollow && id.startsWith("who-to-follow")) {
+            return true
+        }
+        if (filterVideosForYou && id.startsWith("video-carousel-")) {
             return true
         }
         if (hideRecommendations && isRecommendationEntryId(id)) {
@@ -76,10 +82,12 @@ internal val FilterTimelineEntries: Patch = patch {
                 val entry = it.result ?: return@after
                 val filterWhoToFollow = hideWhoToFollow &&
                     SettingsRegistry.getBooleanOrDefault(HIDE_WHO_TO_FOLLOW, false)
+                val filterVideosForYou = hideVideosForYou &&
+                    SettingsRegistry.getBooleanOrDefault(HIDE_VIDEOS_FOR_YOU, false)
                 val activePromotedMatcher = promotedMatcher?.takeIf {
                     SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true)
                 }
-                if (shouldFilter(entry, filterWhoToFollow, activePromotedMatcher)) {
+                if (shouldFilter(entry, filterWhoToFollow, filterVideosForYou, activePromotedMatcher)) {
                     it.result = null
                 }
             }
@@ -98,6 +106,8 @@ internal val FilterTimelineEntries: Patch = patch {
                 val state = dbFilterState.get() ?: DbFilterState(
                     filterWhoToFollow = hideWhoToFollow &&
                         SettingsRegistry.getBooleanOrDefault(HIDE_WHO_TO_FOLLOW, false),
+                    filterVideosForYou = hideVideosForYou &&
+                        SettingsRegistry.getBooleanOrDefault(HIDE_VIDEOS_FOR_YOU, false),
                     promotedMatcher = promotedMatcher?.takeIf {
                         SettingsRegistry.getBooleanOrDefault(FILTER_PROMOTED_POSTS, true)
                     },
@@ -113,7 +123,7 @@ internal val FilterTimelineEntries: Patch = patch {
                 val emptiedByFilter = hadFilteredChild &&
                     moduleItems.declaringClass.isInstance(entry) &&
                     (moduleItems.get(entry) as? List<*>)?.isEmpty() == true
-                if (shouldFilter(entry, state.filterWhoToFollow, state.promotedMatcher) || emptiedByFilter) {
+                if (shouldFilter(entry, state.filterWhoToFollow, state.filterVideosForYou, state.promotedMatcher) || emptiedByFilter) {
                     it.result = null
                     if (stack.isNotEmpty()) {
                         stack[stack.lastIndex] = true

@@ -466,7 +466,31 @@ internal object SeekbarBigBoardsScaleTypeFingerprint : Fingerprint (
     )
 )
 
+/**
+ * Where the full screen seek preview handles a scrub start (1), move (2) or end (3, 4).
+ * A scrub start shows the preview, then seeks it, and that is the last call of the seek method.
+ * 21.49+
+ */
+@RequireAppVersion(minVersion = "21.49.000")
 internal object SeekbarBigBoardsScrubFingerprint : Fingerprint (
+    classFingerprint = SeekbarBigBoardsScaleTypeFingerprint,
+    returnType = "V",
+    parameters = listOf("I", "L", "J"),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT,
+            definingClass = "this",
+            parameters = listOf("L", "J"),
+            returnType = "V"
+        )
+    )
+)
+
+/**
+ * [SeekbarBigBoardsScrubFingerprint] for 21.48 and older.
+ */
+@RequireAppVersion(maxVersion = "21.49.000")
+internal object SeekbarBigBoardsScrubLegacyFingerprint : Fingerprint (
     classFingerprint = SeekbarBigBoardsScaleTypeFingerprint,
     returnType = "V",
     parameters = listOf("I", "J"),
@@ -480,18 +504,24 @@ internal object SeekbarBigBoardsScrubFingerprint : Fingerprint (
     )
 )
 
+val bigBoardScrubMethod = findMethodDirect {
+    val modernMatches = SeekbarBigBoardsScrubFingerprint.matchAllOrNull().orEmpty()
+    val legacyMatches = SeekbarBigBoardsScrubLegacyFingerprint.matchAllOrNull().orEmpty()
+    (modernMatches + legacyMatches).single().method
+}
+
 val storyboardFrameRectMethod = findMethodDirect {
     StoryboardFrameRegionFingerprint.instructionMatches.first().instruction.methodRef!!
 }
 
 val bigBoardImageField = findFieldDirect {
-    SeekbarBigBoardsScrubFingerprint().declaredClass!!.fields.single {
+    bigBoardScrubMethod().declaredClass!!.fields.single {
         it.type.descriptor == "Landroid/widget/ImageView;"
     }
 }
 
 val bigBoardVisibilityMethod = findMethodDirect {
-    SeekbarBigBoardsScrubFingerprint().invokes.filter {
+    bigBoardScrubMethod().invokes.filter {
         it.paramTypes.map { type -> type.descriptor } == listOf("Landroid/view/View;", "Z") &&
                 it.returnType!!.descriptor == "V"
     }.distinct().single()

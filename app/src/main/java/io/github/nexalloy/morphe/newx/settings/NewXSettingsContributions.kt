@@ -18,7 +18,9 @@ import io.github.nexalloy.morphe.newx.misc.mediatab.ProfilePhotosGrid
 import io.github.nexalloy.morphe.newx.misc.mediatab.registerProfileMediaSettings
 import io.github.nexalloy.morphe.newx.premium.HIDE_PREMIUM_UPSELL
 import io.github.nexalloy.morphe.newx.premium.RemovePremiumUpsell
+import io.github.nexalloy.morphe.newx.timeline.HIDE_VIDEOS_FOR_YOU
 import io.github.nexalloy.morphe.newx.timeline.HIDE_WHO_TO_FOLLOW
+import io.github.nexalloy.morphe.newx.timeline.HideVideosForYou
 import io.github.nexalloy.morphe.newx.timeline.HideWhoToFollow
 import io.github.nexalloy.morphe.newx.timeline.SHOW_SENSITIVE_MEDIA
 import io.github.nexalloy.morphe.newx.timeline.ShowSensitiveMedia
@@ -27,7 +29,10 @@ private const val CONTENT = "newx.content"
 private const val LINKS = "newx.links"
 
 internal fun PatchExecutor.registerNewXSettings() {
-    if (listOf(RemoveAds, HideWhoToFollow, RemovePremiumUpsell, ShowSensitiveMedia, UseCanonicalUrls).any(::isPatchEnabled)) {
+    if (listOf(
+            RemoveAds, HideWhoToFollow, HideVideosForYou, RemovePremiumUpsell, ShowSensitiveMedia, UseCanonicalUrls
+        ).any(::isPatchEnabled)
+    ) {
         SettingsRegistry.registerCategory(
             CONTENT, "piko_newx_category_content_title", "piko_newx_category_content_summary",
             "ic_vector_bulleted_list", 200,
@@ -37,6 +42,9 @@ internal fun PatchExecutor.registerNewXSettings() {
         }
         if (isPatchEnabled(HideWhoToFollow)) {
             newXToggle(CONTENT, HIDE_WHO_TO_FOLLOW, "piko_newx_hide_who_to_follow", 200, false)
+        }
+        if (isPatchEnabled(HideVideosForYou)) {
+            newXToggle(CONTENT, HIDE_VIDEOS_FOR_YOU, "piko_newx_hide_videos_for_you", 260, false)
         }
         if (isPatchEnabled(RemovePremiumUpsell)) {
             newXToggle(CONTENT, HIDE_PREMIUM_UPSELL, "piko_newx_hide_premium_upsell", 200, true, reboot = true)

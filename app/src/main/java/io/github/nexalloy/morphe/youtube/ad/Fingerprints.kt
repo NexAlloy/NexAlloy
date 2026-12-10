@@ -13,6 +13,7 @@ import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
@@ -45,6 +46,10 @@ internal object FullScreenEngagementAdContainerFingerprint : Fingerprint(
     )
 )
 
+/**
+ * 21.48 and older.
+ */
+@RequireAppVersion(maxVersion = "21.49.000")
 internal object GetPremiumViewFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/apps/youtube/app/red/presenter/CompactYpcOfferModuleView;",
     name = "onMeasure",
@@ -63,26 +68,63 @@ internal object GetPremiumViewFingerprint : Fingerprint(
     )
 )
 
+/**
+ * Shows the timely shelf of the player overlay for a single overlay layout.
+ * The last match reads the layout field that marks it as a timely shelf layout,
+ * which is also read when an A/B flag (21.38+) skips the layout id check.
+ */
 internal object PlayerOverlayTimelyShelfFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("Ljava/lang/Object;"),
     filters = listOf(
-        opcode(Opcode.CHECK_CAST),
-        fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Ljava/lang/String;", location = MatchAfterWithin(5)),
-        // above nexalloy custom filters
-        string("player_overlay_timely_shelf", location = MatchAfterImmediately()),
+        string("player_overlay_timely_shelf"),
         methodCall(smali = "Ljava/lang/String;->equals(Ljava/lang/Object;)Z", location = MatchAfterWithin(5)),
-        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately())
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        fieldAccess(opcode = Opcode.IGET_BOOLEAN, type = "Z", location = MatchAfterWithin(5))
     )
 )
 
-val PlayerOverlayEventType = findClassDirect {
-    PlayerOverlayTimelyShelfFingerprint.instructionMatches[0].instruction.classRef!!
+val playerOverlayTimelyShelfLayoutFlag = findFieldDirect {
+    PlayerOverlayTimelyShelfFingerprint.instructionMatches.last().instruction.fieldRef!!
 }
 
-val PlayerOverlayIdField = findFieldDirect {
-    PlayerOverlayTimelyShelfFingerprint.instructionMatches[1].instruction.fieldRef!!
+/**
+ * 21.43+ Shows the timely shelves of the player overlay for all their layouts at once.
+ */
+@SkipTest
+private object PlayerOverlayTimelyShelvesFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        opcode(Opcode.CHECK_CAST),
+        fieldAccess(
+            type = { playerOverlayTimelyShelfLayoutFlag().declaredClass.descriptor },
+            opcodes = listOf(Opcode.IGET_OBJECT)
+        ),
+        fieldAccess(
+            reference = { playerOverlayTimelyShelfLayoutFlag() },
+            opcodes = listOf(Opcode.IGET_BOOLEAN),
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
+// The batch callback is absent from some APK variants with the single-shelf callback.
+@get:RequireAppVersion(minVersion = "21.47.000")
+val playerOverlayTimelyShelvesMethods = findMethodListDirect {
+    PlayerOverlayTimelyShelvesFingerprint.matchAllOrNull().orEmpty().map { it.method }
+}
+
+@get:RequireAppVersion(minVersion = "21.47.000")
+val playerOverlayTimelyShelvesMap = findClassDirect {
+    PlayerOverlayTimelyShelvesFingerprint.instructionMatches[0].instruction.classRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.47.000")
+val playerOverlayTimelyShelvesLayout = findFieldDirect {
+    PlayerOverlayTimelyShelvesFingerprint.instructionMatches[1].instruction.fieldRef!!
 }
 
 internal object LoadVideoAdsFingerprint : Fingerprint(
