@@ -154,6 +154,10 @@ and [FingerprintsKtTest.kt](app/src/test/java/io/github/nexalloy/FingerprintsKtT
 
 Check the matched descriptors in `app/build/reports/fingerprints/testDebugUnitTest.json`.
 
+## Staying in Sync
+
+[sync-fork](.agents/skills/sync-fork/SKILL.md) merges upstream NexAlloy, fetches the latest APK of every supported app, fixes the fingerprints that broke, and opens a pull request. A scheduled T3 Code task on the devbox runs it daily. Review and merge the pull request yourself, because merging to `main` publishes a build.
+
 ## Builds and Releases
 
 [.github/workflows/android.yml](.github/workflows/android.yml) runs on every push to `main`:

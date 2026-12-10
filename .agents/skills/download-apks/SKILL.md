@@ -13,6 +13,18 @@ https://play.chsbuffer.work/download/<package>/<versionCode>/base.apk?old_store=
 
 Version code `0` requests the latest version. YouTube is `com.google.android.youtube`; YouTube Music is `com.google.android.apps.youtube.music`.
 
+With `old_store=1` the endpoint only serves upstream's Google apps. Drop that parameter for this fork's other apps.
+
+## Latest versions of every app
+
+`fetch_latest.py` downloads the newest APK of every app in `FingerprintTestReport.testApps` into a shared store (`~/.local/share/sexalloy/apks`, override with `APK_STORE` or `--store`). It merges TikTok's `df_a_dex` split and symlinks the two newest versions of each app into `app/binaries/`, so every worktree tests the same files without downloading them again.
+
+```sh
+python3 .agents/skills/download-apks/scripts/fetch_latest.py
+python3 .agents/skills/download-apks/scripts/fetch_latest.py com.instagram.android
+python3 .agents/skills/download-apks/scripts/fetch_latest.py --no-download
+```
+
 ## Choose versions and resolve codes
 
 - For a Morphe version matrix, read the selected upstream checkout's `patches/src/main/kotlin/app/morphe/patches/<app>/shared/Constants.kt`. Include supported and experimental targets, plus the latest APK via code `0`.
