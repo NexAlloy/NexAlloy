@@ -3,9 +3,13 @@ package io.github.nexalloy.revanced.messenger.media
 import android.content.Context
 import app.morphe.extension.shared.Logger
 import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.wrap.DexMethod
+import java.lang.reflect.Method
 import kotlin.concurrent.thread
 
-internal class StorySaveNumbers(val id: Int, val label: Int, val saveable: List<Class<*>>) {
+internal class StorySaveNumbers(val id: Int, val label: Int, private val saveable: List<Class<*>>, private val gate: Method?) {
+    fun saves(card: Any) = gate?.invoke(card) == true || saveable.any { it.isInstance(card) }
+
     companion object {
         private const val PREFS = "nexalloy_messenger"
 
@@ -30,8 +34,10 @@ internal class StorySaveNumbers(val id: Int, val label: Int, val saveable: List<
         }
 
         private fun parse(value: String, classLoader: ClassLoader): StorySaveNumbers? = runCatching {
-            val (id, label, types) = value.split(';')
-            StorySaveNumbers(id.toInt(), label.toInt(), types.split(',').map { classLoader.loadClass(it) })
+            val (id, label, types, gate) = value.split(';')
+            val saveable = types.split(',').filter(String::isNotEmpty).map(classLoader::loadClass)
+            val check = gate.takeIf(String::isNotEmpty)?.let { DexMethod(it).getMethodInstance(classLoader) }
+            StorySaveNumbers(id.toInt(), label.toInt(), saveable, check)
         }.getOrNull()
     }
 }

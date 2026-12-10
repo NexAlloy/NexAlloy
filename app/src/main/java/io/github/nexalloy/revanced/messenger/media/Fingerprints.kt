@@ -31,6 +31,7 @@ private class StorySave(code: List<InstructionData>) {
     val menuFactory: MethodData
     val controller: MethodData
     val saveable: List<String>
+    val gate: MethodData?
     val id: Long
     val label: Long
     val labelOf: MethodData
@@ -50,14 +51,20 @@ private class StorySave(code: List<InstructionData>) {
         }.methodRef!!
         ownFlag = (ownAt until code.size).map { code[it] }.first { it.opcode == OP_IGET_BOOLEAN }
         check(ownFlag.fieldRef!!.declaredClassName == fragment)
-        val firstTest = (ownAt until code.size).first { code[it].opcode == OP_INSTANCE_OF }
-        controller = (firstTest downTo ownAt).map { code[it] }.first {
-            it.opcode == OP_INVOKE_STATIC && it.methodRef?.paramTypeNames == listOf(fragment)
-        }.methodRef!!
-        var i = firstTest
+        val controllerAt = (ownAt until code.size - 2).first { i ->
+            val card = code[i].methodRef?.takeIf { code[i].opcode == OP_INVOKE_STATIC && it.paramTypeNames == listOf(fragment) }
+            val test = code[i + 2]
+            card != null && (test.opcode == OP_INSTANCE_OF || test.opcode == OP_INVOKE_VIRTUAL &&
+                test.methodRef?.let { it.declaredClassName == card.returnTypeName && it.returnTypeName == "boolean" && it.paramCount == 0 } == true)
+        }
+        controller = code[controllerAt].methodRef!!
+
+        var i = controllerAt + 2
+        gate = code[i].takeIf { it.opcode == OP_INVOKE_VIRTUAL }?.methodRef
         val types = mutableListOf<String>()
         while (code[i].opcode == OP_INSTANCE_OF) { types += code[i].classRef!!.name; i += 2 }
         saveable = types
+
         val rest = code.drop(i).take(12)
         val consts = rest.filter { it.opcode == OP_CONST }
         id = consts[0].literal!!
@@ -81,7 +88,7 @@ val storyMenuAddItemFingerprint = findMethodDirect { storySave().addItem }
 
 val storySaveNumbersValue: DexKitBridge.() -> String = {
     val save = storySave()
-    "${save.id};${save.label};${save.saveable.joinToString(",")}"
+    "${save.id};${save.label};${save.saveable.joinToString(",")};${save.gate?.descriptor.orEmpty()}"
 }
 
 val storyMenuHandlerInitFingerprint = findMethodDirect {

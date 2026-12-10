@@ -36,7 +36,7 @@ val SaveAnyStory = patch(
             runCatching {
                 if (isOwn.invoke(fragment) == true || ownFlag.getBoolean(fragment)) return@runCatching
                 val card = controller.invoke(null, fragment) ?: return@runCatching
-                if (numbers.saveable.none { it.isInstance(card) }) return@runCatching
+                if (!numbers.saves(card)) return@runCatching
                 val label = labelOf.invoke(null, fragment, numbers.label) as String
                 addItem.invoke(null, icon.get(null), fragment, menu, label, numbers.id)
             }.onFailure { Logger.printInfo { "Messenger: couldn't add Save to the story menu: $it" } }
