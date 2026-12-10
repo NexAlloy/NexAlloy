@@ -222,7 +222,8 @@ val reelPlayerStateLookupFingerprint = findMethodDirect {
     val builder = reelMoreSheetBuilderFingerprint()
     val parameters = builder.paramTypeNames.toSet()
     val lookups = builder.invokes.filter { call ->
-        call.paramTypeNames == listOf(PLAYER_ORIGIN, "java.lang.String") && call.className in parameters &&
+        call.paramTypeNames.takeLast(2) == listOf(PLAYER_ORIGIN, "java.lang.String") && call.paramTypeNames.all { it in parameters } &&
+            call.className in parameters &&
             getClassData(call.returnTypeName)?.fields?.any { it.typeName == VIDEO_PLAYER_PARAMS } == true
     }.distinctBy { it.descriptor }
     lookups.singleOrNull() ?: error("Expected 1 player state lookup, found ${lookups.size}")

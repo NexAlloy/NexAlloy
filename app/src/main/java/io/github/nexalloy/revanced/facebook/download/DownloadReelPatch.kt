@@ -23,10 +23,10 @@ val DownloadReel = patch(
 
     val params = builder.parameterTypes
     val storeAt = params.indexOfFirst { lookup.declaringClass.isAssignableFrom(it) }
-    val originAt = params.indexOfFirst { it.name == PLAYER_ORIGIN }
     val idAt = params.indexOfFirst { it == String::class.java }
     val listAt = params.indexOfFirst { it == java.util.List::class.java }
-    check(storeAt >= 0 && originAt >= 0 && idAt >= 0 && listAt >= 0) { "More sheet builder parameters moved" }
+    val lookupAt = lookup.parameterTypes.map { type -> params.indexOfFirst { it == type } }
+    check(storeAt >= 0 && idAt >= 0 && listAt >= 0 && lookupAt.all { it >= 0 }) { "More sheet builder parameters moved" }
     val contextAt = params.indexOfFirst { type -> type.declaredFields.count { it.type == Context::class.java } == 1 }
     val contextField = params.getOrNull(contextAt)?.declaredFields?.single { it.type == Context::class.java }?.accessible()
 
@@ -43,8 +43,8 @@ val DownloadReel = patch(
         before { param ->
             runCatching {
                 val videoId = param.args[idAt] as? String ?: return@runCatching
-                val state = lookup.invoke(param.args[storeAt] ?: return@runCatching, param.args[originAt] ?: return@runCatching, videoId)
-                    ?: return@runCatching
+                val keys = lookupAt.map { param.args[it] ?: return@runCatching }.toTypedArray()
+                val state = lookup.invoke(param.args[storeAt] ?: return@runCatching, *keys) ?: return@runCatching
                 val context = contextField?.get(param.args[contextAt]) as? Context ?: appContext
                 val onClick = Proxy.newProxyInstance(click.classLoader, arrayOf(click)) { proxy, method, args ->
                     when (method.name) {
