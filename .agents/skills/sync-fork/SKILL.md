@@ -54,6 +54,8 @@ Resolve conflicts so both sides keep working:
 
 ## 4. Build and test
 
+Run one Gradle build at a time on the devbox, and never fan the fixes out to parallel agents. Each fingerprint run loads large APKs into DexKit, and four parallel runs used up the 31 GB of RAM and 32 GB of swap and stalled the machine.
+
 ```sh
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest --tests io.github.nexalloy.FingerprintsKtTest
