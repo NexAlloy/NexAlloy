@@ -45,6 +45,7 @@ import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHo
 import io.github.nexalloy.morphe.youtube.misc.navigation.hookNavigationButtonCreated
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_07_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_20_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
@@ -266,7 +267,9 @@ val NavigationBar = patch(
     // With the bar covering the system navigation buttons, a flag adds the navigation bar height
     // below the bar fixed at the bottom of some pages, such as the reply bar of the comment
     // replies, so an empty band is left between them.
-    insertLiteralOverride(45752241L, NavigationBarPatch::useFixedBottomBarRoom)
+    if (is_21_07_or_greater) {
+        insertLiteralOverride(45752241L, NavigationBarPatch::useFixedBottomBarRoom)
+    }
 
     // The slim status bar ("No connection", "Back online") is laid out below the bar covering
     // the system navigation buttons, so the buttons cover it. The room for the buttons is moved

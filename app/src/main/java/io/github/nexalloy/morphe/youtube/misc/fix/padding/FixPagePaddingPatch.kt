@@ -16,7 +16,8 @@ internal val fixPagePaddingPatch = patch {
     // A flag gives the pages the height of the navigation bar and the miniplayer in another way,
     // which leaves wrong padding in some pages, such as the incognito search. It is turned off.
     if (is_21_07_or_greater) {
-        insertLiteralOverride(45724388L, false)
+        // The incognito search flag is gone in 21.46.
+        if (!is_21_46_or_greater) insertLiteralOverride(45724388L, false)
         insertLiteralOverride(45794752L, false)
     }
 

@@ -15,7 +15,7 @@ data class ConversionContext(val conversion: Any) : ContextInterface {
         identifierField.get(conversion) as? String ?: ""
 
     override fun patch_getPathBuilder() =
-        pathBuilderField.get(conversion) as StringBuilder
+        pathBuilderField.get(conversion) as StringBuilder?
 
     override fun patch_getHeightConstraint(): Int? =
         heightConstraint.get(conversion) as Int?

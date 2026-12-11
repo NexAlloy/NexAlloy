@@ -8,12 +8,21 @@ import io.github.nexalloy.callStaticMethod
 import io.github.nexalloy.patch
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.shared.misc.fix.bitmap.fixRecycledBitmapPatch
+import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import org.luckypray.dexkit.wrap.DexMethod
 import java.lang.reflect.Member
 
 val CheckRecycleBitmapMediaSession = patch(name = "<CheckRecycleBitmapMediaSession>") {
 
-    dependsOn(fixRecycledBitmapPatch)
+    val callsPutBitmap = if (appContext.packageName == "com.google.android.youtube") {
+        // 20.26 does not call it.
+        dependsOn(VersionCheck)
+        is_21_23_or_greater
+    } else {
+        true
+    }
+    if (callsPutBitmap) dependsOn(fixRecycledBitmapPatch)
 
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@patch
 
