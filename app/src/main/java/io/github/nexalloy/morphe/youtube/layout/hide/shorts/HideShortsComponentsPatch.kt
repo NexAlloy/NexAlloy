@@ -187,10 +187,8 @@ val HideShortsComponents = patch(
     val reelRecyclerView = RecyclerViewOnTouchEventFingerprint.method.declaringClass.classLoader!!
         .loadClass(REEL_RECYCLER_VIEW_CLASS)
     val layoutManager = ::shortsTouchLayoutManagerField.field
-    listOf(
-        RecyclerViewOnInterceptTouchEventFingerprint to ::shortsInterceptCanScrollVerticallyMethod.method,
-        RecyclerViewOnTouchEventFingerprint to ::shortsTouchCanScrollVerticallyMethod.method,
-    ).forEach { (touchEvent, canScrollVertically) ->
+    val canScrollVertically = ::shortsCanScrollVerticallyMethod.method
+    listOf(RecyclerViewOnInterceptTouchEventFingerprint, RecyclerViewOnTouchEventFingerprint).forEach { touchEvent ->
         touchEvent.hookMethod(scopedHook(canScrollVertically) {
             after {
                 val pager = outerParam.thisObject

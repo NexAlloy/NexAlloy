@@ -180,12 +180,19 @@ internal object SwipeRefreshLayoutCanChildScrollUpFingerprint : Fingerprint(
     )
 )
 
-internal val shortsInterceptCanScrollVerticallyMethod = findMethodDirect {
-    RecyclerViewOnInterceptTouchEventFingerprint.instructionMatches[3].instruction.methodRef!!
-}
+internal val shortsCanScrollVerticallyMethod = findMethodDirect {
+    val interceptCall = RecyclerViewOnInterceptTouchEventFingerprint.instructionMatches[3].instruction.methodRef!!
+    val touchCall = RecyclerViewOnTouchEventFingerprint.instructionMatches[3].instruction.methodRef!!
+    check(interceptCall.descriptor == touchCall.descriptor)
 
-internal val shortsTouchCanScrollVerticallyMethod = findMethodDirect {
-    RecyclerViewOnTouchEventFingerprint.instructionMatches[3].instruction.methodRef!!
+    // Both touch methods call the base LayoutManager method virtually.
+    // The Shorts pager dispatches the call to its concrete override.
+    Fingerprint(
+        definingClass = "Lcom/google/android/libraries/youtube/reel/internal/pager/ReelLinearLayoutManager;",
+        name = touchCall.name,
+        returnType = "Z",
+        parameters = listOf()
+    )()
 }
 
 internal val shortsTouchLayoutManagerField = findFieldDirect {

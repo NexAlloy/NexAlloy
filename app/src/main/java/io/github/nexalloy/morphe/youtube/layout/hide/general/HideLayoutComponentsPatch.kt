@@ -831,9 +831,12 @@ val HideLayoutComponents = patch(
 
     // The search results can also show the filter bar as a chip cloud item of the results list.
     val addChipCloud = FrameLayout::class.java.getMethod("addView", View::class.java)
+    val chipCloudContainer = ::chipCloudPresenterContainerField.field
     ChipCloudPresenterBindFingerprint.hookMethod(scopedHook(addChipCloud) {
         before {
-            if (innerDepth == 0 && it.thisObject is FrameLayout && LayoutComponentsFilter.hideSearchChipCloud()) {
+            if (innerDepth == 0 && LayoutComponentsFilter.hideSearchChipCloud() &&
+                it.thisObject === chipCloudContainer.get(outerParam.thisObject)
+            ) {
                 it.result = null
             }
         }

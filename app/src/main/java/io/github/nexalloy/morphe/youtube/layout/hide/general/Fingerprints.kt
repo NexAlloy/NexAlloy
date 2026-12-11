@@ -504,10 +504,12 @@ internal object ChipCloudPresenterBindFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L", "Ljava/lang/Object;"),
     filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = "Landroid/widget/FrameLayout;"),
         methodCall(
             opcode = Opcode.INVOKE_VIRTUAL,
             definingClass = "Landroid/widget/FrameLayout;",
-            name = "removeAllViews"
+            name = "removeAllViews",
+            location = MatchAfterWithin(2)
         ),
         methodCall(
             opcode = Opcode.INVOKE_VIRTUAL,
@@ -530,3 +532,7 @@ internal object ChipCloudPresenterBindFingerprint : Fingerprint(
         )
     )
 )
+
+internal val chipCloudPresenterContainerField = findFieldDirect {
+    ChipCloudPresenterBindFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
