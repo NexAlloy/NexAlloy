@@ -22,8 +22,10 @@ val nativeSaveActionConstructorFingerprint = findMethodDirect {
 val nativeSaveActionClickFingerprint = findMethodDirect {
     val owner = nativeSaveActionConstructorFingerprint().declaredClassName
     findMethod {
-        matcher { declaredClass(owner); returnType = "void"; paramTypes(CONTEXT, BASE_SHARE_PACKAGE) }
-    }.single { !Modifier.isStatic(it.modifiers) && OP_CHECK_CAST in it.opCodes }
+        matcher { declaredClass(owner); returnType = "void"; paramCount = 2 }
+    }.single {
+        !Modifier.isStatic(it.modifiers) && it.paramTypeNames.toSet() == setOf(CONTEXT, BASE_SHARE_PACKAGE) && OP_CHECK_CAST in it.opCodes
+    }
 }
 
 val nativeSaveActionLabelFingerprint = findMethodDirect {

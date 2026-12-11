@@ -54,15 +54,13 @@ val countFormattersFingerprint = findMethodListDirect {
 }
 
 val compactCountFormattersFingerprint = findMethodListDirect {
+    val formatter = localizedNumberFormatterFingerprint()
     findMethod {
         matcher {
             returnType = STRING
             paramTypes("long")
             usingNumbers(10_000)
-            addInvoke {
-                returnType = "java.lang.CharSequence"
-                paramTypes("java.lang.Number", null, "int", "java.lang.Boolean", "int")
-            }
+            addInvoke { declaredClass(formatter.declaredClassName); returnType = "java.lang.CharSequence" }
         }
     }.filter { it.isStatic }
 }
@@ -71,9 +69,9 @@ val localizedNumberFormatterFingerprint = findMethodDirect {
     findMethod {
         matcher {
             returnType = "java.lang.CharSequence"
-            paramTypes("java.lang.Number", null, "int", "java.lang.Boolean", "int")
+            paramTypes("java.lang.Number", null, null, null, null)
         }
-    }.single { it.isStatic }
+    }.single { it.isStatic && "java.lang.Boolean" in it.paramTypeNames }
 }
 
 internal const val HD_CHOICE_KEY = "USER_HD_VIDEO_SWITCH_SETTING"
