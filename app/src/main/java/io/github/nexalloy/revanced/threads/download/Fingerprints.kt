@@ -3,12 +3,12 @@ package io.github.nexalloy.revanced.threads.download
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.revanced.threads.tracking.mediaClassFingerprint
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.InstructionData
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
-internal const val MEDIA = "com.instagram.feed.media.Media"
 private const val PANDO_VIDEO_VERSION = "com.instagram.api.schemas.ImmutablePandoVideoVersion"
 private const val POST_MENU_NOTE = "com.instagram.barcelona.feed.post.actionmenu.PostActionMenuSheet.<anonymous> (PostActionMenuSheet.kt:"
 private const val MEDIA_MENU_NOTE = "com.instagram.barcelona.postmedia.ui.MediaActionMenuSheet.<anonymous> (MediaActionMenuSheet.kt:"
@@ -36,8 +36,9 @@ val copyLinkActionFingerprint = findClassDirect {
 val postMenuRowsFingerprint = findMethodDirect {
     findMethod { matcher { name = "invoke"; usingStrings(POST_MENU_NOTE) } }.ifEmpty {
         val action = copyLinkActionFingerprint().name
+        val media = mediaClassFingerprint().name
         findMethod {
-            matcher { name = "invoke"; declaredClass { addFieldForType(MEDIA); addFieldForType(ACTIVITY) } }
+            matcher { name = "invoke"; declaredClass { addFieldForType(media); addFieldForType(ACTIVITY) } }
         }.filter { m -> m.decoded().any { it.opcode == OP_INSTANCE_OF && it.classRef?.name == action } }
     }.single()
 }
@@ -130,27 +131,26 @@ private fun DexKitBridge.pandoGetter(owner: String, field: String, returns: Stri
         matcher { declaredClass = owner; returnType = returns; paramCount = 0; usingNumbers(field.hashCode()) }
     }.single { !Modifier.isStatic(it.modifiers) }
 
-val mediaVideoVersionsFingerprint = findMethodDirect { pandoGetter(MEDIA, "video_versions", "java.util.List") }
-val mediaDashManifestFingerprint = findMethodDirect { pandoGetter(MEDIA, "video_dash_manifest", "java.lang.String") }
-val mediaCarouselFingerprint = findMethodDirect { pandoGetter(MEDIA, "carousel_media", "java.util.List") }
 val versionUrlFingerprint = findMethodDirect { pandoGetter(PANDO_VIDEO_VERSION, "url", "java.lang.String") }
 val versionWidthFingerprint = findMethodDirect { pandoGetter(PANDO_VIDEO_VERSION, "width", "java.lang.Integer") }
 val versionHeightFingerprint = findMethodDirect { pandoGetter(PANDO_VIDEO_VERSION, "height", "java.lang.Integer") }
 
 // The media viewer top bar composable. 456 stripped its trace string and merged its lambdas, so the parameter shape is
 // the anchor: (composer, modifier, 4 x Function0, 2 x Function1, Function3, 3 x int, 5 x boolean). It is unique in 456.
-// The patch reads two parameters: [3] opens the viewer menu, [13] says whether the menu button is drawn.
+// 458 adds a leading scope parameter and a sixth boolean.
+// The patch reads two parameters: the second Function0 opens the viewer menu, the second boolean says whether the menu
+// button is drawn ([3] and [13] in 456, [4] and [14] in 458).
 val mediaViewerTopBarFingerprint = findMethodDirect {
     val function0 = "kotlin.jvm.functions.Function0"
     val function1 = "kotlin.jvm.functions.Function1"
+    val middle = arrayOf(
+        function0, function0, function0, function0, function1, function1, "kotlin.jvm.functions.Function3", "int", "int", "int",
+    )
+    val bools = Array(5) { "boolean" }
     findMethod {
-        matcher {
-            returnType = "void"
-            paramTypes(
-                null, null, function0, function0, function0, function0, function1, function1, "kotlin.jvm.functions.Function3",
-                "int", "int", "int", "boolean", "boolean", "boolean", "boolean", "boolean",
-            )
-        }
+        matcher { returnType = "void"; paramTypes(null, null, *middle, *bools) }
+    }.ifEmpty {
+        findMethod { matcher { returnType = "void"; paramTypes(null, null, null, *middle, *bools, "boolean") } }
     }.single { Modifier.isStatic(it.modifiers) }
 }
 
@@ -158,8 +158,8 @@ val mediaViewerTopBarFingerprint = findMethodDirect {
 val mediaCacheGetFingerprint = findMethodDirect {
     findMethod {
         matcher {
-            declaredClass = "com.instagram.feed.media.MediaCache"
-            returnType = MEDIA
+            declaredClass { usingEqStrings("MediaCache getOrPut called with zero String") }
+            returnType = mediaClassFingerprint().name
             paramTypes("java.lang.String")
             addInvoke("Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;")
         }

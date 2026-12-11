@@ -70,7 +70,6 @@ val spoolAdInjectorFingerprint = findMethodDirect {
 val permalinkAdResultFingerprint = findMethodDirect {
     findMethod {
         matcher {
-            declaredClass = "com.instagram.barcelona.sponsored.permalink.ThreadsPermalinkAdFetcher"
             returnType = "java.lang.Object"
             usingStrings("text_feed/threads_permalink_ads/")
         }

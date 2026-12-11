@@ -16,11 +16,10 @@ val SanitizeTrackingLinks = patch(
     description = "Removes tracking tags from Threads links you copy or share, " +
         "and turns short share links into the post's own link.",
 ) {
-    val code = runCatching { ::mediaCodeFingerprint.method }.getOrNull()
-    val user = runCatching { ::mediaUserFingerprint.method }.getOrNull()
-    val username = runCatching { ::userNameFingerprint.method }.getOrNull()
+    val mediaField = runCatching { ::mediaFieldFingerprint.method.apply { isAccessible = true } }.getOrNull()
+    val userField = runCatching { ::userFieldFingerprint.method.apply { isAccessible = true } }.getOrNull()
 
-    val mediaClass = classLoader.loadClass(MEDIA)
+    val mediaClass = ::mediaClassFingerprint.clazz
     runCatching {
         ::permalinkFetchesFingerprint.dexMethodList.forEach { m ->
             m.hookMethod {
@@ -40,8 +39,9 @@ val SanitizeTrackingLinks = patch(
                 var clean = LinkCleaner.clean(url)
                 if (LinkCleaner.isShortLink(clean)) {
                     val media = LinkCleaner.recentMedia()
-                    val postCode = runCatching { code?.invoke(media) as? String }.getOrNull()
-                    val author = runCatching { username?.invoke(user?.invoke(media)) as? String }.getOrNull()
+                    val postCode = runCatching { mediaField?.invoke(media, "code".hashCode()) as? String }.getOrNull()
+                    val owner = runCatching { mediaField?.invoke(media, "user".hashCode()) }.getOrNull()
+                    val author = runCatching { userField?.invoke(owner, "username".hashCode()) as? String }.getOrNull()
                     clean = LinkCleaner.ownLink(clean, author, postCode)
                 }
                 if (clean != url) field.set(response, clean)
