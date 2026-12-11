@@ -97,9 +97,12 @@ internal object DrawerFooterRow : Fingerprint(
 )
 
 internal object DrawerMenu : Fingerprint(
-    definingClass = DRAWER,
+    classFingerprint = DrawerMenuRow,
+    isStatic = true,
     returnType = "V",
-    parameters = listOf("Lcom/x/main/api/landing/", DRAWER, STRING, DRAWER, "Lcom/x/main/api/landing/", "Lcom/x/main/api/landing/", "Z", "Z", FUNCTION, FUNCTION, FUNCTION, COMPOSER, "I"),
+    // NexAlloy: X 12.50 adds a boolean before the callbacks in the drawer menu.
+    custom = { paramCount(min = 13) },
+    filters = listOf(methodCall(reference = { DrawerMenuRow() })),
 )
 
 internal object DrawerFooter : Fingerprint(

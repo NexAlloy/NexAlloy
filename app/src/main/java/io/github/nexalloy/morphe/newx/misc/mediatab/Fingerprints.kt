@@ -19,16 +19,19 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.string
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.MethodData
+import org.luckypray.dexkit.util.DexSignUtil.getTypeSign
 
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
 private const val LIST = "Ljava/util/List;"
 private const val PROFILE = "Lcom/x/profile/"
 private const val PROFILE_TIMELINE = "${PROFILE}timeline/"
+private const val URT_UI_SCOPE = "Lcom/x/urt/ui/"
 private const val FLOW = "Lkotlinx/coroutines/flow/"
 private const val IMMUTABLE_COLLECTIONS = "Lkotlinx/collections/immutable/"
 private const val MODEL = "Lcom/x/models/"
-private const val ITEMS = "${MODEL}timelines/items/"
+private const val TIMELINE_MODEL_SCOPE = "${MODEL}timelines/"
+private const val ITEMS = "${TIMELINE_MODEL_SCOPE}items/"
 private const val PAGING = "Lcom/x/urt/paging/"
 private const val NAVIGATION = "Lcom/x/navigation/"
 private const val PADDING = "Landroidx/compose/foundation/layout/"
@@ -73,24 +76,53 @@ internal val PendingProfileTab = findFieldDirect {
     pending
 }
 
-internal object ProfileTimelineRenderer : Fingerprint(
-    definingClass = "Lcom/x/urt/ui/",
+private fun isDirectDescriptorInScope(type: String, scope: String): Boolean =
+    type.startsWith(scope) && !type.removePrefix(scope).removeSuffix(";").contains('/')
+
+private fun isNewXTimelineBody(method: MethodData): Boolean {
+    val parameters = method.paramTypeNames.map(::getTypeSign)
+    val timelineListDescriptor =
+        parameters.singleOrNull { isDirectDescriptorInScope(it, IMMUTABLE_COLLECTIONS) }
+            ?: return false
+    if (parameters.count { isDirectDescriptorInScope(it, TIMELINE_MODEL_SCOPE) } != 1) return false
+    if (parameters.count { it == MODIFIER } != 1) return false
+    if (parameters.count { it == COMPOSER } != 1) return false
+    val composerIndex = parameters.indexOf(COMPOSER)
+    if (parameters.drop(composerIndex + 1) != listOf("I")) return false
+
+    val instructions = method.instructions
+    return instructions.withIndex().any { (index, instruction) ->
+        if (instruction.opcode != Opcode.NEW_INSTANCE.opCode) return@any false
+        val lambdaType = instruction.classRef?.descriptor ?: return@any false
+        if (!lambdaType.startsWith(URT_UI_SCOPE)) return@any false
+        instructions.asSequence().drop(index + 1).take(32).any constructorCall@{ constructorInstruction ->
+            if (constructorInstruction.opcode != Opcode.INVOKE_DIRECT.opCode &&
+                constructorInstruction.opcode != Opcode.INVOKE_DIRECT_RANGE.opCode
+            ) return@constructorCall false
+            val constructor = constructorInstruction.methodRef ?: return@constructorCall false
+            if (constructor.name != "<init>" || getTypeSign(constructor.className) != lambdaType) {
+                return@constructorCall false
+            }
+            val constructorParameters = constructor.paramTypeNames.map(::getTypeSign)
+            constructorParameters.firstOrNull() == FUNCTION3 &&
+                constructorParameters.count { it == timelineListDescriptor } == 1 &&
+                constructorParameters.none { it == MODIFIER } &&
+                constructorParameters.any { it.startsWith(PAGING) } &&
+                constructorParameters.any { it == FUNCTION1 }
+        }
+    }
+}
+
+/** The URT timeline body. Owner and method names are release-specific. */
+internal object NewXTimelineBodyFingerprint : Fingerprint(
+    definingClass = URT_UI_SCOPE,
     isStatic = true,
     returnType = "V",
-    // NexAlloy: 12.48 inserts a flow before the lazy-list state. The renderer still builds the same content lambda.
-    custom = { paramCount(28, 29) },
-    filters = listOf(
-        methodCall(
-            definingClass = "Lcom/x/urt/ui/",
-            name = "<init>",
-            parameters = listOf(
-                FUNCTION3, PAGING, IMMUTABLE_COLLECTIONS, PAGING, "Landroidx/compose/runtime/internal/",
-                "${MODEL}timelines/", "Lcom/x/urt/scroll/", FUNCTION2, FUNCTION1, FUNCTION3,
-                FUNCTION1, "Z", FUNCTION2, FUNCTION2, "Lcom/x/urt/", "Lcom/x/performance/", "Z",
-            ),
-        ),
-    ),
-)
+    // NexAlloy: The timeline list, timeline type, modifier, composer, and changed flags are required.
+    custom = { paramCount(min = 5) },
+) {
+    override fun matchesMethod(method: MethodData) = isNewXTimelineBody(method)
+}
 
 internal object ComposeGalleryView : Fingerprint(
     definingClass = "Landroidx/compose/ui/viewinterop/",

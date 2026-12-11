@@ -998,6 +998,9 @@ open class Fingerprint private constructor(
                 (values.interfaces == null || values.interfaces.all { type -> clazz.interfaces.any { matches(type, it.descriptor) } })
     }
 
+    /** Validates a method after its signature matches and before instruction filters run. */
+    protected open fun matchesMethod(method: MethodData): Boolean = true
+
     private val isStrict = this::class.java.annotations.filterIsInstance<StrictQuery>().isNotEmpty()
 
     context(dexkit: DexKitBridge)
@@ -1017,11 +1020,15 @@ open class Fingerprint private constructor(
             }
         } else {
             dexkit.findMethod {
+                // A descriptor ending in '/' constrains the declaring package and its subpackages.
+                values.definingClass
+                    ?.takeIf { it.startsWith('L') && it.endsWith('/') }
+                    ?.let { searchPackages(it.substring(1, it.lastIndex).replace('/', '.')) }
                 matcher(methodMatcher)
             }
         }
 
-        val candidates = results.filter { signatureMatches(it, values) }
+        val candidates = results.filter { signatureMatches(it, values) && matchesMethod(it) }
         val filteredResults = if (candidates.size > 1 && isStrict) {
             candidates.filter { matchOrNull(it) != null }
         } else {
