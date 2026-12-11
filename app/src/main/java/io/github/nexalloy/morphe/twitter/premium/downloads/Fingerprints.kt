@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.twitter.premium.downloads
 
+import io.github.nexalloy.FingerprintNotApplicableException
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.findFieldDirect
@@ -58,7 +59,6 @@ internal val videoTabDownloadHandlersFingerprint = findMethodListDirect {
     val matches = methodsUsing(VIDEO_TAB_DOWNLOAD_STRING).filter { method ->
         method.className.startsWith(VIDEO_TAB_PACKAGE) &&
             method.returnTypeName == VOID &&
-            method.paramCount == 1 &&
             method.invokes.any { it.isSubscriptionCheck() } &&
             method.invokes.any {
                 it.className.startsWith(MODELS_PACKAGE) &&
@@ -181,7 +181,7 @@ private fun DexKitBridge.downloadableAccessors(modelName: String): List<MethodDa
             method.returnTypeName == BOOLEAN &&
             method.ownBooleanReads(owner).map { it.descriptor } == listOf(field.descriptor)
     }
-    if (accessors.isEmpty()) throw Exception("No isDownloadable accessor found for NewX $modelName ($owner)")
+    if (accessors.isEmpty()) throw FingerprintNotApplicableException("NewX $modelName reads isDownloadable directly")
     return accessors
 }
 

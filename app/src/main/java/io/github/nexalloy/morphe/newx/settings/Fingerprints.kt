@@ -98,8 +98,10 @@ internal object DrawerFooterRow : Fingerprint(
 
 internal object DrawerMenu : Fingerprint(
     definingClass = DRAWER,
+    isStatic = true,
     returnType = "V",
-    parameters = listOf("Lcom/x/main/api/landing/", DRAWER, STRING, DRAWER, "Lcom/x/main/api/landing/", "Lcom/x/main/api/landing/", "Z", "Z", FUNCTION, FUNCTION, FUNCTION, COMPOSER, "I"),
+    custom = { paramCount(13, 14) },
+    filters = listOf(methodCall(reference = { DrawerMenuRow() })),
 )
 
 internal object DrawerFooter : Fingerprint(

@@ -38,9 +38,7 @@ val UnlockDownloads = patch(
     ).forEach { (fieldRef, accessorsRef) ->
         val field = fieldRef.field.apply { isAccessible = true }
 
-        val accessors = accessorsRef.dexMethodList
-        if (accessors.isEmpty()) throw Exception("No isDownloadable accessor for ${field.declaringClass.name}")
-        accessors.forEach { it.hookMethod(returnConstant(true)) }
+        accessorsRef.dexMethodList.forEach { it.hookMethod(returnConstant(true)) }
 
         XposedBridge.hookAllConstructors(field.declaringClass, object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {

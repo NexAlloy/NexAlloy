@@ -36,7 +36,6 @@ private const val MODIFIER = "Landroidx/compose/ui/Modifier;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
 private const val FUNCTION1 = "Lkotlin/jvm/functions/Function1;"
 private const val FUNCTION2 = "Lkotlin/jvm/functions/Function2;"
-private const val FUNCTION3 = "Lkotlin/jvm/functions/Function3;"
 
 internal object ProfileFeatureSwitch : Fingerprint(
     definingClass = "Lcom/x/featureswitches/FeatureSwitchesRepositoryImpl;",
@@ -77,17 +76,13 @@ internal object ProfileTimelineRenderer : Fingerprint(
     definingClass = "Lcom/x/urt/ui/",
     isStatic = true,
     returnType = "V",
-    // NexAlloy: 12.48 inserts a flow before the lazy-list state. The renderer still builds the same content lambda.
-    custom = { paramCount(28, 29) },
+    // NexAlloy: 12.48 and 12.50 insert renderer and content lambda parameters. The renderer still reports item visibility.
+    custom = { paramCount(28, 30) },
     filters = listOf(
         methodCall(
-            definingClass = "Lcom/x/urt/ui/",
-            name = "<init>",
-            parameters = listOf(
-                FUNCTION3, PAGING, IMMUTABLE_COLLECTIONS, PAGING, "Landroidx/compose/runtime/internal/",
-                "${MODEL}timelines/", "Lcom/x/urt/scroll/", FUNCTION2, FUNCTION1, FUNCTION3,
-                FUNCTION1, "Z", FUNCTION2, FUNCTION2, "Lcom/x/urt/", "Lcom/x/performance/", "Z",
-            ),
+            definingClass = "Lcom/x/urt/visibility/",
+            parameters = listOf("Landroidx/compose/foundation/lazy/", IMMUTABLE_COLLECTIONS, "Z", "Lcom/x/performance/", COMPOSER, "I"),
+            returnType = "V",
         ),
     ),
 )
