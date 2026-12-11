@@ -34,6 +34,8 @@ import io.github.nexalloy.revanced.instagram.download.I18n
 import io.github.nexalloy.revanced.instagram.download.MediaDownloadCore
 import io.github.nexalloy.revanced.instagram.download.MediaResolver
 import io.github.nexalloy.revanced.instagram.download.MediaSaver
+import io.github.nexalloy.revanced.instagram.pando
+import io.github.nexalloy.revanced.instagram.userClassFingerprint
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -44,7 +46,6 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 private const val REEL_VIEW_GROUP = "com.instagram.reels.viewer.common.ReelViewGroup"
-private const val USER = "com.instagram.user.model.User"
 private const val IG_ACTIVITY = "com.instagram.base.activity.IgFragmentActivity"
 private const val HEADER = "reel_viewer_text_container"
 private const val TITLE = "reel_viewer_title"
@@ -67,7 +68,7 @@ val StoryMentions = patch(
     Mentions.mentionsGetter = ::mediaReelMentionsGetterFingerprint.method.apply { isAccessible = true }
     Mentions.fullNameGetter = runCatching { ::userFullNameGetterFingerprint.method }.getOrNull()
     Mentions.pictureGetter = runCatching { ::userProfilePicGetterFingerprint.method }.getOrNull()
-    Mentions.userType = USER.findClassOrNull(classLoader)
+    Mentions.userType = ::userClassFingerprint.clazz
 
     binds.forEach { bind ->
         bind.hookMethod {
@@ -137,13 +138,13 @@ private object Mentions {
     private fun people(media: Any?): List<Person> {
         val getter = mentionsGetter ?: return emptyList()
         if (media == null || !getter.declaringClass.isInstance(media)) return emptyList()
-        val list = runCatching { getter.invoke(media) as? List<*> }.getOrNull() ?: return emptyList()
+        val list = runCatching { getter.pando(media, "reel_mentions") as? List<*> }.getOrNull() ?: return emptyList()
         val seen = HashSet<String>()
         return list.mapNotNull { mention ->
             val user = mention?.let(::userOf) ?: return@mapNotNull null
             val username = MediaResolver.usernameOfUser(user)?.takeIf { it.isNotBlank() && seen.add(it) } ?: return@mapNotNull null
-            val name = fullNameGetter?.let { runCatching { it.invoke(user) as? String }.getOrNull() }?.takeIf { it.isNotBlank() }
-            val pic = pictureGetter?.let { g -> runCatching { g.invoke(user) }.getOrNull() }
+            val name = fullNameGetter?.let { runCatching { it.pando(user, "full_name") as? String }.getOrNull() }?.takeIf { it.isNotBlank() }
+            val pic = pictureGetter?.let { g -> runCatching { g.pando(user, "profile_pic_url") }.getOrNull() }
                 ?.let { if (it is String) it else MediaResolver.imageUrlOf(it) }
             Person(username, name, pic)
         }

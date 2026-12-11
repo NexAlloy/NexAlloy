@@ -7,6 +7,7 @@ import io.github.nexalloy.hookMethod
 import io.github.nexalloy.patch
 import io.github.nexalloy.revanced.instagram.download.MediaDownloadCore
 import io.github.nexalloy.revanced.instagram.download.MediaResolver
+import io.github.nexalloy.revanced.instagram.pando
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 
@@ -44,7 +45,7 @@ val ShowReelTime = patch(
                 val parts = param.result?.let(::partsOf) ?: return@runCatching logOnce("no line list in ${param.result?.javaClass?.name}")
                 val media = reelMedia(param.thisObject, setOf(takes[1], takes[2]))
                     ?: return@runCatching logOnce("no media reachable from ${param.thisObject.javaClass.name}")
-                val seconds = takenAt.invoke(media) as? Long ?: return@runCatching
+                val seconds = takenAt.pando(media, "taken_at") as? Long ?: return@runCatching
                 if (seconds <= 0) return@runCatching
                 val s = session.get(param.thisObject)
                 val line = ctor.newInstance(

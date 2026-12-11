@@ -2,6 +2,8 @@ package io.github.nexalloy.revanced.instagram.ads
 
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.revanced.instagram.mediaClass
+import io.github.nexalloy.revanced.instagram.pandoGetter
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.lang.reflect.Modifier
 
@@ -14,7 +16,6 @@ val adInsertGateFingerprint = findMethodDirect {
     }.single()
 }
 
-private const val MEDIA = "com.instagram.feed.media.Media"
 private const val USER_SESSION = "com.instagram.common.session.UserSession"
 private const val LIST = "java.util.List"
 
@@ -49,14 +50,6 @@ val reelsPageSourceMethodsFingerprint = findMethodListDirect {
     }.filter { !Modifier.isAbstract(it.modifiers) }
 }
 
-val mediaPaidPartnershipGetterFingerprint = findMethodDirect {
-    findMethod {
-        matcher { declaredClass(MEDIA); paramCount = 0; returnType = "java.lang.Boolean"; usingNumbers("is_paid_partnership".hashCode()) }
-    }.single()
-}
+val mediaPaidPartnershipGetterFingerprint = findMethodDirect { pandoGetter(mediaClass(), "is_paid_partnership", "java.lang.Boolean") }
 
-val mediaBoostedStatusGetterFingerprint = findMethodDirect {
-    findMethod {
-        matcher { declaredClass(MEDIA); paramCount = 0; returnType = "java.lang.String"; usingNumbers("boosted_status".hashCode()) }
-    }.single()
-}
+val mediaBoostedStatusGetterFingerprint = findMethodDirect { pandoGetter(mediaClass(), "boosted_status", "java.lang.String") }

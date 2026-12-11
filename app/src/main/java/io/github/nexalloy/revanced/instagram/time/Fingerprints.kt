@@ -5,6 +5,9 @@ import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.findClassDirect
+import io.github.nexalloy.revanced.instagram.mediaClass
+import io.github.nexalloy.revanced.instagram.pandoGetter
+import io.github.nexalloy.revanced.shared.findMethodUsingString
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
 import org.luckypray.dexkit.result.ClassData
@@ -84,7 +87,7 @@ val commentHeaderFingerprint = findMethodDirect {
 }
 
 val commentRowTimeFieldFingerprint = findFieldDirect {
-    findClass { matcher { addUsingString("row_comment_textview_time_ago", StringMatchType.Equals) } }.mapNotNull { c ->
+    findMethodUsingString("row_comment_textview_time_ago").mapNotNull { it.declaredClass }.distinctBy { it.name }.mapNotNull { c ->
         c.fields.filter { !Modifier.isStatic(it.modifiers) && it.typeName == "java.lang.Long" }.singleOrNull()
     }.single()
 }
@@ -124,13 +127,4 @@ val reelSubtitleTextClassFingerprint = findClassDirect {
     }.single().declaredClass!!
 }
 
-val mediaTakenAtGetterFingerprint = findMethodDirect {
-    findMethod {
-        matcher {
-            declaredClass("com.instagram.feed.media.Media")
-            paramCount = 0
-            returnType = "java.lang.Long"
-            usingNumbers("taken_at".hashCode())
-        }
-    }.single { !Modifier.isStatic(it.modifiers) }
-}
+val mediaTakenAtGetterFingerprint = findMethodDirect { pandoGetter(mediaClass(), "taken_at", "java.lang.Long") }

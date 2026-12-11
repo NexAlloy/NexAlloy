@@ -3,6 +3,7 @@ package io.github.nexalloy.revanced.instagram.profile
 import android.view.View
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.patch
+import io.github.nexalloy.revanced.instagram.userClassFingerprint
 import java.lang.ref.WeakReference
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -10,7 +11,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 internal object ProfileHeader {
     private const val VIEW_MODEL = "com.instagram.profile.fragment.UserDetailViewModel"
-    private const val USER = "com.instagram.user.model.User"
     private const val SESSION = "com.instagram.common.session.UserSession"
 
     class Bound(val header: View, val user: Any, val isViewer: Boolean, val viewModel: Any)
@@ -22,6 +22,7 @@ internal object ProfileHeader {
 
     @Volatile var biographyGetter: Method? = null
     @Volatile var hdPictureGetter: Method? = null
+    @Volatile var userType: String? = null
 
     val lastUser: Any? get() = last?.get()
 
@@ -47,7 +48,7 @@ internal object ProfileHeader {
     fun bound(args: Array<Any?>) {
         val header = args.firstOrNull { it is View } as? View ?: return
         val vm = args.firstNotNullOfOrNull { valueOfType(it, VIEW_MODEL) } ?: return
-        val user = valueOfType(vm, USER) ?: return
+        val user = valueOfType(vm, userType ?: return) ?: return
         last = WeakReference(user)
         val viewerId = userId(valueOfType(vm, SESSION))
         val bound = Bound(header, user, viewerId != null && viewerId == userId(user), vm)
@@ -57,6 +58,7 @@ internal object ProfileHeader {
 
 internal val ProfileHeaderHook = patch(name = "<ProfileHeaderHook>") {
     val binder = ::profileHeaderBinderFingerprint.method
+    ProfileHeader.userType = ::userClassFingerprint.clazz.name
     ProfileHeader.biographyGetter = runCatching { ::userBiographyGetterFingerprint.method }.getOrNull()
     ProfileHeader.hdPictureGetter = runCatching { ::userHdProfilePicGetterFingerprint.method }.getOrNull()
     binder.hookMethod { after { param -> runCatching { ProfileHeader.bound(param.args) } } }

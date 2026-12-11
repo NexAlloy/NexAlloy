@@ -4,6 +4,7 @@ import io.github.nexalloy.HookDsl
 import io.github.nexalloy.IScopedHookCallback
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.patch
+import io.github.nexalloy.revanced.instagram.mediaClassFingerprint
 import io.github.nexalloy.scopedHook
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
@@ -19,8 +20,6 @@ private val rules = CopyOnWriteArrayList<Pair<String, ReelsRule>>()
 internal fun addReelsRule(name: String, rule: ReelsRule) {
     synchronized(rules) { if (rules.none { it.first == name }) rules += name to rule }
 }
-
-private const val MEDIA = "com.instagram.feed.media.Media"
 
 private val PICKED_BY_INSTAGRAM = setOf(
     "clips_viewer_clips_tab",
@@ -38,12 +37,13 @@ private val PICKED_BY_INSTAGRAM = setOf(
 )
 
 private val NONE = Any()
+private var mediaType: Class<*>? = null
 private val mediaFields = ConcurrentHashMap<Class<*>, Any>()
 
 private fun mediaOf(item: Any): Any? {
     val field = mediaFields.getOrPut(item.javaClass) {
         item.javaClass.declaredFields
-            .filter { it.type.name == MEDIA && !Modifier.isStatic(it.modifiers) }
+            .filter { it.type == mediaType && !Modifier.isStatic(it.modifiers) }
             .singleOrNull()?.apply { isAccessible = true } ?: NONE
     } as? Field ?: return null
     return runCatching { field.get(item) }.getOrNull()
@@ -75,6 +75,7 @@ private fun filter(items: List<*>): List<*>? {
 }
 
 internal val ReelsPageFilterHook = patch(name = "<ReelsPageFilterHook>") {
+    mediaType = ::mediaClassFingerprint.clazz
     val callback = ::reelsPageCallbackFingerprint.method
     val sources = ::reelsPageSourceMethodsFingerprint.dexMethodList.map { it.toMethod() }
     check(sources.isNotEmpty()) { "no Reels page source found" }

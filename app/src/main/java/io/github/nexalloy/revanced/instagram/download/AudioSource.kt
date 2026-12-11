@@ -1,5 +1,6 @@
 package io.github.nexalloy.revanced.instagram.download
 
+import io.github.nexalloy.revanced.instagram.pando
 import io.github.nexalloy.revanced.shared.media.Dash
 import java.lang.reflect.Method
 
@@ -10,7 +11,7 @@ internal object AudioSource {
     private const val MUSIC_INFO = "com.instagram.api.schemas.MusicInfo"
     private const val TRACK_DATA = "com.instagram.api.schemas.TrackData"
 
-    private var holders: List<Method> = emptyList()
+    private var holders: Map<String, Method> = emptyMap()
     private var musicInfo: Class<*>? = null
     private var trackGetter: Method? = null
     private var consumptionGetter: Method? = null
@@ -18,9 +19,9 @@ internal object AudioSource {
     private var startGetter: Method? = null
     private var lengthGetter: Method? = null
 
-    fun bind(cl: ClassLoader, holders: List<Method>, track: Method, consumption: Method, url: Method, start: Method, length: Method) {
+    fun bind(cl: ClassLoader, holders: Map<String, Method>, track: Method, consumption: Method, url: Method, start: Method, length: Method) {
         fun viaInterface(name: String, m: Method) = cl.loadClass(name).getMethod(m.name)
-        this.holders = holders.onEach { it.isAccessible = true }
+        this.holders = holders.onEach { it.value.isAccessible = true }
         musicInfo = cl.loadClass(MUSIC_INFO)
         trackGetter = viaInterface(MUSIC_INFO, track)
         consumptionGetter = viaInterface(MUSIC_INFO, consumption)
@@ -41,8 +42,8 @@ internal object AudioSource {
     }
 
     private fun music(media: Any): Audio? {
-        val info = holders.firstNotNullOfOrNull { holder ->
-            val value = runCatching { holder.invoke(media) }.getOrNull() ?: return@firstNotNullOfOrNull null
+        val info = holders.entries.firstNotNullOfOrNull { (field, holder) ->
+            val value = runCatching { holder.pando(media, field) }.getOrNull() ?: return@firstNotNullOfOrNull null
             musicInfoOf(value)
         } ?: return null
         val track = runCatching { trackGetter?.invoke(info) }.getOrNull() ?: return null

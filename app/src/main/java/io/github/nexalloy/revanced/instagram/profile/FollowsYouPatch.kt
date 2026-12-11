@@ -6,6 +6,7 @@ import android.widget.TextView
 import io.github.nexalloy.R
 import io.github.nexalloy.patch
 import io.github.nexalloy.revanced.instagram.download.I18n
+import io.github.nexalloy.revanced.instagram.pando
 import java.lang.reflect.Method
 
 private const val SEPARATOR = " · "
@@ -31,7 +32,7 @@ private class Reads(val friendship: Method, val followedBy: Method?, val followi
 
 private fun statusFlag(user: Any, reads: Reads, getter: Method?): Boolean? {
     getter ?: return null
-    val status = runCatching { reads.friendship.invoke(user) }.getOrNull() ?: return null
+    val status = runCatching { reads.friendship.pando(user, "friendship_status") }.getOrNull() ?: return null
     return runCatching { status.javaClass.getMethod(getter.name).invoke(status) as? Boolean }.getOrNull()
 }
 
@@ -41,7 +42,7 @@ private fun relation(bound: ProfileHeader.Bound, reads: Reads): Relation? {
     var followedBy = screen?.let { answer.flag(it, ScreenAnswer.FOLLOWED_BY) }
     var following = if (followedBy != null) screen?.let { answer.flag(it, ScreenAnswer.FOLLOWING) } else null
     if (followedBy == null) followedBy = statusFlag(bound.user, reads, reads.followedBy)
-    if (followedBy == null) followedBy = reads.ownFollowedBy?.let { runCatching { it.invoke(bound.user) as? Boolean }.getOrNull() }
+    if (followedBy == null) followedBy = reads.ownFollowedBy?.let { runCatching { it.pando(bound.user, "followed_by") as? Boolean }.getOrNull() }
     followedBy ?: return null
     if (following == null) following = statusFlag(bound.user, reads, reads.following)
     return when {

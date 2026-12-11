@@ -1,6 +1,7 @@
 package io.github.nexalloy.revanced.instagram.ads
 
 import io.github.nexalloy.patch
+import io.github.nexalloy.revanced.instagram.pando
 
 val HidePaidPartnershipReels = patch(
     name = "Hide paid partnership Reels",
@@ -10,7 +11,7 @@ val HidePaidPartnershipReels = patch(
 ) {
     val paid = ::mediaPaidPartnershipGetterFingerprint.method
     dependsOn(ReelsPageFilterHook)
-    addReelsRule("paid partnership") { media -> paid.invoke(media) == true }
+    addReelsRule("paid partnership") { media -> paid.pando(media, "is_paid_partnership") == true }
 }
 
 private val BOOST_RAN = setOf("boosted", "finished")
@@ -23,5 +24,5 @@ val HideBoostedReels = patch(
 ) {
     val boosted = ::mediaBoostedStatusGetterFingerprint.method
     dependsOn(ReelsPageFilterHook)
-    addReelsRule("boosted") { media -> (boosted.invoke(media) as? String)?.lowercase() in BOOST_RAN }
+    addReelsRule("boosted") { media -> (boosted.pando(media, "boosted_status") as? String)?.lowercase() in BOOST_RAN }
 }

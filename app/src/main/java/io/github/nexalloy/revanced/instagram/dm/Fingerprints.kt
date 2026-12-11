@@ -6,6 +6,8 @@ import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findFieldListDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.revanced.instagram.mediaClass
+import io.github.nexalloy.revanced.instagram.pandoGetter
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
 import org.luckypray.dexkit.query.matchers.MethodMatcher
@@ -100,11 +102,12 @@ private val MESSAGE_FIELD_KEYS = listOf(
 
 private fun DexKitBridge.messageFields(): Map<String, FieldData> = once("messageFields") {
     val parser = messageParserClass()
+    val readers = (parser.methods + methodsUsingStrings(MESSAGE_MARKER_STRINGS)).distinctBy { it.descriptor }
     // Every field written right after a key is read. The serializer names the same keys while it
     // fills its own helper objects, so only writes into the message class itself count.
     val writes = HashMap<String, MutableList<FieldData>>(MESSAGE_FIELD_KEYS.size)
 
-    for (method in parser.methods) {
+    for (method in readers) {
         val used = runCatching { method.usingStrings.toHashSet() }.getOrNull()
         if (used != null && MESSAGE_FIELD_KEYS.none { it in used }) continue
 
@@ -132,7 +135,7 @@ private fun DexKitBridge.messageFields(): Map<String, FieldData> = once("message
             matcher { usingEqStrings(key); paramTypes("int"); returnType = STRING }
         }.filter { java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.descriptor }.toSet()
         if (pools.isEmpty()) continue
-        val sites = parser.methods.flatMap { method ->
+        val sites = readers.flatMap { method ->
             val code = runCatching { method.instructions }.getOrNull() ?: return@flatMap emptyList()
             code.indices.filter { at ->
                 code[at].methodRef?.descriptor in pools && code.drop(at + 1).take(4)
@@ -189,13 +192,7 @@ internal val voiceLocalPathMethod = findMethodDirect {
 
 // A voice message carries a Media; its audio, URL included, is read through this getter.
 internal val voiceAudioInfoMethod = findMethodDirect {
-    findMethod {
-        matcher {
-            declaredClass("com.instagram.feed.media.Media")
-            paramCount = 0
-            returnType = "com.instagram.api.schemas.AudioInfoIntf"
-        }
-    }.single()
+    pandoGetter(mediaClass(), "audio", "com.instagram.api.schemas.AudioInfoIntf")
 }
 
 private fun MethodData.isStaticMethod() = java.lang.reflect.Modifier.isStatic(modifiers)

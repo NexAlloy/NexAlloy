@@ -6,10 +6,14 @@ import io.github.nexalloy.Patch
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.patch
+import io.github.nexalloy.revanced.instagram.mediaClassFingerprint
 import io.github.nexalloy.revanced.instagram.profile.ProfileHeaderHook
 import java.lang.reflect.Member
 import java.lang.reflect.Method
 import kotlin.reflect.KProperty0
+
+private fun isAnchor(declaringClassName: String, isConstructor: Boolean): Boolean =
+    isConstructor && declaringClassName == MediaResolver.mediaType?.name
 
 private fun PatchExecutor.methodsOf(fingerprint: KProperty0<FindMethodListFunc>): List<Method> =
     fingerprint.dexMethodList
@@ -29,7 +33,7 @@ private fun PatchExecutor.constructorsOf(fingerprint: KProperty0<FindMethodListF
         .map { it.toConstructor() }
 
 val MediaDownloadCore = patch(name = "<MediaDownloadCore>") {
-    MediaResolver.bindClasses(classLoader)
+    MediaResolver.bindClasses(classLoader, ::mediaClassFingerprint.clazz)
     MediaResolver.bindVideoVersionsGetters(methodsOf(::videoVersionsGetterMethods))
     MediaResolver.bindCarouselGetter(methodsOf(::carouselMediaGetterMethods))
     MediaResolver.bindIsVideoMethod(methodsOf(::isVideoMethods).firstOrNull())
@@ -51,7 +55,7 @@ val MediaDownloadCore = patch(name = "<MediaDownloadCore>") {
     runCatching {
         AudioSource.bind(
             classLoader,
-            listOf(::mediaMusicMetadataGetterFingerprint.method, ::mediaClipsMetadataGetterFingerprint.method),
+            mapOf("music_metadata" to ::mediaMusicMetadataGetterFingerprint.method, "clips_metadata" to ::mediaClipsMetadataGetterFingerprint.method),
             ::musicTrackGetterFingerprint.method, ::musicConsumptionGetterFingerprint.method,
             ::trackUrlGetterFingerprint.method, ::musicStartGetterFingerprint.method, ::musicLengthGetterFingerprint.method,
         )

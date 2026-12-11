@@ -2,15 +2,15 @@ package io.github.nexalloy.revanced.instagram.download
 
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.revanced.instagram.mediaClass
+import io.github.nexalloy.revanced.instagram.pandoGetter
+import io.github.nexalloy.revanced.instagram.userClass
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
 import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
-internal const val MEDIA_CLASS = "com.instagram.feed.media.Media"
-internal const val MEDIA_EXT_CLASS = "com.instagram.feed.media.MediaExtKt"
-internal const val USER_CLASS = "com.instagram.user.model.User"
 internal const val REEL_ITEM_CLASS = "com.instagram.model.reels.ReelItem"
 internal const val VIDEO_URL_CLASS = "com.instagram.model.mediasize.VideoUrlImpl"
 internal const val IMAGE_INFO_CLASS = "com.instagram.model.mediasize.ImageInfo"
@@ -30,20 +30,13 @@ private const val FUNCTION1 = "kotlin.jvm.functions.Function1"
 private fun DexKitBridge.alwaysMatches(): List<MethodData> =
     findMethod {
         matcher {
-            declaredClass(MEDIA_CLASS)
+            declaredClass(mediaClass())
             name = "<init>"
         }
     }
 
-internal fun isAnchor(declaringClassName: String, isConstructor: Boolean): Boolean =
-    isConstructor && declaringClassName == MEDIA_CLASS
-
 private fun DexKitBridge.classNamed(name: String): ClassData? =
     findClass { matcher { className(name) } }.firstOrNull()
-
-private fun DexKitBridge.userClassName(): String =
-    findMethod { matcher { usingStrings("username_missing_during_update") } }
-        .firstOrNull()?.declaredClassName ?: USER_CLASS
 
 val videoUrlConstructorFingerprint = findMethodDirect {
     findMethod {
@@ -61,7 +54,7 @@ val videoVersionsGetterMethods = findMethodListDirect {
             returnType = "java.util.List"
             usingEqStrings("video_versions")
         }
-    }
+    }.ifEmpty { listOf(pandoGetter(mediaClass(), "video_versions", "java.util.List")) }
 }
 
 val carouselMediaGetterMethods = findMethodListDirect {
@@ -71,10 +64,11 @@ val carouselMediaGetterMethods = findMethodListDirect {
             returnType = "java.util.List"
             usingEqStrings("carousel_media")
         }
-    }
+    }.ifEmpty { listOf(pandoGetter(mediaClass(), "carousel_media", "java.util.List")) }
 }
 
 val isVideoMethods = findMethodListDirect {
+    val media = mediaClass()
     alwaysMatches() + findMethod {
         matcher {
             returnType = "void"
@@ -86,7 +80,7 @@ val isVideoMethods = findMethodListDirect {
         for (insn in wrapper.instructions) {
             val invoked = insn.methodRef
             if (invoked != null && invoked.paramCount == 0 && invoked.returnTypeName == "boolean" &&
-                invoked.declaredClassName == MEDIA_CLASS
+                invoked.declaredClassName == media
             ) {
                 lastMediaFlag = invoked
             } else if (insn.string == "is_video") {
@@ -99,15 +93,16 @@ val isVideoMethods = findMethodListDirect {
 }
 
 val mediaImageInfoGetterMethods = findMethodListDirect {
+    val media = mediaClass()
     val static = findMethod {
         matcher {
-            paramTypes(MEDIA_CLASS)
+            paramTypes(media)
             returnType = IMAGE_INFO_CLASS
         }
     }
     val instance = findMethod {
         matcher {
-            declaredClass(MEDIA_CLASS)
+            declaredClass(media)
             paramCount = 0
             returnType = IMAGE_INFO_CLASS
         }
@@ -116,15 +111,15 @@ val mediaImageInfoGetterMethods = findMethodListDirect {
 }
 
 val mediaScreenImageMethods = findMethodListDirect {
+    val media = mediaClass()
     alwaysMatches() + listOf(EXTENDED_IMAGE_URL_CLASS, STRING).flatMap { ret ->
         findMethod {
             matcher {
-                declaredClass(MEDIA_EXT_CLASS)
-                paramTypes(CONTEXT, MEDIA_CLASS)
+                paramTypes(CONTEXT, media)
                 returnType = ret
             }
         }
-    }
+    }.filter { Modifier.isStatic(it.modifiers) }
 }
 
 val userClassAnchorMethods = findMethodListDirect {
@@ -134,7 +129,7 @@ val userClassAnchorMethods = findMethodListDirect {
 }
 
 val userUsernameGetterMethods = findMethodListDirect {
-    val userClassName = userClassName()
+    val userClassName = userClass()
     val readsFullName = findMethod {
         matcher {
             declaredClass(userClassName)
@@ -151,19 +146,11 @@ val userUsernameGetterMethods = findMethodListDirect {
             paramCount = 0
             usingNumbers(-265713450)
         }
-    }.sortedBy { it.descriptor in readsFullName }
+    }.sortedBy { it.descriptor in readsFullName }.ifEmpty { listOf(pandoGetter(userClassName, "username", STRING)) }
 }
 
 val mediaAuthorGetterMethods = findMethodListDirect {
-    val userClassName = userClassName()
-    alwaysMatches() + findMethod {
-        matcher {
-            declaredClass(MEDIA_CLASS)
-            paramCount = 0
-            returnType = userClassName
-            usingNumbers(3599307)
-        }
-    }
+    alwaysMatches() + pandoGetter(mediaClass(), "user", userClass())
 }
 
 val postMenuCreatorVoidMethods = findMethodListDirect {
@@ -261,13 +248,14 @@ val storyOptionIconMethods = findMethodListDirect {
 }
 
 val instantViewerConstructors = findMethodListDirect {
+    val media = mediaClass()
     val holdsMedia = HashMap<String, Boolean>()
     fun DexKitBridge.typeHoldsMedia(type: String): Boolean = holdsMedia.getOrPut(type) {
-        if (type == MEDIA_CLASS) return@getOrPut true
+        if (type == media) return@getOrPut true
         if (type.startsWith("java.") || type.startsWith("android") || type.startsWith("kotlin")) {
             return@getOrPut false
         }
-        classNamed(type)?.fields?.any { it.typeName == MEDIA_CLASS } == true
+        classNamed(type)?.fields?.any { it.typeName == media } == true
     }
 
     alwaysMatches() + findClass { searchPackages(QUICKSNAP_VIEWER_PACKAGE) }
@@ -299,20 +287,10 @@ private const val PANDO_MUSIC_INFO = "com.instagram.api.schemas.ImmutablePandoMu
 private const val TRACK_DATA = "com.instagram.api.schemas.TrackData"
 private const val PANDO_TRACK_DATA = "com.instagram.api.schemas.ImmutablePandoTrackData"
 
-private fun DexKitBridge.pandoGetter(type: String, field: String, returns: String?): MethodData =
-    findMethod {
-        matcher {
-            declaredClass(type)
-            paramCount = 0
-            if (returns != null) returnType = returns
-            usingNumbers(field.hashCode())
-        }
-    }.single { !Modifier.isStatic(it.modifiers) && '.' in it.returnTypeName }
+val mediaDashManifestGetterFingerprint = findMethodDirect { pandoGetter(mediaClass(), "video_dash_manifest", STRING) }
 
-val mediaDashManifestGetterFingerprint = findMethodDirect { pandoGetter(MEDIA_CLASS, "video_dash_manifest", STRING) }
-
-val mediaMusicMetadataGetterFingerprint = findMethodDirect { pandoGetter(MEDIA_CLASS, "music_metadata", null) }
-val mediaClipsMetadataGetterFingerprint = findMethodDirect { pandoGetter(MEDIA_CLASS, "clips_metadata", null) }
+val mediaMusicMetadataGetterFingerprint = findMethodDirect { pandoGetter(mediaClass(), "music_metadata", null) }
+val mediaClipsMetadataGetterFingerprint = findMethodDirect { pandoGetter(mediaClass(), "clips_metadata", null) }
 
 val musicTrackGetterFingerprint = findMethodDirect { pandoGetter(PANDO_MUSIC_INFO, "music_asset_info", TRACK_DATA) }
 val musicConsumptionGetterFingerprint = findMethodDirect { pandoGetter(PANDO_MUSIC_INFO, "music_consumption_info", null) }

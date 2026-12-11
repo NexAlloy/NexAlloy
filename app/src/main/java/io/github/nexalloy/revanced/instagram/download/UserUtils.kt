@@ -1,5 +1,6 @@
 package io.github.nexalloy.revanced.instagram.download
 
+import io.github.nexalloy.revanced.instagram.pando
 import java.lang.reflect.Method
 
 object UserUtils {
@@ -11,7 +12,7 @@ object UserUtils {
 
         userUsernameGetter?.let { getter ->
             try {
-                val r = getter.invoke(user)
+                val r = getter.pando(user, "username")
                 if (r is String && isValidUsername(r)) return r
             } catch (ignored: Throwable) {
             }

@@ -1,37 +1,28 @@
 package io.github.nexalloy.revanced.instagram.profile
 
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.revanced.instagram.pandoGetter
+import io.github.nexalloy.revanced.instagram.userClass
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.InstructionData
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
-private const val USER = "com.instagram.user.model.User"
 private const val PANDO_RELATIONSHIP = "com.instagram.api.schemas.ImmutablePandoRelationshipInfoDict"
 private const val BOOLEAN = "java.lang.Boolean"
-
-private fun DexKitBridge.pandoGetter(type: String, field: String, returns: String?): MethodData =
-    findMethod {
-        matcher {
-            declaredClass(type)
-            paramCount = 0
-            if (returns != null) returnType = returns
-            usingNumbers(field.hashCode())
-        }
-    }.single { !Modifier.isStatic(it.modifiers) && '.' in it.returnTypeName }
 
 val profileHeaderBinderFingerprint = findMethodDirect {
     findMethod { matcher { usingEqStrings("bindFullName") } }.single()
 }
 
-val userBiographyGetterFingerprint = findMethodDirect { pandoGetter(USER, "biography", "java.lang.String") }
+val userBiographyGetterFingerprint = findMethodDirect { pandoGetter(userClass(), "biography", "java.lang.String") }
 val userHdProfilePicGetterFingerprint = findMethodDirect {
-    pandoGetter(USER, "hd_profile_pic_url_info", "com.instagram.api.schemas.ProfilePicUrlInfo")
+    pandoGetter(userClass(), "hd_profile_pic_url_info", "com.instagram.api.schemas.ProfilePicUrlInfo")
 }
 
-val userFriendshipStatusGetterFingerprint = findMethodDirect { pandoGetter(USER, "friendship_status", null) }
+val userFriendshipStatusGetterFingerprint = findMethodDirect { pandoGetter(userClass(), "friendship_status", null) }
 val relationshipFollowedByGetterFingerprint = findMethodDirect { pandoGetter(PANDO_RELATIONSHIP, "followed_by", BOOLEAN) }
-val userFollowedByGetterFingerprint = findMethodDirect { pandoGetter(USER, "followed_by", BOOLEAN) }
+val userFollowedByGetterFingerprint = findMethodDirect { pandoGetter(userClass(), "followed_by", BOOLEAN) }
 val relationshipFollowingGetterFingerprint = findMethodDirect { pandoGetter(PANDO_RELATIONSHIP, "following", BOOLEAN) }
 
 private const val PROFILE_FRAGMENT = "com.instagram.profile.fragment.UserDetailFragment"
@@ -54,6 +45,22 @@ private fun List<InstructionData>.keyed(key: Int, tree: String, returns: String)
                 it.paramTypeNames == listOf("int")
         }
     }.distinctBy { it.descriptor }.singleOrNull()
+
+private fun DexKitBridge.calledKeyed(code: List<InstructionData>, key: Int, tree: String): MethodData? {
+    val called = code.mapNotNull { it.methodRef?.descriptor }.toSet()
+    return findMethod {
+        matcher { usingNumbers(key); addInvoke { declaredClass(tree); paramTypes("int"); returnType = tree } }
+    }.filter { it.descriptor in called }.mapNotNull { m ->
+        val body = m.instructions
+        val at = body.indexOfFirst { it.literal == key.toLong() }
+        body.drop(at + 1).firstNotNullOfOrNull { i ->
+            i.methodRef?.takeIf {
+                i.opcode == OP_INVOKE_INTERFACE && it.declaredClassName == tree && it.returnTypeName == tree &&
+                    it.paramTypeNames == listOf("int")
+            }
+        }
+    }.distinctBy { it.descriptor }.singleOrNull()
+}
 
 private fun List<InstructionData>.treeCall(from: Int, until: Int, tree: String, vararg params: String): Int? =
     (from..minOf(until, size - 1)).firstOrNull {
@@ -83,7 +90,7 @@ val screenAnswerValue: DexKitBridge.() -> String = {
     }.filter { !Modifier.isStatic(it.modifiers) && '.' in it.returnTypeName }
     val readers = findMethod {
         matcher {
-            usingNumbers("friendship_status".hashCode(), "followed_by".hashCode())
+            usingNumbers("followed_by".hashCode())
             addInvoke { declaredClass(PROFILE_FRAGMENT); paramCount = 0 }
         }
     }
@@ -99,7 +106,8 @@ val screenAnswerValue: DexKitBridge.() -> String = {
             val retypeAt = code.treeCall(reinterpretAt + 1, reinterpretAt + 3, t, "java.lang.String", "int") ?: return@mapNotNull null
             val retype = code[retypeAt].methodRef!!
             val client = code.stringIn(retypeAt, code[retypeAt].register(1)) ?: return@mapNotNull null
-            val subtree = code.keyed("friendship_status".hashCode(), t, t) ?: return@mapNotNull null
+            val subtree = code.keyed("friendship_status".hashCode(), t, t)
+                ?: calledKeyed(code, "friendship_status".hashCode(), t) ?: return@mapNotNull null
             val flag = code.keyed("followed_by".hashCode(), t, "java.lang.Boolean") ?: return@mapNotNull null
             val answer = getter.instructions.firstOrNull {
                 it.opcode == OP_IGET_OBJECT && it.fieldRef?.declaredClassName == VIEW_MODEL

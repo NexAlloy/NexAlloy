@@ -1,11 +1,13 @@
 package io.github.nexalloy.revanced.instagram.ghost
 
+import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.accessFlags
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.revanced.shared.isStringPool
+import org.luckypray.dexkit.query.matchers.MethodMatcher
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
@@ -45,6 +47,7 @@ val visualReplayedSendFingerprint = findMethodDirect {
     }.filterNot { it.isStringPool() }.single()
 }
 
+@get:RequireAppVersion(maxVersion = "457.99.99.99.99")
 val permanentMediaSeenSendFingerprint = findMethodDirect {
     findMethod {
         matcher {
@@ -176,15 +179,18 @@ val ephemeralVanishLocalDeleteFingerprint = findMethodDirect {
         it.isConstructor && !it.declaredClassName.startsWith("java.")
     }.declaredClassName
 
-    findMethod {
+    fun deletes(call: MethodMatcher.() -> Unit) = findMethod {
         matcher {
             paramTypes("com.instagram.model.direct.DirectThreadKey", "boolean")
             returnType = "void"
-            addInvoke {
-                declaredClass(seenEphemeralDataClass)
-                name = "<init>"
-            }
+            call()
         }
+    }
+
+    deletes { addInvoke { declaredClass(seenEphemeralDataClass); name = "<init>" } }.ifEmpty {
+        findMethod {
+            matcher { returnType = seenEphemeralDataClass; addInvoke { declaredClass(seenEphemeralDataClass); name = "<init>" } }
+        }.filter { Modifier.isStatic(it.modifiers) }.flatMap { build -> deletes { addInvoke(build.descriptor) } }
     }.single()
 }
 

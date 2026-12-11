@@ -8,6 +8,7 @@ import io.github.nexalloy.revanced.instagram.download.I18n
 import io.github.nexalloy.revanced.instagram.download.MediaDownloadCore
 import io.github.nexalloy.revanced.instagram.download.MediaResolver
 import io.github.nexalloy.revanced.instagram.download.MediaSaver
+import io.github.nexalloy.revanced.instagram.userClassFingerprint
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
@@ -56,7 +57,7 @@ val SaveCommentPhoto = patch(
 
     val function0 = classLoader.loadClass(FUNCTION0)
     val unit = runCatching { classLoader.loadClass("kotlin.Unit").getField("INSTANCE").get(null) }.getOrNull()
-    val userType = runCatching { classLoader.loadClass("com.instagram.user.model.User") }.getOrNull()
+    val userType = runCatching { ::userClassFingerprint.clazz }.getOrNull()
 
     fun target(ctx: Context, selected: Any): Target? {
         if (!selectedType.isInstance(selected)) return null

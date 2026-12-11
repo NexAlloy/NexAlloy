@@ -1,6 +1,8 @@
 package io.github.nexalloy.revanced.instagram.download
 
 import android.content.Context
+import io.github.nexalloy.revanced.instagram.isPandoRead
+import io.github.nexalloy.revanced.instagram.pando
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -35,8 +37,8 @@ internal object MediaResolver {
     private var videoUrlField: Field? = null
     private var videoUrlIntFields: List<Field> = emptyList()
 
-    fun bindClasses(classLoader: ClassLoader) {
-        mediaClass = load(classLoader, MEDIA_CLASS)
+    fun bindClasses(classLoader: ClassLoader, media: Class<*>) {
+        mediaClass = media
         reelItemClass = load(classLoader, REEL_ITEM_CLASS)
         imageUrlClass = load(classLoader, IMAGE_URL_CLASS)
         extendedImageUrlClass = load(classLoader, EXTENDED_IMAGE_URL_CLASS)
@@ -50,7 +52,7 @@ internal object MediaResolver {
     fun dashManifest(media: Any?): String? {
         val g = dashManifestGetter ?: return null
         if (media == null || !g.declaringClass.isInstance(media)) return null
-        return runCatching { g.invoke(media) as? String }.getOrNull()?.takeIf { it.contains("<MPD") }
+        return runCatching { g.pando(media, "video_dash_manifest") as? String }.getOrNull()?.takeIf { it.contains("<MPD") }
     }
 
     fun bindVideoUrlModel(modelClass: Class<*>, urlField: Field) {
@@ -72,12 +74,12 @@ internal object MediaResolver {
     }
 
     fun bindVideoVersionsGetters(getters: List<Method>) = bindAll(videoVersionsGetters, getters) {
-        List::class.java.isAssignableFrom(it.returnType) && it.parameterCount == 0
+        (List::class.java.isAssignableFrom(it.returnType) && it.parameterCount == 0) || it.isPandoRead
     }
 
     fun bindCarouselGetter(candidates: List<Method>) {
         carouselGetter = candidates.firstOrNull {
-            List::class.java.isAssignableFrom(it.returnType) && it.parameterCount == 0
+            (List::class.java.isAssignableFrom(it.returnType) && it.parameterCount == 0) || it.isPandoRead
         }?.apply { isAccessible = true }
     }
 
@@ -160,7 +162,7 @@ internal object MediaResolver {
         if (media == null) return null
         for (getter in videoVersionsGetters) {
             if (!getter.declaringClass.isInstance(media)) continue
-            val list = runCatching { getter.invoke(media) as? List<*> }.getOrNull() ?: continue
+            val list = runCatching { getter.pando(media, "video_versions") as? List<*> }.getOrNull() ?: continue
             bestVideoVersion(list)?.let { return it }
         }
         if (isVideoMethod != null && !isVideo(media)) return null
@@ -192,14 +194,14 @@ internal object MediaResolver {
     fun carouselChildren(media: Any?): List<Any> {
         val g = carouselGetter ?: return emptyList()
         if (media == null || !g.declaringClass.isInstance(media)) return emptyList()
-        val list = runCatching { g.invoke(media) as? List<*> }.getOrNull() ?: return emptyList()
+        val list = runCatching { g.pando(media, "carousel_media") as? List<*> }.getOrNull() ?: return emptyList()
         return list.filterNotNull()
     }
 
     fun username(media: Any?): String? {
         val g = authorGetter ?: return null
         if (media == null || !g.declaringClass.isInstance(media)) return null
-        val user = runCatching { g.invoke(media) }.getOrNull() ?: return null
+        val user = runCatching { g.pando(media, "user") }.getOrNull() ?: return null
         return UserUtils.callUsernameGetter(user)
     }
 
@@ -276,7 +278,7 @@ internal object MediaResolver {
 
     private fun bestVideoScore(media: Any): Long = videoVersionsGetters
         .filter { it.declaringClass.isInstance(media) }
-        .mapNotNull { runCatching { it.invoke(media) as? List<*> }.getOrNull() }
+        .mapNotNull { runCatching { it.pando(media, "video_versions") as? List<*> }.getOrNull() }
         .flatMap { list -> list.filterNotNull().map { videoScore(it) } }
         .maxOrNull() ?: 0
 

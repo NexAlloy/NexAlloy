@@ -14,6 +14,7 @@ import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import io.github.nexalloy.R
 import io.github.nexalloy.findClassOrNull
+import io.github.nexalloy.revanced.instagram.pando
 import io.github.nexalloy.revanced.instagram.profile.ProfileHeader
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
@@ -83,7 +84,7 @@ internal object ProfilePicDownloadHook {
         val user = ProfileHeader.lastUser
         val username = user?.let { UserUtils.callUsernameGetter(it) }
             ?: CarouselIndex.activityOf(ctx)?.let { usernameFromScreen(it) }
-        val bio = user?.let { u -> runCatching { ProfileHeader.biographyGetter?.invoke(u) as? String }.getOrNull() }
+        val bio = user?.let { u -> runCatching { ProfileHeader.biographyGetter?.pando(u, "biography") as? String }.getOrNull() }
         val url = fullSizeUrl(user) ?: extractUrl(v)
         val menu = PopupMenu(ctx, v)
         val items = listOfNotNull(
@@ -102,7 +103,7 @@ internal object ProfilePicDownloadHook {
     }
 
     private fun fullSizeUrl(user: Any?): String? {
-        val info = user?.let { runCatching { ProfileHeader.hdPictureGetter?.invoke(it) }.getOrNull() } ?: return null
+        val info = user?.let { runCatching { ProfileHeader.hdPictureGetter?.pando(it, "hd_profile_pic_url_info") }.getOrNull() } ?: return null
         return runCatching { info.javaClass.getMethod("getUrl").invoke(info) as? String }.getOrNull()?.takeIf { it.startsWith("http") }
     }
 
