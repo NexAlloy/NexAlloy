@@ -26,7 +26,6 @@ import io.github.nexalloy.morphe.shared.misc.request.buildRequestPatch
 import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
 import io.github.nexalloy.morphe.shared.misc.spoof.plainStreamRequestsPatch
@@ -61,36 +60,32 @@ val Downloads = patch(
         commandRouterHookPatch,
     )
 
-    PreferenceScreen.GENERAL.addPreferences(
-        PreferenceScreenPreference(
-            key = "morphe_external_downloader_screen",
-            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
-            preferences = setOf(
-                ListPreference("morphe_download_mode"),
-                SwitchPreference("morphe_shorts_download_flyout_button", summary = true),
-                SwitchPreference("morphe_feed_download_flyout_button", summary = true),
-                // SwitchPreference("morphe_download_force_4k", summary = true),
-                ListPreference(
-                    "morphe_download_audio_language",
-                    tag = DownloadAudioLanguagePreference::class.java,
-                    entriesKey = null,
-                    entryValuesKey = null,
-                ),
-                NonInteractivePreference(
-                    "morphe_export_download_folder",
-                    summaryKey = null,
-                    tag = ExportFolderPreference::class.java,
-                    selectable = true
-                ),
-                SwitchPreference("morphe_external_downloader_overlay_button", summary = true),
-                TextPreference(
-                    "morphe_external_downloader_name",
-                    tag = ExternalDownloaderPreference::class.java
-                ),
-                SwitchPreference("morphe_external_downloader_quick_menu", summary = true),
-                SwitchPreference("morphe_external_downloader_mark_watched", summary = true),
-            ),
+    PreferenceScreen.DOWNLOADS.addPreferences(
+        ListPreference("morphe_download_mode"),
+        SwitchPreference("morphe_shorts_download_flyout_button", summary = true),
+        SwitchPreference("morphe_feed_download_flyout_button", summary = true),
+        // SwitchPreference("morphe_download_force_4k", summary = true),
+        ListPreference(
+            "morphe_download_audio_language",
+            tag = DownloadAudioLanguagePreference::class.java,
+            entriesKey = null,
+            entryValuesKey = null,
         ),
+        // TODO: Show the download quality note when Spoof device dimensions is ported.
+        // NonInteractivePreference("morphe_download_quality_about", tag = DownloadQualityAboutPreference::class.java),
+        NonInteractivePreference(
+            "morphe_export_download_folder",
+            summaryKey = null,
+            tag = ExportFolderPreference::class.java,
+            selectable = true
+        ),
+        SwitchPreference("morphe_external_downloader_overlay_button", summary = true),
+        TextPreference(
+            "morphe_external_downloader_name",
+            tag = ExternalDownloaderPreference::class.java
+        ),
+        SwitchPreference("morphe_external_downloader_quick_menu", summary = true),
+        SwitchPreference("morphe_external_downloader_mark_watched", summary = true),
     )
 
     addTopControl(
@@ -229,7 +224,7 @@ val Downloads = patch(
         }
     }
 
-    // Keep saved videos playable, if the server disables them when they are refreshed.
+    // Keep saved videos playable when a refresh would disable them.
     val offlineStateDefault = ::offlineStateDefaultInstance.field.get(null)!!
     ::updateOfflineVideoPolicyMethods.dexMethodList.forEach { method ->
         method.hookMethod {

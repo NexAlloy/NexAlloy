@@ -225,6 +225,14 @@ object PreferenceScreen : BasePreferenceScreen(
         appIconBold = "@drawable/yt_outline_experimental_text_bubble_vd_theme_24",
         group = CONTENT
     )
+    val DOWNLOADS = rootScreen(
+        key = "morphe_external_downloader_screen",
+        icon = "general",
+        appIcon = "@drawable/yt_outline_download_vd_theme_24",
+        appIconBold = "@drawable/yt_outline_experimental_download_vd_theme_24",
+        sorting = Sorting.UNSORTED,
+        group = CONTENT
+    )
     val PLAYER = rootScreen(
         key = "morphe_player_screen",
         icon = "player",
@@ -328,6 +336,7 @@ object PreferenceScreen : BasePreferenceScreen(
     val PLAYER_COMPONENTS = PLAYER.Category(key = "morphe_player_components_category")
 
     val FEED_VIDEO_MENU = FEED.Category(key = "morphe_feed_video_menu_category")
+    val FEED_THUMBNAILS = FEED.Category(key = "morphe_feed_thumbnails_category")
     val FEED_POSTS = FEED.Category(key = "morphe_feed_posts_category")
 
     override fun commit(preference: BasePreference) {
