@@ -108,7 +108,7 @@ internal val videoTitlesHookPatch = patch(
     LoadingVideoInformationBindFingerprint.hookMethod(scopedHook(findViewById) {
         after {
             if (innerDepth == 0 && it.args[0] == loadingTitleId) {
-                RestoreOriginalTitlesPatch.restoreKnownTitles(it.result as? TextView)
+                RestoreOriginalTitlesPatch.restoreLoadingVideoTitle(it.result as? TextView)
             }
         }
     })

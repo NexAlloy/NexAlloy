@@ -473,12 +473,12 @@ internal object ReorderedListSectionFingerprint : Fingerprint(
     parameters = listOf(),
     filters = listOf(
         // The lists of the section, copied to know if the order changed.
+        // Newer app versions first check if the order is already right, before the copy.
         fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Ljava/util/List;"),
         methodCall(
             definingClass = "Ljava/util/ArrayList;",
             name = "<init>",
-            parameters = listOf("Ljava/util/Collection;"),
-            location = MatchAfterWithin(3)
+            parameters = listOf("Ljava/util/Collection;")
         ),
         methodCall(definingClass = "Ljava/util/List;", name = "indexOf"),
         methodCall(definingClass = "Ljava/util/Collections;", name = "swap", location = MatchAfterWithin(3)),

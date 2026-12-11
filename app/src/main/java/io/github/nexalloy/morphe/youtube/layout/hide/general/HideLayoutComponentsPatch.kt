@@ -5,6 +5,7 @@ package io.github.nexalloy.morphe.youtube.layout.hide.general
 import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import app.morphe.extension.shared.ResourceUtils.getDimenIdentifier
 import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
@@ -827,6 +828,16 @@ val HideLayoutComponents = patch(
             }
         }
     }
+
+    // The search results can also show the filter bar as a chip cloud item of the results list.
+    val addChipCloud = FrameLayout::class.java.getMethod("addView", View::class.java)
+    ChipCloudPresenterBindFingerprint.hookMethod(scopedHook(addChipCloud) {
+        before {
+            if (innerDepth == 0 && it.thisObject is FrameLayout && LayoutComponentsFilter.hideSearchChipCloud()) {
+                it.result = null
+            }
+        }
+    })
 
     // getDimensionPixelSize hook
     DexMethod("Landroid/content/res/Resources;->getDimensionPixelSize(I)I").hookMethod {

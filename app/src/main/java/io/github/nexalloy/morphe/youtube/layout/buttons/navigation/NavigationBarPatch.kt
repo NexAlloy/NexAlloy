@@ -103,6 +103,8 @@ val NavigationBar = patch(
         SwitchPreference("morphe_hide_create_button"),
         SwitchPreference("morphe_hide_subscriptions_button"),
         SwitchPreference("morphe_hide_notifications_button"),
+        // TODO: Provide another settings entry before allowing users to hide the You tab.
+//        SwitchPreference("morphe_hide_you_button"),
 //        SwitchPreference("morphe_show_search_button"),
 //        SwitchPreference("morphe_show_watch_later_button"),
 //        SwitchPreference("morphe_show_settings_button"),

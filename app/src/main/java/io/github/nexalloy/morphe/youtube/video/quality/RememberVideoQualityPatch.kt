@@ -288,13 +288,18 @@ val RememberVideoQuality = patch {
 
         // The inner call is reached only after the media source's live-stream time checks.
         val sourceManager = (if (is_21_46_or_greater) ::obfuscatedSourceManagerField else ::mediaSourceBufferManagerField).field
-        (if (is_21_46_or_greater) ::obfuscatedSourceDiscardMethod.method else MediaPushMediaSourceDiscardBufferFingerprint.method).hookMethod(scopedHook((if (is_21_46_or_greater) ::obfuscatedSourcePrepareDiscardMethod else ::mediaSourcePrepareDiscardMethod).method) {
+        val sourceDiscard = if (is_21_46_or_greater) ObfuscatedSourceDiscardFingerprint.method
+            else MediaPushMediaSourceDiscardBufferFingerprint.method
+        // The playback time is the only long argument. 21.50+ adds a parameter before it.
+        val timeIndex = sourceDiscard.parameterTypes.indexOfFirst { it == Long::class.javaPrimitiveType }
+        check(timeIndex >= 0)
+        sourceDiscard.hookMethod(scopedHook((if (is_21_46_or_greater) ::obfuscatedSourcePrepareDiscardMethod else ::mediaSourcePrepareDiscardMethod).method) {
             after {
                 if (innerDepth == 0 && !it.hasThrowable() && it.thisObject === outerParam.thisObject &&
                     RememberVideoQualityPatch.shouldClearPlayedVideoSegment()) {
                     val manager = sourceManager.get(outerParam.thisObject)
                     val media = getMedia.invoke(manager, videoTrack)!!
-                    if (discardBeforeSegment(media, outerParam.args[0] as Long)) {
+                    if (discardBeforeSegment(media, outerParam.args[timeIndex] as Long)) {
                         RememberVideoQualityPatch.onPlayedVideoSegmentCleared()
                     }
                 }

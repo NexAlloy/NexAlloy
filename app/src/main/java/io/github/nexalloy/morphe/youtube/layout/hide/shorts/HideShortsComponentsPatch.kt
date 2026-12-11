@@ -26,6 +26,7 @@ import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.shared.filterPushNotification
 import io.github.nexalloy.morphe.youtube.shared.pushNotificationHookPatch
 import io.github.nexalloy.patch
+import io.github.nexalloy.scopedHook
 import org.luckypray.dexkit.wrap.DexMethod
 
 val HideShortsComponents = patch(
@@ -109,6 +110,7 @@ val HideShortsComponents = patch(
                 if (is_20_51_or_greater) {
                     add(SwitchPreference("morphe_disable_shorts_horizontal_swiping"))
                 }
+                add(SwitchPreference("morphe_disable_shorts_vertical_swiping"))
                 add(SwitchPreference("morphe_hide_shorts_live_streams", titleKey = "morphe_hide_live_streams_title"))
                 if (is_20_51_or_greater) {
                     add(SwitchPreference("morphe_hide_shorts_posts"))
@@ -177,6 +179,40 @@ val HideShortsComponents = patch(
 
     // endregion
 
+
+    // region Disable vertical swiping.
+
+    // Only touches see a pager that cannot scroll vertically. Scrolls that the app starts,
+    // such as autoplay going to the next Short, check the layout manager as well and still work.
+    val reelRecyclerView = RecyclerViewOnTouchEventFingerprint.method.declaringClass.classLoader!!
+        .loadClass(REEL_RECYCLER_VIEW_CLASS)
+    val layoutManager = ::shortsTouchLayoutManagerField.field
+    listOf(
+        RecyclerViewOnInterceptTouchEventFingerprint to ::shortsInterceptCanScrollVerticallyMethod.method,
+        RecyclerViewOnTouchEventFingerprint to ::shortsTouchCanScrollVerticallyMethod.method,
+    ).forEach { (touchEvent, canScrollVertically) ->
+        touchEvent.hookMethod(scopedHook(canScrollVertically) {
+            after {
+                val pager = outerParam.thisObject
+                if (innerDepth == 0 && !it.hasThrowable() && reelRecyclerView.isInstance(pager) &&
+                    layoutManager.get(pager) === it.thisObject
+                ) {
+                    it.result = ShortsFilter.allowVerticalSwiping(it.result as Boolean)
+                }
+            }
+        })
+    }
+
+    val refreshChild = ::swipeRefreshLayoutChildField.field
+    SwipeRefreshLayoutCanChildScrollUpFingerprint.hookMethod {
+        before {
+            if (ShortsFilter.disablePullToRefresh() && reelRecyclerView.isInstance(refreshChild.get(it.thisObject))) {
+                it.result = true
+            }
+        }
+    }
+
+    // endregion
 
     // region Filter the Shorts sequence.
 

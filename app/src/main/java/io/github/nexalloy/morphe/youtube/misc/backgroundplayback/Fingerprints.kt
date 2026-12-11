@@ -4,13 +4,16 @@ import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.SkipTest
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
+import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
 import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.accessFlags
+import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.findMethodListDirect
@@ -214,4 +217,111 @@ val mediaSessionArtworkStateMethod = findMethodDirect {
     MediaSessionArtworkStateFingerprint.matchAll().single {
         it.method.declaredClass!!.interfaces.isNotEmpty()
     }.also { check(it.instructionMatches.last().instruction.literal == 0x100L) }.method
+}
+
+/**
+ * Sets if the player plays when ready: the only call of setPlayWhenReady of ExoPlayer in the player.
+ */
+@RequireAppVersion("21.15.000")
+@StrictQuery
+internal object PlayerSetPlayWhenReadyFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Z", "Z"),
+    filters = listOf(
+        // Requested play when ready state.
+        fieldAccess(opcode = Opcode.IGET_BOOLEAN, type = "Z"),
+        fieldAccess(opcode = Opcode.IPUT_BOOLEAN, type = "Z"),
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        opcode(Opcode.CONST_4, location = MatchAfterImmediately()),
+        // Resume after seek state, cleared when playback starts.
+        fieldAccess(opcode = Opcode.IPUT_BOOLEAN, type = "Z", location = MatchAfterImmediately()),
+        methodCall(
+            definingClass = "Landroidx/media3/exoplayer/ExoPlayer;",
+            returnType = "V",
+            parameters = listOf("Z")
+        )
+    )
+)
+
+/**
+ * Loads a video in the player of [PlayerSetPlayWhenReadyFingerprint], and sets the requested
+ * play when ready state from the load request.
+ */
+@RequireAppVersion("21.15.000")
+@StrictQuery
+internal object PlayerLoadVideoFingerprint : Fingerprint(
+    returnType = "L",
+    parameters = listOf("L"),
+    filters = listOf(
+        string("loadVideo."),
+        // NexAlloy hooks the value producer just before the requested state is written.
+        methodCall(returnType = "Z", opcodes = listOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_VIRTUAL)),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        fieldAccess(
+            opcodes = listOf(Opcode.IPUT_BOOLEAN),
+            location = MatchAfterWithin(2),
+            reference = { PlayerSetPlayWhenReadyFingerprint.instructionMatches.first().instruction.fieldRef!! }
+        ),
+        // Applies the state to ExoPlayer.
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            returnType = "V",
+            parameters = listOf("L"),
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
+/**
+ * Starts the reload that recovers from a playback error: logs the error and stops the player.
+ */
+@RequireAppVersion("21.15.000")
+@StrictQuery
+internal object PlaybackRecoveryFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("L", "L", "L"),
+    filters = listOf(
+        string("sabr.fallback"),
+        string("c.")
+    )
+)
+
+/**
+ * Calls [PlaybackRecoveryFingerprint] and reloads the video with a load request that starts playback.
+ */
+@RequireAppVersion("21.15.000")
+@StrictQuery
+internal object PlaybackRecoveryReloadFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(reference = { PlaybackRecoveryFingerprint() })
+    )
+)
+
+@get:RequireAppVersion("21.15.000")
+internal val playbackRequestedPlayWhenReadyField = findFieldDirect {
+    PlayerSetPlayWhenReadyFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.15.000")
+internal val playbackResumeAfterSeekField = findFieldDirect {
+    PlayerSetPlayWhenReadyFingerprint.instructionMatches[4].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.15.000")
+internal val playbackPreviousStateField = findFieldDirect {
+    val stateClass = playbackRequestedPlayWhenReadyField().declaredClass
+    val load = PlayerLoadVideoFingerprint.match()
+    load.method.instructions.take(load.instructionMatches[3].index)
+        .mapNotNull { it.fieldRef }
+        .filter { it.declaredClass == load.method.declaredClass && it.type == stateClass }
+        .distinctBy { it.descriptor }
+        .single()
+}
+
+@get:RequireAppVersion("21.15.000")
+internal val playbackLoadRequestShouldPlayMethod = findMethodDirect {
+    PlayerLoadVideoFingerprint.instructionMatches[1].instruction.methodRef!!
 }
