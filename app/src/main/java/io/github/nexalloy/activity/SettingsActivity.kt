@@ -85,7 +85,10 @@ import io.github.nexalloy.R
 import io.github.nexalloy.appPatchConfigurations
 import io.github.nexalloy.common.ACTION_CHECK_MODULE_UPDATE
 import io.github.nexalloy.common.CHECK_BETA_UPDATES
+import io.github.nexalloy.common.MODULE_BUILD_LABEL
+import io.github.nexalloy.common.NEXALLOY_PROJECT_URL
 import io.github.nexalloy.common.UpdateChecker
+import io.github.nexalloy.common.confirmNightlyDownload
 import kotlin.system.exitProcess
 
 private data class LicenseEntry(val title: String, val summary: String, val url: String)
@@ -183,6 +186,11 @@ class SettingsActivity : ComponentActivity(), SettingApplication.ServiceStateLis
                     onToggleDisableAutoCheck = { toggleModulePref("disable_auto_check_update", !disableAutoCheck) },
                     onToggleBetaUpdates = { toggleModulePref(CHECK_BETA_UPDATES, !checkBetaUpdates) },
                     onCheckForUpdate = { updateChecker.checkUpdate(silent = false) },
+                    onDownloadNightly = {
+                        confirmNightlyDownload(this) {
+                            updateChecker.checkUpdate(silent = false, requestedBetaUpdates = true, startImmediately = true)
+                        }
+                    },
                     onOpenUrl = ::openUrl,
                     onOpenApp = ::openAppSettings,
                 )
@@ -304,7 +312,7 @@ class SettingsActivity : ComponentActivity(), SettingApplication.ServiceStateLis
         val inScope = enabledScope == null || appPatchInfo.packageName in enabledScope!!
         startActivity(
             Intent(this, AppPatchSettingsActivity::class.java).apply {
-                putExtra(AppPatchSettingsActivity.ARGUMENT_APP_NAME, appPatchInfo.appName)
+                putExtra(AppPatchSettingsActivity.ARGUMENT_PACKAGE_NAME, appPatchInfo.packageName)
                 putExtra(AppPatchSettingsActivity.ARGUMENT_IN_SCOPE, inScope)
             }
         )
@@ -324,6 +332,7 @@ private fun SettingsHomeScreen(
     onToggleDisableAutoCheck: () -> Unit,
     onToggleBetaUpdates: () -> Unit,
     onCheckForUpdate: () -> Unit,
+    onDownloadNightly: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onOpenApp: (AppPatchInfo) -> Unit,
 ) {
@@ -332,7 +341,7 @@ private fun SettingsHomeScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val listState = rememberLazyListState()
     var menuExpanded by remember { mutableStateOf(false) }
-    var showLicenses by remember { mutableStateOf(false) }
+    var showModuleDetails by remember { mutableStateOf(false) }
 
     val appRows = remember(service, moduleActivated, enabledScope, refreshTick) {
         appPatchConfigurations.map { info ->
@@ -523,32 +532,32 @@ private fun SettingsHomeScreen(
                         Column {
                             InfoRow(
                                 title = stringResource(R.string.check_for_update_title),
-                                subtitle = "${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT_HASH}) · ${BuildConfig.BUILD_TYPE} · $buildAge",
+                                subtitle = "$MODULE_BUILD_LABEL · ${BuildConfig.BUILD_TYPE} · $buildAge",
                                 onClick = onCheckForUpdate,
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                            InfoRow(
+                                title = stringResource(R.string.nightly_download_title),
+                                subtitle = stringResource(R.string.nightly_build_description),
+                                onClick = onDownloadNightly,
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                            InfoRow(
+                                title = stringResource(R.string.settings_project_homepage),
+                                subtitle = "GitHub",
+                                onClick = { onOpenUrl(NEXALLOY_PROJECT_URL) },
                             )
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                             InfoRow(
                                 title = stringResource(R.string.faq_title),
                                 subtitle = stringResource(R.string.settings_faq_summary),
-                                onClick = { onOpenUrl("https://github.com/NexAlloy/NexAlloy/wiki/Frequently-Asked-Questions") },
+                                onClick = { onOpenUrl("$NEXALLOY_PROJECT_URL/wiki/Frequently-Asked-Questions") },
                             )
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                             InfoRow(
-                                title = stringResource(R.string.morphe_settings),
-                                subtitle = stringResource(R.string.settings_patch_version, BuildConfig.PATCH_VERSION),
-                                onClick = { onOpenUrl("https://morphe.software") },
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                            InfoRow(
-                                title = stringResource(R.string.piko_settings),
-                                subtitle = stringResource(R.string.settings_patch_version, BuildConfig.PIKO_PATCH_VERSION),
-                                onClick = { onOpenUrl(PIKO_PROJECT_URL) },
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                            InfoRow(
-                                title = stringResource(R.string.open_source_license),
+                                title = stringResource(R.string.settings_module_details),
                                 subtitle = stringResource(R.string.settings_licenses_summary),
-                                onClick = { showLicenses = true },
+                                onClick = { showModuleDetails = true },
                             )
                         }
                     }
@@ -570,15 +579,32 @@ private fun SettingsHomeScreen(
         }
     }
 
-    if (showLicenses) {
+    if (showModuleDetails) {
         AlertDialog(
-            onDismissRequest = { showLicenses = false },
-            title = { Text(stringResource(R.string.open_source_license)) },
+            onDismissRequest = { showModuleDetails = false },
+            title = { Text(stringResource(R.string.settings_module_details)) },
             text = {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    item {
+                        InfoRow(
+                            title = stringResource(R.string.morphe_settings),
+                            subtitle = stringResource(R.string.settings_patch_version, BuildConfig.PATCH_VERSION),
+                            onClick = { onOpenUrl("https://morphe.software") },
+                        )
+                    }
+                    item {
+                        InfoRow(
+                            title = stringResource(R.string.piko_settings),
+                            subtitle = stringResource(R.string.settings_patch_version, BuildConfig.PIKO_PATCH_VERSION),
+                            onClick = { onOpenUrl(PIKO_PROJECT_URL) },
+                        )
+                    }
+                    item {
+                        SectionLabel(stringResource(R.string.open_source_license))
+                    }
                     items(openSourceLicenses) { entry ->
                         Column(
                             modifier = Modifier
@@ -602,7 +628,7 @@ private fun SettingsHomeScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLicenses = false }) {
+                TextButton(onClick = { showModuleDetails = false }) {
                     Text(stringResource(R.string.settings_close))
                 }
             },

@@ -4,12 +4,10 @@ package io.github.nexalloy
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.ActivityManager
 import android.app.Application
 import android.content.Context.MODE_PRIVATE
 import android.os.Build
 import android.os.Bundle
-import android.os.Process
 import android.webkit.WebView
 import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.ResourceUtils
@@ -176,8 +174,8 @@ class PatchExecutor(
         DexKitCacheBridge.create("", lpparam.applicationInfo.sourceDir)
     }
 
-    fun applyPatches(patches: Array<Patch>) {
-        this.patches = patches.filter(::isPatchEnabled).toTypedArray()
+    fun applyPatches(patchInfo: AppPatchInfo): List<String> {
+        patches = patchInfo.patches.filter(::isPatchEnabled).toTypedArray()
         val t = measureTimeMillis {
             try {
                 loadCacheIfValid()
@@ -185,7 +183,7 @@ class PatchExecutor(
                 XposedBridge.log("${lpparam.applicationInfo.packageName} version: ${getAppVersion()}")
 
                 executePatches()
-                finalizePatching()
+                finalizePatching(showFailureToast = patchInfo.supportedVersion == null)
                 logDebugInfo()
             } finally {
                 try {
@@ -198,6 +196,7 @@ class PatchExecutor(
             }
         }
         Logger.printDebug { "${lpparam.packageName} handleLoadPackage: ${t}ms" }
+        return failedPatches.map { it.name }
     }
 
     fun isPatchEnabled(patch: Patch): Boolean =
@@ -220,13 +219,7 @@ class PatchExecutor(
         if (!isCached) {
             cache.clearAll()
             cache.putString("id", id)
-            val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                Application.getProcessName()
-            } else {
-                appContext.getSystemService(ActivityManager::class.java).runningAppProcesses
-                    ?.firstOrNull { it.pid == Process.myPid() }?.processName
-            }
-            if (lpparam.packageName == "com.google.android.youtube" && processName == lpparam.packageName) {
+            if (lpparam.packageName == YOUTUBE_PACKAGE_NAME && appContext.isMainProcess()) {
                 initializationProgress = runCatching {
                     InitializationProgress.start(appContext, patches.size)
                 }.onFailure { XposedBridge.log(it) }.getOrNull()
@@ -266,12 +259,16 @@ class PatchExecutor(
         }
     }
 
-    private fun finalizePatching() {
+    private fun finalizePatching(showFailureToast: Boolean) {
         cache.saveCache()
         val success = failedPatches.isEmpty()
         if (!success) {
             XposedBridge.log("${lpparam.applicationInfo.packageName} version: ${getAppVersion()}")
-            Utils.showToastLong("Error while apply following patches:\n${failedPatches.joinToString { it.name }}")
+            val patchNames = failedPatches.joinToString { it.name }
+            XposedBridge.log("Error while applying patches: $patchNames")
+            if (showFailureToast) {
+                Utils.showToastLong("Error while apply following patches:\n$patchNames")
+            }
         }
     }
 
@@ -286,13 +283,7 @@ class PatchExecutor(
 
     private fun getAppVersion(): String {
         val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-        val versionName = packageInfo.versionName
-        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            packageInfo.longVersionCode
-        } else {
-            @Suppress("DEPRECATION") packageInfo.versionCode
-        }
-        return "$versionName ($versionCode)"
+        return "${packageInfo.versionName} (${packageInfo.versionCodeCompat})"
     }
 
     fun dependsOn(vararg patches: Patch) {

@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,6 +49,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -76,11 +78,13 @@ import io.github.libxposed.service.XposedService
 import io.github.nexalloy.AppPatchInfo
 import io.github.nexalloy.R
 import io.github.nexalloy.appPatchConfigurations
+import io.github.nexalloy.appPatchesByPackage
 
 class AppPatchSettingsActivity : ComponentActivity(), SettingApplication.ServiceStateListener {
 
     companion object {
-        const val ARGUMENT_APP_NAME = "app_name_key"
+        const val ARGUMENT_PACKAGE_NAME = "package_name_key"
+        private const val ARGUMENT_APP_NAME = "app_name_key"
         const val ARGUMENT_IN_SCOPE = "in_scope_key"
         private const val STATE_UNSAVED_RESTART = "unsaved_restart"
     }
@@ -98,9 +102,11 @@ class AppPatchSettingsActivity : ComponentActivity(), SettingApplication.Service
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val appName = intent.getStringExtra(ARGUMENT_APP_NAME)
-        appPatchInfo = appPatchConfigurations.find { it.appName == appName }
-            ?: throw IllegalArgumentException("AppPatchInfo not found, app_name: $appName")
+        val packageName = intent.getStringExtra(ARGUMENT_PACKAGE_NAME)
+        val appName = intent.getStringExtra(ARGUMENT_APP_NAME)?.substringBefore(" (")
+        appPatchInfo = packageName?.let(appPatchesByPackage::get)
+            ?: appPatchConfigurations.find { it.appName == appName }
+            ?: throw IllegalArgumentException("AppPatchInfo not found for ${packageName ?: appName}")
 
         inScope = intent.getBooleanExtra(ARGUMENT_IN_SCOPE, true)
         hasUnsavedRestart = savedInstanceState?.getBoolean(STATE_UNSAVED_RESTART) ?: false
@@ -224,6 +230,8 @@ private fun AppPatchSettingsScreen(
 ) {
     val haptic = LocalHapticFeedback.current
     var menuExpanded by remember { mutableStateOf(false) }
+    var showRecommendedVersion by rememberSaveable { mutableStateOf(false) }
+    val supportedVersion = appPatchInfo.supportedVersion
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val searchFocusRequester = remember { FocusRequester() }
@@ -231,6 +239,19 @@ private fun AppPatchSettingsScreen(
     BackHandler(enabled = searchOpen) {
         searchOpen = false
         searchQuery = ""
+    }
+
+    if (showRecommendedVersion && supportedVersion != null) {
+        AlertDialog(
+            onDismissRequest = { showRecommendedVersion = false },
+            title = { Text(stringResource(R.string.recommended_version)) },
+            text = { Text(supportedVersion) },
+            confirmButton = {
+                TextButton(onClick = { showRecommendedVersion = false }) {
+                    Text(stringResource(R.string.settings_close))
+                }
+            },
+        )
     }
 
     val filteredSections = remember(sections, state, searchQuery) {
@@ -346,8 +367,19 @@ private fun AppPatchSettingsScreen(
                                         onDisableAll()
                                     },
                                 )
-                                if (isInstalled) {
+                                if (isInstalled || supportedVersion != null) {
                                     HorizontalDivider()
+                                }
+                                if (supportedVersion != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.recommended_version)) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showRecommendedVersion = true
+                                        },
+                                    )
+                                }
+                                if (isInstalled) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.settings_launch_app, appPatchInfo.appName)) },
                                         onClick = {

@@ -21,9 +21,7 @@
 ## Downloads
 
 - **Release build**: [Download](https://github.com/NexAlloy/NexAlloy/releases/latest)
-- **Nightly build**: [Download](https://github.com/NexAlloy/NexAlloy/releases/tag/autobuild)
-
-<sub>If you've joined the YouTube beta program, please try the nightly build before reporting an issue.</sub>
+- **Nightly build** includes the latest fixes and code with limited testing. [Download](https://github.com/NexAlloy/NexAlloy/releases/tag/autobuild)
 
 > [!TIP]
 > **Volunteers wanted:** Help test [nightly builds](https://nightly.link/NexAlloy/NexAlloy/workflows/android/main)

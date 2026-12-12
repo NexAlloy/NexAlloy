@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.text.Html
+import android.view.View
 import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.Utils
 import app.morphe.extension.shared.ui.CustomDialog
@@ -91,6 +92,8 @@ data class VersionInfo(val versionCode: Int, val versionName: String) {
 
 const val OWNER = "NexAlloy"
 const val REPO = "NexAlloy"
+internal const val NEXALLOY_PROJECT_URL = "https://github.com/$OWNER/$REPO"
+internal const val MODULE_BUILD_LABEL = "${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT_HASH})"
 const val currentVersionCode = BuildConfig.VERSION_CODE
 const val CHECK_BETA_UPDATES = "check_beta_updates"
 const val ACTION_CHECK_MODULE_UPDATE = "io.github.nexalloy.action.CHECK_MODULE_UPDATE"
@@ -228,18 +231,53 @@ class UpdateChecker(
 
     private fun openModule(activity: Activity, betaUpdates: Boolean) {
         try {
-            val intent = Intent(ACTION_CHECK_MODULE_UPDATE).apply {
-                component = ComponentName(BuildConfig.APPLICATION_ID, UpdateHandoffActivity::class.java.name)
-                putExtra(CHECK_BETA_UPDATES, betaUpdates)
-            }
-            // The handoff uses the framework-reported calling package to authorize the update.
-            @Suppress("DEPRECATION")
-            activity.startActivityForResult(intent, 0x4B01)
+            launchModuleUpdate(activity, betaUpdates)
         } catch (e: Exception) {
             Logger.printException({ "Could not open NexAlloy" }, e)
             Utils.showToastLong("Could not open NexAlloy.")
         }
     }
+}
+
+internal fun launchModuleUpdate(activity: Activity, betaUpdates: Boolean) {
+    val intent = Intent(ACTION_CHECK_MODULE_UPDATE).apply {
+        component = ComponentName(BuildConfig.APPLICATION_ID, UpdateHandoffActivity::class.java.name)
+        putExtra(CHECK_BETA_UPDATES, betaUpdates)
+    }
+    // The handoff uses the framework-reported calling package to authorize the update.
+    @Suppress("DEPRECATION")
+    activity.startActivityForResult(intent, 0x4B01)
+}
+
+internal fun confirmNightlyDownload(activity: Activity, onConfirm: () -> Unit) {
+    val description = activity.getString(R.string.nightly_build_description)
+    CustomDialog.Builder(activity)
+        .setTitle(activity.getText(R.string.nightly_download_title))
+        .setMessage(activity.getString(R.string.nightly_download_confirmation, description))
+        .setCancelButton()
+        .setOkButton(activity.getText(R.string.nightly_download_confirm)) { onConfirm() }
+        .build()
+        .showWithinActivity(activity)
+}
+
+internal fun CustomDialog.showWithinActivity(activity: Activity) {
+    val window = dialog.window ?: return show()
+    val preferredWidth = window.attributes.width
+    val decorView = activity.window.decorView
+
+    fun resize() {
+        val width = minOf(preferredWidth, decorView.width * 9 / 10)
+        if (width > 0 && width != window.attributes.width) {
+            window.setLayout(width, window.attributes.height)
+        }
+    }
+
+    // The host can enter a letterboxed window after its first layout.
+    val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> resize() }
+    decorView.addOnLayoutChangeListener(listener)
+    dialog.setOnDismissListener { decorView.removeOnLayoutChangeListener(listener) }
+    resize()
+    show()
 }
 
 internal fun releaseDialog(

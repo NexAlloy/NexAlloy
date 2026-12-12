@@ -14,6 +14,7 @@
     <string name="update_download_failed">Could not download the NexAlloy update.</string>
     <string name="update_installing">Installing NexAlloy update…</string>
     <string name="update_install_failed">Could not install the NexAlloy update.</string>
+    <string name="update_open_module_failed">Could not open the NexAlloy updater.</string>
     <string name="open_source_license">Open-source licenses</string>
     <string name="hide_icon_title">Hide icon from launcher</string>
     <string name="hide_icon_summary">You must also disable \"Force apps to show launcher icons\" in LSPosed Manager.</string>
@@ -30,6 +31,8 @@
     <string name="settings_not_in_scope_banner">Enable %1$s in your Xposed module scope for these patches to take effect.</string>
     <string name="settings_active_patches">%1$d/%2$d enabled</string>
     <string name="settings_module_info">Module &amp; Info</string>
+    <string name="settings_module_details">Module details</string>
+    <string name="settings_project_homepage">Project homepage</string>
     <string name="settings_faq_summary">Troubleshooting and module documentation</string>
     <string name="settings_patch_version">Patch version %1$s</string>
     <string name="settings_licenses_summary">Third-party libraries and patch sources</string>
@@ -46,4 +49,15 @@
     <string name="settings_back">Back</string>
     <string name="settings_more_options">More options</string>
     <string name="settings_clear_search">Clear search</string>
+    <string name="patch_recovery_title">NexAlloy failed to load patches</string>
+    <string name="patch_recovery_message">Unsupported app version. Some features may be unavailable.\nTry the recommended version %1$s or test a Nightly build.</string>
+    <string name="patch_recovery_version">%1$s: %2$s (%3$d)</string>
+    <string name="patch_recovery_module_version">%1$s: %2$s</string>
+    <string name="patch_recovery_failed_patches">Patches that failed to load</string>
+    <string name="patch_recovery_later">Later</string>
+    <string name="recommended_version">Recommended version</string>
+    <string name="nightly_download_title">Download Nightly build</string>
+    <string name="nightly_build_description">Nightly builds include the latest fixes and code with limited testing.</string>
+    <string name="nightly_download_confirmation">%1$s\n\nUsing a Nightly build will not affect future NexAlloy updates.</string>
+    <string name="nightly_download_confirm">Download</string>
 </resources>
