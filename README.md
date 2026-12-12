@@ -98,7 +98,7 @@
 
 ### X
 
-Latest supported version is `12.48.1-prod.01`.
+Latest supported version is `12.50.0-prod.01`.
 
 - Filter promoted posts and modules
 - Hide Who to follow recommendations

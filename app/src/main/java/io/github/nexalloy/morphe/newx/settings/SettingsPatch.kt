@@ -11,7 +11,6 @@ import app.morphe.extension.newx.settings.ComposeSettingsHook
 import app.morphe.extension.newx.settings.NewXSettingsActivity
 import app.morphe.extension.newx.settings.NewXSettingsHost
 import app.morphe.extension.newx.settings.PikoSettingsIcon
-import io.github.nexalloy.AppVersion
 import io.github.nexalloy.ExtensionResourceHook
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.addModuleAssets
@@ -94,29 +93,13 @@ private fun PatchExecutor.addPikoSettingsEntry() {
     val destination = SettingsIntentConstructor.constructor.newInstance(ComposeSettingsHook.getSettingsIntent())
     val row = item.newInstance(title, null, icon, null, false, onClick, destination, null)
     val sectionRows = ::SettingsSectionRows.field
+    // Append to the root settings section while preserving the stock Additional resources row.
     SettingsMenu.hookMethod {
         after { param ->
             val section = (param.result as? List<*>)?.lastOrNull() ?: return@after
             if (!sectionRows.declaringClass.isInstance(section)) return@after
             val rows = sectionRows.get(section) as List<*>
             sectionRows.set(section, ComposeSettingsHook.appendRow(rows, row))
-        }
-    }
-
-    // NexAlloy: 12.48 removes the legacy settings screen. The settings model hook above still applies.
-    val versionName = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName!!
-    if (AppVersion(versionName.substringBefore('-')) <= AppVersion(LAST_LEGACY_SETTINGS_VERSION)) {
-        val legacyRow = LegacySettingsRow.method
-        legacyRow.hookMethod {
-            before { param ->
-                if (!ComposeSettingsHook.isAdditionalResourcesTitle(param.args[0] as? String)) return@before
-                val args = param.args.copyOf()
-                args[0] = ComposeSettingsHook.getSettingsTitle()
-                args[1] = null
-                args[2] = icon
-                args[3] = onClick
-                legacyRow.invoke(null, *args)
-            }
         }
     }
 

@@ -17,10 +17,8 @@ internal val RemovePremiumUpsell = patch(
     description = "Hides the premium upsell chip from the NewX home top bar.",
 ) {
     val target = HomeNavUpsell.method
-    val state = target.parameterTypes.indexOfFirst {
-        it.name.startsWith("com.x.home.") && !it.name.startsWith("com.x.home.tabbed.")
-    }
-    check(state >= 0)
+    // A null home navigation state skips rendering the upsell chip.
+    val state = checkNotNull(homeNavUpsellStateIndex(target.parameterTypes.map { it.name }))
     target.hookMethod {
         before {
             if (SettingsRegistry.getBooleanOrDefault(HIDE_PREMIUM_UPSELL, true)) it.args[state] = null

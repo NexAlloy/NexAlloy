@@ -51,7 +51,10 @@ internal val DefaultMediaTab = patch(
             if (selected !== pending) pendingTab.set(param.thisObject, selected)
         }
     }
-    ProfileFeatureSwitch.hookMethod {
-        before { if (it.args[0] == MEDIA_TAB_FEATURE) it.result = true }
+    // The server-backed read and local peek both consult this feature switch.
+    for (accessor in listOf(ProfileFeatureSwitch.method, ProfileFeatureSwitchPeek.method)) {
+        accessor.hookMethod {
+            after { if (!it.hasThrowable() && it.args[0] == MEDIA_TAB_FEATURE) it.result = true }
+        }
     }
 }

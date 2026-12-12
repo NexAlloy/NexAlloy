@@ -16,7 +16,7 @@ internal const val YOUTUBE_PACKAGE_NAME = "com.google.android.youtube"
 private const val YOUTUBE_SUPPORTED_VERSION = "21.49.127-SECONDARY"
 private const val YOUTUBE_MUSIC_SUPPORTED_VERSION = "9.49.53"
 private const val REDDIT_SUPPORTED_VERSION = "2026.50.0"
-private const val X_SUPPORTED_VERSION = "12.48.1-prod.01"
+private const val X_SUPPORTED_VERSION = "12.50.0-prod.01"
 
 class AppPatchInfo(
     val appName: String,
