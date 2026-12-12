@@ -54,10 +54,7 @@ internal val RemovePremiumUpsell = patch(
     runStep { dependsOn(AvailablePostUpsellHook) }
     runStep {
         val target = HomeNavUpsell.method
-        val state = target.parameterTypes.indexOfFirst {
-            it.name.startsWith("com.x.home.") && !it.name.startsWith("com.x.home.tabbed.")
-        }
-        check(state >= 0)
+        val state = checkNotNull(homeNavUpsellStateIndex(target.parameterTypes.map { it.name }))
         target.hookMethod {
             before {
                 if (isHideEnabled()) it.args[state] = null

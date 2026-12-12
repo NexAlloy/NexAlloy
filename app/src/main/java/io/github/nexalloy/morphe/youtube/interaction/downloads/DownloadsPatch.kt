@@ -101,9 +101,13 @@ val Downloads = patch(
         )
     )
 
+    // Use the selected download mode for saves. Other actions still reach the native downloader.
     OfflineVideoEndpointFingerprint.hookMethod {
         before {
-            if (DownloadsPatch.inAppDownloadButtonOnClick(it.args[2] as String)) it.result = null
+            val action = it.args[3] as? Enum<*> ?: return@before
+            if (DownloadsPatch.inAppDownloadButtonOnClick(it.args[2] as String, action)) {
+                it.result = null
+            }
         }
     }
 

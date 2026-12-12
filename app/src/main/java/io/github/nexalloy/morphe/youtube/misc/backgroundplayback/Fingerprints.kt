@@ -144,8 +144,8 @@ val backgroundPlaybackManagerShortsFingerprint = findMethodListDirect {
 
 @get:RequireAppVersion("21.15.000")
 val playingWhenBackgroundedMethods = findMethodListDirect {
-    findMethod { matcher { addEqString("was_playing_when_backgrounded") } }
-        .map { it.declaredClass!! }.distinctBy { it.descriptor }
+    Fingerprint(strings = listOf("was_playing_when_backgrounded"))
+        .matchAllClasses()
         .flatMap { it.methods }
 }
 

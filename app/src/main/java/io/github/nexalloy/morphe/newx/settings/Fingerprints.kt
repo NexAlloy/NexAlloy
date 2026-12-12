@@ -1,6 +1,5 @@
 package io.github.nexalloy.morphe.newx.settings
 
-import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
@@ -22,7 +21,6 @@ private const val STRING = "Ljava/lang/String;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
 private const val MODIFIER = "Landroidx/compose/ui/Modifier;"
 private const val DRAWER = "Lcom/x/main/drawer/"
-internal const val LAST_LEGACY_SETTINGS_VERSION = "12.46.1"
 
 private object PikoHostOnCreateFingerprint : Fingerprint(
     definingClass = HOST,
@@ -33,7 +31,8 @@ private object PikoHostOnCreateFingerprint : Fingerprint(
 )
 
 internal val PikoHostOnCreate = findMethodDirect { PikoHostOnCreateFingerprint.match().method }
-// NexAlloy: X 12.46 builds the modern and legacy root settings lists in Compose.
+
+// The root settings list contains the stock Additional resources row alongside the new Piko row.
 internal object SettingsMenu : Fingerprint(
     definingClass = "Lcom/x/settings/",
     parameters = emptyList(),
@@ -42,6 +41,7 @@ internal object SettingsMenu : Fingerprint(
         resourceLiteral(ResourceType.STRING, "settings_root_account_title"),
         methodCall(definingClass = TEXT, name = "<init>", parameters = listOf("I")),
         resourceLiteral(ResourceType.STRING, "settings_root_security_title"),
+        resourceLiteral(ResourceType.STRING, "settings_additional_resources_item_title"),
     ),
 )
 
@@ -75,13 +75,6 @@ internal object SettingsIntentConstructor : Fingerprint(
     definingClass = "Lcom/x/settings/common/",
     name = "<init>",
     parameters = listOf("Landroid/content/Intent;"),
-)
-
-@RequireAppVersion(maxVersion = LAST_LEGACY_SETTINGS_VERSION)
-internal object LegacySettingsRow : Fingerprint(
-    definingClass = "Lcom/x/settings/legacy/common/",
-    returnType = "V",
-    parameters = listOf(STRING, STRING, ICON, FUNCTION, MODIFIER, "J", "J", COMPOSER, "I", "I"),
 )
 
 internal object DrawerMenuRow : Fingerprint(

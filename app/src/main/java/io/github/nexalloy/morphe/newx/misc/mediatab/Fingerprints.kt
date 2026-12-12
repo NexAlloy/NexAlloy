@@ -25,6 +25,7 @@ private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
 private const val LIST = "Ljava/util/List;"
 private const val PROFILE = "Lcom/x/profile/"
+private const val FEATURE_SWITCH_REPOSITORY = "Lcom/x/featureswitches/FeatureSwitchesRepositoryImpl;"
 private const val PROFILE_TIMELINE = "${PROFILE}timeline/"
 private const val URT_UI_SCOPE = "Lcom/x/urt/ui/"
 private const val FLOW = "Lkotlinx/coroutines/flow/"
@@ -42,8 +43,15 @@ private const val FUNCTION2 = "Lkotlin/jvm/functions/Function2;"
 private const val FUNCTION3 = "Lkotlin/jvm/functions/Function3;"
 
 internal object ProfileFeatureSwitch : Fingerprint(
-    definingClass = "Lcom/x/featureswitches/FeatureSwitchesRepositoryImpl;",
+    definingClass = FEATURE_SWITCH_REPOSITORY,
     name = "getBoolean",
+    parameters = listOf(STRING, "Z"),
+    returnType = "Z",
+)
+
+internal object ProfileFeatureSwitchPeek : Fingerprint(
+    definingClass = FEATURE_SWITCH_REPOSITORY,
+    name = "peekBoolean",
     parameters = listOf(STRING, "Z"),
     returnType = "Z",
 )
