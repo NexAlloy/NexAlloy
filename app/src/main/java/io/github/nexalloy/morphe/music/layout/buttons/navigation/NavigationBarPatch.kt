@@ -5,7 +5,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.morphe.extension.music.patches.NavigationBarPatch
+import app.morphe.extension.music.settings.Settings
 import app.morphe.extension.shared.ResourceUtils
+import app.morphe.extension.shared.StringRef.str
+import app.morphe.extension.shared.innertube.IconOuterClass.YTIconType
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -26,7 +29,8 @@ val navigationBarPatch = patch(
                 SwitchPreference("morphe_music_hide_navigation_bar_explore_button"),
                 SwitchPreference("morphe_music_hide_navigation_bar_library_button"),
                 SwitchPreference("morphe_music_hide_navigation_bar_upgrade_button"),
-                // TODO: Port the navigation button proto factory for the Settings button.
+                SwitchPreference("morphe_music_show_navigation_bar_downloads_button"),
+                // TODO: Port the Settings tab's gesture and accessibility handling.
                 // SwitchPreference("morphe_music_show_navigation_bar_settings_button"),
                 // SwitchPreference("morphe_music_show_navigation_bar_settings_button_type", summary = true),
                 SwitchPreference("morphe_music_hide_navigation_bar", titleKey = "morphe_hide_navigation_bar_title"),
@@ -74,7 +78,28 @@ val navigationBarPatch = patch(
     // SwitchPreference("morphe_music_miniplayer_glass_hide_progress_bar", summary = true),
     // )
 
-    TabLayoutTextFingerprint.hookMethod(scopedHook(::navigationEnumMethod.method) {
+    // The buttons are created with the factory of the buttons shown before the guide response is loaded.
+    val factory = ::navigationButtonFactory.method
+    val iconTypeLookup = ::navigationEnumMethod.method
+    check(factory.parameterTypes[2] == iconTypeLookup.returnType)
+    val downloadsButton by lazy {
+        val icon = iconTypeLookup(null, YTIconType.OFFLINE_DOWNLOAD_VALUE)
+        factory(null, "FEmusic_offline", str("morphe_change_start_page_entry_downloads"), icon)
+    }
+
+    val buttonList = ::navigationButtonModelListField.field
+    ::navigationButtonModelConstructors.dexMethodList.forEach { constructor ->
+        constructor.hookMethod {
+            after {
+                if (it.hasThrowable() || !Settings.SHOW_NAVIGATION_BAR_DOWNLOADS_BUTTON.get()) return@after
+                val button = downloadsButton ?: return@after
+                val buttons = buttonList.get(it.thisObject) as? List<*> ?: emptyList<Any>()
+                buttonList.set(it.thisObject, buttons + button)
+            }
+        }
+    }
+
+    TabLayoutTextFingerprint.hookMethod(scopedHook(iconTypeLookup) {
         after { NavigationBarPatch.setLastAppNavigationEnum(it.result as Enum<*>?) }
     })
 

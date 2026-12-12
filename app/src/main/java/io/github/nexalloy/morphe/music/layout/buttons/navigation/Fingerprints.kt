@@ -4,13 +4,16 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
+import io.github.nexalloy.morphe.InstructionLocation.MatchBeforeWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
+import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.newInstance
 import io.github.nexalloy.morphe.opcode
@@ -73,4 +76,55 @@ internal val navigationAddTabMethod = findMethodDirect {
 
 internal val navigationTabViewField = findFieldDirect {
     TabLayoutTextFingerprint.instructionMatches[9].instruction.fieldRef!!
+}
+
+/** Matches the navigation renderer at the list it reads from the button model. */
+@StrictQuery
+internal object NavigationButtonsListFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        newInstance("Ljava/util/ArrayList;"),
+        // NexAlloy hooks the constructors of the model supplying this list.
+        fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchBeforeWithin(2)),
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            type = "Ljava/util/List;",
+            location = MatchAfterWithin(8),
+        ),
+        resourceLiteral(ResourceType.LAYOUT, "image_with_text_tab"),
+    ),
+)
+
+internal val navigationButtonModelListField = findFieldDirect {
+    NavigationButtonsListFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+internal val navigationButtonModelConstructors = findMethodListDirect {
+    navigationButtonModelListField().declaredClass!!.methods.filter { method ->
+        method.name == "<init>" && (method.paramTypeNames == listOf("java.util.List") ||
+                method.paramTypeNames.size == 2 && method.paramTypeNames[1] == "boolean")
+    }.also { check(it.size == 2) }
+}
+
+/**
+ * Matches the method that makes the navigation buttons shown before the guide response is loaded.
+ * The last filter is the call of the factory of the navigation button protos,
+ * which takes the browse id, the label and the icon type.
+ */
+@StrictQuery
+internal object DefaultNavigationButtonsFingerprint : Fingerprint(
+    filters = listOf(
+        resourceLiteral(ResourceType.STRING, "pivot_home"),
+        string("FEmusic_home"),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("Ljava/lang/String;", "Ljava/lang/String;", "L"),
+            location = MatchAfterWithin(5),
+        ),
+    ),
+)
+
+internal val navigationButtonFactory = findMethodDirect {
+    DefaultNavigationButtonsFingerprint.instructionMatches.last().instruction.methodRef!!
 }
