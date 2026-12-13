@@ -61,7 +61,7 @@ val BlockTypingStatus = patch(
     installChokepoints(
         "Block typing status",
         listOf(
-            Chokepoint("socket", TypingSocketFingerprint, blockAlways),
+            Chokepoint("socket", ::typingSocketFingerprint, blockAlways),
             Chokepoint("repository", TypingRepositoryFingerprint, blockAlways),
         ),
     )
