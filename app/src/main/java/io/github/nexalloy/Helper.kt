@@ -1,10 +1,14 @@
 package io.github.nexalloy
 
+import android.app.ActivityManager
+import android.app.Application
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.content.res.loader.ResourcesLoader
 import android.content.res.loader.ResourcesProvider
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import androidx.annotation.RequiresApi
 import app.morphe.extension.shared.Utils
 import de.robv.android.xposed.XC_MethodHook
@@ -157,6 +161,26 @@ class ScopedHook : XC_MethodHook() {
 }
 
 lateinit var modulePath: String
+
+internal val PackageInfo.patchCacheKey: String
+    get() = "$lastUpdateTime-${BuildConfig.COMMIT_HASH}"
+
+internal val PackageInfo.versionCodeCompat: Long
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        longVersionCode
+    } else {
+        @Suppress("DEPRECATION") versionCode.toLong()
+    }
+
+internal fun Application.isMainProcess(): Boolean {
+    val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        Application.getProcessName()
+    } else {
+        getSystemService(ActivityManager::class.java)?.runningAppProcesses
+            ?.firstOrNull { it.pid == Process.myPid() }?.processName
+    }
+    return processName == packageName
+}
 
 private val resourceLoader by lazy @RequiresApi(Build.VERSION_CODES.R) {
     val fileDescriptor = ParcelFileDescriptor.open(

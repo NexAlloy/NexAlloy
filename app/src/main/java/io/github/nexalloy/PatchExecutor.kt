@@ -166,7 +166,6 @@ class PatchExecutor(
     private var initializationProgress: InitializationProgress? = null
 
     // cache
-    private val moduleRel = BuildConfig.COMMIT_HASH
     private var cache = SharedPrefCache(appContext)
     private var dexkit = run {
         System.loadLibrary("dexkit")
@@ -208,7 +207,7 @@ class PatchExecutor(
         // also no cache if is DEBUG
         val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
 
-        val id = "${packageInfo.lastUpdateTime}-$moduleRel"
+        val id = packageInfo.patchCacheKey
         val cachedId = cache.getString("id", null)
         val isCached = cachedId.equals(id) && !DEBUG
 
