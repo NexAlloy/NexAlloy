@@ -1,14 +1,7 @@
 package io.github.nexalloy.morphe.youtube.misc.playercontrols
 
-import android.view.View
-import android.view.ViewGroup
-import android.view.ViewStub
-import app.morphe.extension.shared.ResourceUtils
-import app.morphe.extension.shared.Utils
 import app.morphe.extension.youtube.patches.LegacyPlayerControlsPatch
 import app.morphe.extension.youtube.patches.spans.MetapanelTextColorFilter
-import io.github.nexalloy.HookDsl
-import io.github.nexalloy.IHookCallback
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.morphe.shared.layout.theme.lithoColorHookPatch
 import io.github.nexalloy.morphe.shared.layout.theme.lithoDrawableColorHook
@@ -35,19 +28,6 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_41_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
-import org.luckypray.dexkit.wrap.DexMethod
-
-class ControlInitializer(
-    val id: Int,
-    @JvmField val initializeButton: (controlsView: ViewGroup) -> Unit,
-)
-
-private val bottomControlLayouts = mutableListOf<Int>()
-private val bottomControls = mutableListOf<ControlInitializer>()
-
-fun addLegacyBottomControl(layout: Int) {
-    bottomControlLayouts.add(layout)
-}
 
 private var newPlayerControlsOverride = false
 
@@ -75,23 +55,6 @@ internal fun PatchExecutor.disableNewPlayerControlsFeatureFlag() {
                 })
             }
         }
-    }
-}
-
-fun initializeLegacyBottomControl(control: ControlInitializer) {
-    bottomControls.add(control)
-}
-
-private fun onBottomContainerInflate(viewStub: ViewStub, root: ViewGroup) {
-    if (LegacyPlayerControlsPatch.usePlayerBottomControlsExploderLayout(/*ignored*/ true)) {
-        return
-    }
-
-    bottomControlLayouts.forEach { layout ->
-        viewStub.layoutInflater.inflate(layout, root, true)
-    }
-    bottomControls.forEach { control ->
-        control.initializeButton(root)
     }
 }
 
@@ -184,51 +147,7 @@ val LegacyPlayerControls = patch(
         overrideExploderLayout(45713296)
     }
 
-    val bottomStub = ResourceUtils.getIdIdentifier("bottom_ui_container_stub")
-    DexMethod("Landroid/view/ViewStub;->inflate()Landroid/view/View;").hookMethod {
-        after {
-            val stub = it.thisObject as ViewStub
-            if (stub.id != bottomStub) return@after
-            onBottomContainerInflate(stub, it.result as? ViewGroup ?: return@after)
-        }
-    }
-
-    val youtube_controls_bottom_ui_container =
-        ResourceUtils.getIdIdentifier("youtube_controls_bottom_ui_container")
-
-    val onLayoutHook: HookDsl<IHookCallback>.() -> Unit = {
-        after {
-            val controlsView = it.thisObject as ViewGroup
-            if (controlsView.id != youtube_controls_bottom_ui_container) return@after
-
-            val fullscreenButton =
-                Utils.getChildViewByResourceName<View>(controlsView, "fullscreen_button")
-            var rightButton = fullscreenButton
-
-            for (bottomControl in bottomControls) {
-                val leftButton = controlsView.findViewById<View>(bottomControl.id) ?: continue
-                if (leftButton.visibility == View.GONE) continue
-                // put this button to the left
-                leftButton.x = rightButton.x - leftButton.width
-                leftButton.y = rightButton.y
-                leftButton.layoutParams = leftButton.layoutParams.apply {
-                    height = fullscreenButton.height
-                }
-                rightButton = leftButton
-            }
-        }
-    }
-
-    DexMethod("Landroid/support/constraint/ConstraintLayout;->onLayout(ZIIII)V").hookMethod(
-        onLayoutHook
-    )
-    DexMethod("Landroidx/constraintlayout/widget/ConstraintLayout;->onLayout(ZIIII)V").hookMethod(
-        onLayoutHook
-    )
-
     if (is_21_05_or_greater) {
         insertLiteralOverride(45750838L, LegacyPlayerControlsPatch::useModernPlayerTopControls)
     }
-
-    // TODO Addon
 }
