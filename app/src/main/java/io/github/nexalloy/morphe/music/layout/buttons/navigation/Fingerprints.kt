@@ -13,7 +13,6 @@ import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
-import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.newInstance
 import io.github.nexalloy.morphe.opcode
@@ -85,7 +84,7 @@ internal object NavigationButtonsListFingerprint : Fingerprint(
     parameters = listOf("Ljava/lang/Object;"),
     filters = listOf(
         newInstance("Ljava/util/ArrayList;"),
-        // NexAlloy hooks the constructors of the model supplying this list.
+        // NexAlloy supplies the sorted list while the renderer reads the model.
         fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchBeforeWithin(2)),
         fieldAccess(
             opcode = Opcode.IPUT_OBJECT,
@@ -100,17 +99,19 @@ internal val navigationButtonModelListField = findFieldDirect {
     NavigationButtonsListFingerprint.instructionMatches[1].instruction.fieldRef!!
 }
 
-internal val navigationButtonModelConstructors = findMethodListDirect {
-    navigationButtonModelListField().declaredClass!!.methods.filter { method ->
-        method.name == "<init>" && (method.paramTypeNames == listOf("java.util.List") ||
-                method.paramTypeNames.size == 2 && method.paramTypeNames[1] == "boolean")
-    }.also { check(it.size == 2) }
+// The object the list is stored in. Since 9.50 it is also the button factory.
+internal val navigationButtonOwnerField = findFieldDirect {
+    val owner = NavigationButtonsListFingerprint.instructionMatches[2].instruction.fieldRef!!.declaredClass
+    NavigationButtonsListFingerprint().declaredClass!!.fields.single {
+        it.type.descriptor == owner.descriptor
+    }
 }
 
 /**
  * Matches the method that makes the navigation buttons shown before the guide response is loaded.
  * The last filter is the call of the factory of the navigation button protos,
  * which takes the browse id, the label and the icon type.
+ * The factory is static before 9.50, and a private instance method since 9.50.
  */
 @StrictQuery
 internal object DefaultNavigationButtonsFingerprint : Fingerprint(
@@ -118,7 +119,7 @@ internal object DefaultNavigationButtonsFingerprint : Fingerprint(
         resourceLiteral(ResourceType.STRING, "pivot_home"),
         string("FEmusic_home"),
         methodCall(
-            opcode = Opcode.INVOKE_STATIC,
+            opcodes = listOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_DIRECT),
             parameters = listOf("Ljava/lang/String;", "Ljava/lang/String;", "L"),
             location = MatchAfterWithin(5),
         ),

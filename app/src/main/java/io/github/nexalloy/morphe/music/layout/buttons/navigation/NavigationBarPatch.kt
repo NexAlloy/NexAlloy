@@ -5,15 +5,15 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.morphe.extension.music.patches.NavigationBarPatch
-import app.morphe.extension.music.settings.Settings
+import app.morphe.extension.music.settings.preference.NavigationButtonsOrderPreference
 import app.morphe.extension.shared.ResourceUtils
-import app.morphe.extension.shared.StringRef.str
-import app.morphe.extension.shared.innertube.IconOuterClass.YTIconType
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
+import java.lang.reflect.Modifier
 
 val navigationBarPatch = patch(
     name = "Navigation bar",
@@ -30,10 +30,16 @@ val navigationBarPatch = patch(
                 SwitchPreference("morphe_music_hide_navigation_bar_library_button"),
                 SwitchPreference("morphe_music_hide_navigation_bar_upgrade_button"),
                 SwitchPreference("morphe_music_show_navigation_bar_downloads_button"),
-                // TODO: Port the Settings tab's gesture and accessibility handling.
-                // SwitchPreference("morphe_music_show_navigation_bar_settings_button"),
-                // SwitchPreference("morphe_music_show_navigation_bar_settings_button_type", summary = true),
+                SwitchPreference("morphe_music_show_navigation_bar_settings_button", titleKey = "morphe_show_settings_button_title"),
+                SwitchPreference("morphe_music_show_navigation_bar_settings_button_type", titleKey = "morphe_show_settings_button_type_title", summary = true),
                 SwitchPreference("morphe_music_hide_navigation_bar", titleKey = "morphe_hide_navigation_bar_title"),
+                NonInteractivePreference(
+                    "morphe_music_navigation_buttons_order",
+                    titleKey = "morphe_navigation_buttons_order_title",
+                    summaryKey = "morphe_navigation_buttons_order_summary",
+                    tag = NavigationButtonsOrderPreference::class.java,
+                    selectable = true
+                ),
                 SwitchPreference("morphe_music_hide_navigation_bar_labels", titleKey = "morphe_hide_navigation_button_labels_title"),
                 // TODO: Port the glass navigation bar and its selection indicator hook.
                 // SwitchPreference("morphe_music_navigation_bar_glass", summary = true),
@@ -82,20 +88,26 @@ val navigationBarPatch = patch(
     val factory = ::navigationButtonFactory.method
     val iconTypeLookup = ::navigationEnumMethod.method
     check(factory.parameterTypes[2] == iconTypeLookup.returnType)
-    val downloadsButton by lazy {
-        val icon = iconTypeLookup(null, YTIconType.OFFLINE_DOWNLOAD_VALUE)
-        factory(null, "FEmusic_offline", str("morphe_change_start_page_entry_downloads"), icon)
-    }
-
+    val staticFactory = Modifier.isStatic(factory.modifiers)
+    val ownerField = ::navigationButtonOwnerField.field
     val buttonList = ::navigationButtonModelListField.field
-    ::navigationButtonModelConstructors.dexMethodList.forEach { constructor ->
-        constructor.hookMethod {
-            after {
-                if (it.hasThrowable() || !Settings.SHOW_NAVIGATION_BAR_DOWNLOADS_BUTTON.get()) return@after
-                val button = downloadsButton ?: return@after
-                val buttons = buttonList.get(it.thisObject) as? List<*> ?: emptyList<Any>()
-                buttonList.set(it.thisObject, buttons + button)
-            }
+
+    // NexAlloy: the renderer copies this list into the navigation bar before creating the tabs.
+    // Restore the model afterwards so rendering it again cannot append duplicate buttons.
+    NavigationButtonsListFingerprint.hookMethod {
+        before {
+            val model = it.args[0] ?: return@before
+            val buttons = buttonList.get(model) as List<*>?
+            val owner = if (staticFactory) null else ownerField.get(it.thisObject)
+            val sorted = NavigationBarPatch.addNavigationButtons({ browseId, label, iconType ->
+                factory(owner, browseId, label, iconTypeLookup(null, iconType))
+            }, buttons.orEmpty())
+            it.setObjectExtra("navigationButtons", model to buttons)
+            buttonList.set(model, sorted)
+        }
+        after {
+            val saved = it.getObjectExtra("navigationButtons") as? Pair<*, *> ?: return@after
+            buttonList.set(saved.first, saved.second)
         }
     }
 
@@ -118,6 +130,7 @@ val navigationBarPatch = patch(
             }
             view.findViewById<TextView>(labelId)?.let(NavigationBarPatch::hideNavigationLabel)
             NavigationBarPatch.hideNavigationButton(view)
+            NavigationBarPatch.setNavigationSettingsButton(view)
         }
     })
 }

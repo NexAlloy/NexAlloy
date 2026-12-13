@@ -71,7 +71,7 @@ class MainHook : XposedModule() {
                 }
             val failedPatchNames = patchResult.getOrDefault(emptyList())
             if (supportedVersion != null && (patchResult.isFailure || failedPatchNames.isNotEmpty()) &&
-                PatchRecovery.schedule(app, patchInfo.appName, supportedVersion, failedPatchNames)
+                app.schedulePatchFailureDialog(patchInfo.appName, supportedVersion, failedPatchNames)
             ) {
                 return@inContext
             }

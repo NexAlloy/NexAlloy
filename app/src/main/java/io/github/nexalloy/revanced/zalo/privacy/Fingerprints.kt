@@ -8,6 +8,7 @@ import java.lang.reflect.Modifier
 private const val SHOW_ONLINE_SETTING = "PRIVACY_SETTINGS_SHOW_ONLINE_STATUS_"
 private const val ONLINE_FRIENDS_SETTING = "SETTING_SHOW_ONLINE_FRIEND_WITH_STATUS"
 private const val MAIN_TAB_VIEW = "com.zing.zalo.ui.maintab.MainTabView"
+private const val REQUEST_PACKET = "com.zing.zalocore.connection.socket.RequestPacket"
 
 // 26.11 strips Kotlin null-check strings such as the "ackMsgList" parameter name.
 object SeenAckSocketFingerprint : Fingerprint(
@@ -21,15 +22,18 @@ object SeenAckRepositoryFingerprint : Fingerprint(
     returnType = "V",
 )
 
-object TypingSocketFingerprint : Fingerprint(
-    classFingerprint = SeenAckSocketFingerprint,
-    parameters = listOf("Ljava/lang/String;", "I", "Z", "Z"),
-    returnType = "V",
-)
+val typingSocketFingerprint = findMethodDirect {
+    val packet = findMethod {
+        matcher {
+            paramTypes("java.lang.String", "int", "boolean", "boolean")
+            addInvoke { declaredClass(REQUEST_PACKET); name = "<init>" }
+        }
+    }.single()
+    if (packet.returnTypeName == "void") packet else packet.callers.single()
+}
 
 object TypingRepositoryFingerprint : Fingerprint(
-    custom = { declaredClass { usingStrings("ACK receive msg | ") } },
-    parameters = listOf("Ljava/lang/String;", "I", "Z", "Z"),
+    custom = { usingNumbers(10_000L, 3_000L, 3_600_001L) },
     returnType = "V",
 )
 

@@ -14,7 +14,7 @@ import io.github.nexalloy.scopedHook
 
 /**
  * RenderNext (ElementsView) renders CSS-styled elements that Litho cannot style.
- * Keep the stock RenderNext enablement check for those elements.
+ * Keep the server choice for those elements, both in the proto and in the config.
  */
 val disableRenderNextPatch = patch(
     description = "Disables RenderNext, so the app is rendered with Litho.",
@@ -53,13 +53,25 @@ val disableRenderNextPatch = patch(
         }
     }
 
+    // Every read of the config field decides if an element is RenderNext,
+    // and the field is kept only for the elements styled with CSS.
     val configParentField = ::RenderNextConfigParentField.field
     val configField = ::RenderNextConfigField.field
     ::RenderNextConfigFieldReadFingerprint.dexMethodList.forEach {
         it.hookMethod {
             before {
-                it.args[0].let { configParentField.get(it) }
-                    ?.let { configField.set(it, false) }
+                val element = it.args[0] ?: return@before
+                val config = configParentField.get(element) ?: return@before
+                val enabled = configField.getBoolean(config)
+                if (enabled && !DisableRenderNextPatch.isRenderNextConfigEnabled(enabled, element)) {
+                    // NexAlloy: limit the override to the reader instead of changing the saved config.
+                    it.setObjectExtra("renderNextConfig", config)
+                    configField.setBoolean(config, false)
+                }
+            }
+            after {
+                val config = it.getObjectExtra("renderNextConfig") ?: return@after
+                configField.setBoolean(config, true)
             }
         }
     }

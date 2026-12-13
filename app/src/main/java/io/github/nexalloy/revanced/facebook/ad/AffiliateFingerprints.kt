@@ -78,14 +78,19 @@ val affiliateCommentCardFingerprint = findMethodDirect {
 
 /**
  * Picks the call-to-action card a reel shows. Older builds filtered the candidates in
- * `filterCtasForCategorySuppression(list, set)`; since 588 the candidates go straight into
- * `static pick(surface, shown, candidates, rules)`.
+ * `filterCtasForCategorySuppression(list, set)`; since 588 the candidates go through a static wrapper
+ * (`pick(surface, shown, candidates, rules)`, `pick(surface, manager, candidates)` since 590) that is the only
+ * caller of `static choose(Collection, List)`, whose result holds the chosen card.
  */
 val affiliateCtaFilterFingerprint = findMethodDirect {
     val named = findMethod {
         matcher { name = "filterCtasForCategorySuppression"; paramTypes("java.util.List", "java.util.Set"); returnType = "java.util.List" }
     }.firstOrNull()
-    named ?: findMethod {
-        matcher { modifiers = Modifier.STATIC; paramTypes(null, ctaEnum().name, "java.util.Collection", "java.util.List") }
-    }.single()
+    named ?: run {
+        val cta = ctaEnum().name
+        val choose = findMethod {
+            matcher { modifiers = Modifier.STATIC; paramTypes("java.util.Collection", "java.util.List") }
+        }.single { m -> getClassData(m.returnTypeName)?.fields.orEmpty().any { it.typeName == cta } }
+        choose.callers.single()
+    }
 }
