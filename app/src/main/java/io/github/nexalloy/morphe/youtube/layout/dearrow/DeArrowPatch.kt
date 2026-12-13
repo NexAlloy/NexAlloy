@@ -8,7 +8,7 @@ import app.morphe.extension.youtube.settings.preference.DeArrowGuidelinesPrefere
 import app.morphe.extension.youtube.settings.preference.DeArrowPrivateUserIdPreference
 import app.morphe.extension.youtube.settings.preference.DeArrowTimeStepPreference
 import app.morphe.extension.youtube.settings.preference.DeArrowVoteButtonSwitchPreference
-import io.github.nexalloy.R
+import app.morphe.extension.youtube.videoplayer.PlayerButton
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.glide.GlideRequestBuilderLoadGenericFingerprint
 import io.github.nexalloy.morphe.shared.misc.litho.relayout.lithoRelayoutPatch
@@ -26,10 +26,8 @@ import io.github.nexalloy.morphe.youtube.misc.imageurlhook.addImageUrlHook
 import io.github.nexalloy.morphe.youtube.misc.imageurlhook.addImageUrlSuccessCallbackHook
 import io.github.nexalloy.morphe.youtube.misc.imageurlhook.cronetImageUrlHookPatch
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.ControlInitializer
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.LegacyPlayerControls
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.addTopControl
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.initializeTopControl
+import io.github.nexalloy.morphe.youtube.misc.playercontrols.addPlayerTopButton
+import io.github.nexalloy.morphe.youtube.misc.playercontrols.playerTopButtonsPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
 import io.github.nexalloy.patch
@@ -41,7 +39,7 @@ val deArrowPatch = patch(
 ) {
     dependsOn(
         NavigationBarHook,
-        LegacyPlayerControls,
+        playerTopButtonsPatch,
         VideoInformationPatch,
         cronetImageUrlHookPatch,
         // Thumbnails that fail to load are loaded again by mounting the Litho views again.
@@ -131,12 +129,8 @@ val deArrowPatch = patch(
     // Other patches use DeArrow only if this patch is included.
     setExtensionIsPatchIncluded(DeArrowPatch::class.java)
 
-    val voteId = R.id.morphe_dearrow_vote_button
-    addTopControl(
-        R.layout.morphe_dearrow_vote_button, voteId, voteId)
-    initializeTopControl(
-        ControlInitializer(
-            voteId, DeArrowVoteButton::initializeLegacyButton))
+    addPlayerTopButton(PlayerButton.DEARROW_VOTE, DeArrowVoteButton::initializeTopButton)
+
     GlideRequestBuilderLoadGenericFingerprint.hookMethod {
         before { it.args[0] = DeArrowPatch.getImageModel(it.args[0]) }
     }

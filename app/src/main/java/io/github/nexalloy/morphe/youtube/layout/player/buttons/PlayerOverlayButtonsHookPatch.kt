@@ -1,7 +1,9 @@
 package io.github.nexalloy.morphe.youtube.layout.player.buttons
 
 import android.view.View
+import app.morphe.extension.youtube.videoplayer.PlayerButton
 import app.morphe.extension.youtube.videoplayer.PlayerOverlayButton
+import io.github.nexalloy.morphe.youtube.misc.playercontrols.LegacyPlayerControls
 import io.github.nexalloy.morphe.youtube.misc.playercontrols.fullscreen_button_id
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -9,11 +11,13 @@ import org.luckypray.dexkit.wrap.DexMethod
 
 private val initializeButtonList = mutableListOf<(view: View) -> Unit>()
 
-fun addPlayerBottomButton(initializeButton: (view: View) -> Unit) {
+internal fun addPlayerBottomButton(button: PlayerButton, initializeButton: (view: View) -> Unit) {
+    button.registered = true
     initializeButtonList.add(initializeButton)
 }
 
 val playerOverlayButtonsHook = patch {
+    dependsOn(LegacyPlayerControls)
 
     ExploderUIFullscreenButtonFingerprint.hookMethod(scopedHook(DexMethod("Landroid/view/View;->findViewById(I)Landroid/view/View;").toMember()) {
         val fullscreenButtonId = fullscreen_button_id
@@ -26,8 +30,8 @@ val playerOverlayButtonsHook = patch {
         }
     })
 
-    addPlayerBottomButton(PlayerOverlayButton::initializeButton)
+    initializeButtonList.add(PlayerOverlayButton::initializeButton)
 
     // TODO Addon
-    // addPlayerBottomButton(AddOnApi::initializeButton)
+    // initializeButtonList.add(AddOnApi::initializeButton)
 }
