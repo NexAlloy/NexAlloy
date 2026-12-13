@@ -13,9 +13,9 @@ import app.morphe.extension.youtube.patches.InAppDownloadsPatch
 import app.morphe.extension.youtube.settings.preference.DownloadAudioLanguagePreference
 import app.morphe.extension.youtube.videoplayer.ExportDownloadButton
 import app.morphe.extension.youtube.videoplayer.ExternalDownloadButton
+import app.morphe.extension.youtube.videoplayer.PlayerButton
 import app.morphe.extension.youtube.videoplayer.ShortsDownloadButton
 import de.robv.android.xposed.XC_MethodReplacement.returnConstant
-import io.github.nexalloy.R
 import io.github.nexalloy.callMethod
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
@@ -32,10 +32,8 @@ import io.github.nexalloy.morphe.shared.misc.spoof.plainStreamRequestsPatch
 import io.github.nexalloy.morphe.youtube.layout.flyout.flyoutPatch
 import io.github.nexalloy.morphe.youtube.misc.auth.authHookPatch
 import io.github.nexalloy.morphe.youtube.misc.commandrouter.commandRouterHookPatch
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.ControlInitializer
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.LegacyPlayerControls
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.addTopControl
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.initializeTopControl
+import io.github.nexalloy.morphe.youtube.misc.playercontrols.addPlayerTopButton
+import io.github.nexalloy.morphe.youtube.misc.playercontrols.playerTopButtonsPatch
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
@@ -49,7 +47,7 @@ val Downloads = patch(
             "adds an option to download videos in-app, and exports saved videos to the device.",
 ) {
     dependsOn(
-        LegacyPlayerControls,
+        playerTopButtonsPatch,
         VideoInformationPatch,
         formatStreamInterfacePatch,
         buildRequestPatch,
@@ -88,18 +86,7 @@ val Downloads = patch(
         SwitchPreference("morphe_external_downloader_mark_watched", summary = true),
     )
 
-    addTopControl(
-        R.layout.morphe_external_download_button,
-        R.id.morphe_external_download_button,
-        R.id.morphe_external_download_button
-    )
-
-    initializeTopControl(
-        ControlInitializer(
-            R.id.morphe_external_download_button,
-            ExternalDownloadButton::initializeLegacyButton
-        )
-    )
+    addPlayerTopButton(PlayerButton.EXTERNAL_DOWNLOAD, ExternalDownloadButton::initializeTopButton)
 
     // Use the selected download mode for saves. Other actions still reach the native downloader.
     OfflineVideoEndpointFingerprint.hookMethod {

@@ -20,7 +20,7 @@ import app.morphe.extension.youtube.sponsorblock.ui.CreateSegmentButton
 import app.morphe.extension.youtube.sponsorblock.ui.SponsorBlockStatsPreferenceCategory
 import app.morphe.extension.youtube.sponsorblock.ui.SponsorBlockViewController
 import app.morphe.extension.youtube.sponsorblock.ui.VotingButton
-import io.github.nexalloy.R
+import app.morphe.extension.youtube.videoplayer.PlayerButton
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
@@ -31,11 +31,9 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreferenc
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.screenInfoPreferenceCategory
 import io.github.nexalloy.morphe.youtube.interaction.downloads.OfflineVideoEndpointFingerprint
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.ControlInitializer
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.LegacyPlayerControls
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.addTopControl
+import io.github.nexalloy.morphe.youtube.misc.playercontrols.addPlayerTopButton
 import io.github.nexalloy.morphe.youtube.misc.playercontrols.disableNewPlayerControlsFeatureFlag
-import io.github.nexalloy.morphe.youtube.misc.playercontrols.initializeTopControl
+import io.github.nexalloy.morphe.youtube.misc.playercontrols.playerTopButtonsPatch
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_36_or_greater
@@ -69,7 +67,7 @@ val SponsorBlock = patch(
         VideoInformationPatch,
         VideoId,
         PlayerTypeHook,
-        LegacyPlayerControls,
+        playerTopButtonsPatch,
         VersionCheck
     )
 
@@ -181,12 +179,6 @@ val SponsorBlock = patch(
         )
     )
 
-    addTopControl(
-        R.layout.morphe_sb_button,
-        R.id.morphe_sb_voting_button,
-        R.id.morphe_sb_create_segment_button
-    )
-
     // Hook the video time methods.
     videoTimeHook(YouTubeSponsorBlockConfig::setVideoTime)
     hookVideoId(YouTubeSponsorBlockConfig::setCurrentVideoId)
@@ -229,18 +221,8 @@ val SponsorBlock = patch(
     )
 
     // Change visibility of the buttons.
-    initializeTopControl(
-        ControlInitializer(
-            R.id.morphe_sb_create_segment_button,
-            CreateSegmentButton::initializeLegacyButton
-        )
-    )
-    initializeTopControl(
-        ControlInitializer(
-            R.id.morphe_sb_voting_button,
-            VotingButton::initializeLegacyButton
-        )
-    )
+    addPlayerTopButton(PlayerButton.SPONSOR_BLOCK_CREATE_SEGMENT, CreateSegmentButton::initializeTopButton)
+    addPlayerTopButton(PlayerButton.SPONSOR_BLOCK_VOTING, VotingButton::initializeTopButton)
 
     // Append the new time to the player layout.
     AppendTimeFingerprint.hookMethod {

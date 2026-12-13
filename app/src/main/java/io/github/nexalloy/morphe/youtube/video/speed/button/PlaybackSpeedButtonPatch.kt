@@ -1,6 +1,7 @@
 package io.github.nexalloy.morphe.youtube.video.speed.button
 
 import app.morphe.extension.youtube.videoplayer.PlaybackSpeedDialogButton
+import app.morphe.extension.youtube.videoplayer.PlayerButton
 import io.github.nexalloy.R
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -40,7 +41,7 @@ val PlaybackSpeedButton = patch(
         ),
     )
 
-    addPlayerBottomButton(PlaybackSpeedDialogButton::initializeButton)
+    addPlayerBottomButton(PlayerButton.PLAYBACK_SPEED, PlaybackSpeedDialogButton::initializeButton)
 
     addLegacyBottomControl(R.layout.morphe_playback_speed_dialog_button)
     initializeLegacyBottomControl(

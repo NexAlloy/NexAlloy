@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.youtube.video.quality
 
+import app.morphe.extension.youtube.videoplayer.PlayerButton
 import app.morphe.extension.youtube.videoplayer.VideoQualityDialogButton
 import io.github.nexalloy.R
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -28,7 +29,7 @@ val VideoQualityDialogButtonPatch = patch(
             SwitchPreference("morphe_video_quality_dialog_button_resolution", summary = true)
         )
     )
-    addPlayerBottomButton(VideoQualityDialogButton::initializeButton)
+    addPlayerBottomButton(PlayerButton.VIDEO_QUALITY, VideoQualityDialogButton::initializeButton)
 
     addLegacyBottomControl(R.layout.morphe_video_quality_dialog_button_container)
     initializeLegacyBottomControl(

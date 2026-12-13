@@ -1,6 +1,7 @@
 package io.github.nexalloy.morphe.youtube.interaction.copyvideolink
 
 import app.morphe.extension.youtube.videoplayer.CopyVideoLinkButton
+import app.morphe.extension.youtube.videoplayer.PlayerButton
 import io.github.nexalloy.R
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
@@ -30,7 +31,7 @@ val CopyVideoLinkButtonPatch = patch(
             SwitchPreference("morphe_copy_video_link_with_timestamp_button", summary = true)
         )
     )
-    addPlayerBottomButton(CopyVideoLinkButton::initializeButton)
+    addPlayerBottomButton(PlayerButton.COPY_VIDEO_LINK, CopyVideoLinkButton::initializeButton)
 
     addLegacyBottomControl(R.layout.morphe_copy_video_url_button)
     initializeLegacyBottomControl(
