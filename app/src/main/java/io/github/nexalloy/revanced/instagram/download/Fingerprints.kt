@@ -6,7 +6,6 @@ import io.github.nexalloy.revanced.instagram.mediaClass
 import io.github.nexalloy.revanced.instagram.pandoGetter
 import io.github.nexalloy.revanced.instagram.userClass
 import org.luckypray.dexkit.DexKitBridge
-import org.luckypray.dexkit.query.enums.StringMatchType
 import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
@@ -41,8 +40,8 @@ private fun DexKitBridge.classNamed(name: String): ClassData? =
 val videoUrlConstructorFingerprint = findMethodDirect {
     findMethod {
         matcher {
+            declaredClass(VIDEO_URL_CLASS)
             name = "<init>"
-            usingStrings(listOf("VideoUrl object with null url"), StringMatchType.Contains)
         }
     }.single()
 }
@@ -173,7 +172,12 @@ val postOptionClickMethods = findMethodListDirect {
             returnType = "void"
             paramTypes(MEDIA_OPTION_CLASS)
         }
-    }
+    } + findMethod {
+        matcher {
+            returnType = "void"
+            usingEqStrings("clips_action_sheet")
+        }
+    }.filter { it.paramTypeNames.firstOrNull() == MEDIA_OPTION_CLASS }
 }
 
 val postMenuAllowlistMethods = findMethodListDirect {
