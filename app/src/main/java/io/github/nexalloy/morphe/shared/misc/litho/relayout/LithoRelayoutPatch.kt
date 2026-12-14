@@ -6,6 +6,7 @@ import app.morphe.extension.shared.patches.LithoRelayoutPatch
 import app.morphe.extension.shared.patches.LithoRelayoutPatch.ComponentTreeInterface
 import app.morphe.extension.shared.patches.LithoRelayoutPatch.LithoViewInterface
 import io.github.nexalloy.createProxy
+import io.github.nexalloy.morphe.shared.misc.litho.hosts.lithoHostsPatch
 import io.github.nexalloy.patch
 import java.util.WeakHashMap
 
@@ -16,6 +17,8 @@ import java.util.WeakHashMap
 val lithoRelayoutPatch = patch(
     description = "Adds support to force Litho views to calculate their layout again."
 ) {
+    dependsOn(lithoHostsPatch)
+
     val lithoViewClass = LithoViewOnMeasureFingerprint.declaredClass
     val forceLayoutField = ::lithoForceLayoutField.field
     val unmountAllItems = LithoViewUnmountAllItemsFingerprint.method

@@ -1,6 +1,6 @@
 package io.github.nexalloy.morphe.shared.layout.returnyoutubedislike
 
-import com.facebook.litho.ComponentHost
+import android.view.ViewGroup
 import io.github.nexalloy.PatchExecutor
 
 /**
@@ -8,14 +8,14 @@ import io.github.nexalloy.PatchExecutor
  * lay out with the same Litho components.
  */
 internal fun PatchExecutor.hookLikeDislikeButtons(
-    onComponentHostContentDescription: (ComponentHost, CharSequence?) -> CharSequence?,
+    onComponentHostContentDescription: (ViewGroup, CharSequence?) -> CharSequence?,
     onYogaSetWidth: (Long, Float) -> Unit
 ) {
     // The compact action bar has icon only like and dislike buttons with no text to hook,
     // so the counts are drawn over the button host views, which are found by their view tag.
     ComponentHostSetContentDescriptionFingerprint.hookMethod {
         before {
-            it.args[0] = onComponentHostContentDescription(it.thisObject as ComponentHost, it.args[0] as? CharSequence)
+            it.args[0] = onComponentHostContentDescription(it.thisObject as ViewGroup, it.args[0] as? CharSequence)
         }
     }
 

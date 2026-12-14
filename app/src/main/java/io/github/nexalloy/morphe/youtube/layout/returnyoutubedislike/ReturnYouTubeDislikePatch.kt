@@ -19,9 +19,13 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.screenInfoPrefe
 import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
 import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
 import io.github.nexalloy.morphe.shared.misc.textcomponent.textComponentPatch
-import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.feedcards.feedVideoCardsHookPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.videoactionbar.restoreOldVideoActionBarPatch
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextLayout
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
+import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
+import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
 import io.github.nexalloy.morphe.youtube.video.videoid.VideoId
@@ -42,6 +46,8 @@ val returnYouTubeDislikePatch = patch(
         VideoInformationPatch,
         PlayerTypeHook,
         feedVideoCardsHookPatch,
+        renderNextHookPatch,
+        VersionCheck,
         restoreOldVideoActionBarPatch
     )
 
@@ -114,4 +120,9 @@ val returnYouTubeDislikePatch = patch(
         ReturnYouTubeDislikePatch::onComponentHostContentDescription,
         ReturnYouTubeDislikePatch::onYogaSetWidth
     )
+
+    // The buttons drawn by RenderNext are found by the element keys of their views.
+    if (is_21_23_or_greater) {
+        hookRenderNextLayout(ReturnYouTubeDislikePatch::onRenderNextLayout)
+    }
 }

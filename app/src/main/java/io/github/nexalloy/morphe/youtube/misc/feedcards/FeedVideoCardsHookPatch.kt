@@ -1,9 +1,11 @@
 package io.github.nexalloy.morphe.youtube.misc.feedcards
 
+import android.view.ViewGroup
 import app.morphe.extension.youtube.patches.utils.FeedVideoCardsPatch
-import com.facebook.litho.ComponentHost
-import io.github.nexalloy.morphe.youtube.layout.originaltitles.hookCompactVideoTitle
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
+import io.github.nexalloy.morphe.youtube.layout.originaltitles.hookCompactVideoTitle
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextLayout
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
@@ -18,7 +20,8 @@ import io.github.nexalloy.patch
 internal val feedVideoCardsHookPatch = patch(
     description = "Hooks the video cards of the feeds and finds their video ids.",
 ) {
-    dependsOn(elementProtoParserHookPatch, PlayerTypeHook, VideoInformationPatch, VideoId)
+    // Reads the texts of the cards, drawn by Litho or RenderNext.
+    dependsOn(elementProtoParserHookPatch, PlayerTypeHook, VideoInformationPatch, VideoId, renderNextHookPatch)
 
     // The elements of the videos include the thumbnail url with the video id,
     // and the texts of the video, which are matched to the texts of the laid out cards.
@@ -32,10 +35,13 @@ internal val feedVideoCardsHookPatch = patch(
     FeedCardComponentHostLayoutFingerprint.hookMethod {
         after {
             if (!it.hasThrowable()) {
-                FeedVideoCardsPatch.onComponentHostLayout(it.thisObject as ComponentHost)
+                FeedVideoCardsPatch.onComponentHostLayout(it.thisObject as ViewGroup)
             }
         }
     }
+    // RenderNext draws the feed videos too, with a view group for each node of the element.
+    hookRenderNextLayout(FeedVideoCardsPatch::onComponentHostLayout)
+
     // Compact videos are not drawn by Litho, such as the videos of the watch history.
     hookCompactVideoTitle(FeedVideoCardsPatch::onCompactVideoBound)
 }
