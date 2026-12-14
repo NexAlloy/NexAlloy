@@ -61,7 +61,8 @@ private object ChangeTab : Fingerprint(
     returnType = "V",
     filters = listOf(
         fieldAccess(definingClass = "this", type = FUNCTION1, opcode = Opcode.IGET_OBJECT),
-        fieldAccess(definingClass = "Lcom/x/navigation/", name = "COMMUNITIES", opcode = Opcode.SGET_OBJECT),
+        // NexAlloy: The Spaces action still uses the tab callback after X removed Communities from the drawer.
+        fieldAccess(definingClass = "Lcom/x/navigation/", name = "SPACES", opcode = Opcode.SGET_OBJECT),
         methodCall(definingClass = FUNCTION1, name = "invoke", parameters = listOf(OBJECT), returnType = OBJECT),
     ),
 )

@@ -131,6 +131,16 @@ internal fun sharedLithoFilterPatch(
         }
 
         val gridBytes = ::gridElementBytesField.field
+        // The filters cannot see elements hidden by removing their bytes (including CSS
+        // elements rejected by RenderNext). Remove the item once its constructor stores them.
+        ElementItemConstructorFingerprint.hookMethod {
+            after {
+                if (!it.hasThrowable()) {
+                    LithoFilterPatch.removeHiddenElementListItem(it.thisObject, gridBytes.get(it.thisObject) as? ByteArray)
+                }
+            }
+        }
+
         val itemsField = ::listSectionItemsField.field
         val removeItem = ListSectionRemoveItemFingerprint.method
         val isGrid = ::listSectionIsGridMethod.method

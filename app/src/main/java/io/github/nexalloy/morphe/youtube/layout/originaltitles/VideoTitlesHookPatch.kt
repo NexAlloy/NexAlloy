@@ -13,6 +13,8 @@ import io.github.nexalloy.morphe.shared.misc.litho.relayout.lithoRelayoutPatch
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
 import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextSpannableString
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.video.videoid.VideoId
 import io.github.nexalloy.morphe.youtube.video.videoid.hookBackgroundPlayVideoId
@@ -27,6 +29,7 @@ internal val videoTitlesHookPatch = patch(
         elementProtoParserHookPatch,
         lithoSpannableStringPatch,
         lithoRelayoutPatch,
+        renderNextHookPatch,
         VideoId
     )
 
@@ -36,6 +39,7 @@ internal val videoTitlesHookPatch = patch(
     // fetched are shown as loading, and the Litho views are laid out again when fetched.
     hookElement(RestoreOriginalTitlesPatch::restoreOriginalTitle)
     hookLithoSpannableString(RestoreOriginalTitlesPatch::onLithoTextLoaded)
+    hookRenderNextSpannableString(RestoreOriginalTitlesPatch::onLithoTextLoaded)
 
     // The original description is fetched when the video is opened,
     // and replaced when the description panel is opened.

@@ -1,11 +1,14 @@
 package io.github.nexalloy.morphe.youtube.misc.debugging
 
+import app.morphe.extension.youtube.patches.RenderNextLoggingPatch
 import app.morphe.extension.youtube.patches.SavePushNotificationsPatch
 import app.morphe.extension.youtube.settings.preference.SavedPushNotificationsPreference
 import io.github.nexalloy.morphe.shared.misc.debugging.enableDebuggingPatch
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextLayout
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_40_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_41_or_greater
@@ -17,7 +20,8 @@ import io.github.nexalloy.morphe.youtube.shared.pushNotificationHookPatch
 
 val EnableDebugging = enableDebuggingPatch(
     block = {
-        dependsOn(VersionCheck, pushNotificationHookPatch)
+        dependsOn(VersionCheck, pushNotificationHookPatch, renderNextHookPatch)
+        hookRenderNextLayout(RenderNextLoggingPatch::onRenderNextLayout)
         observePushNotification(
             SavePushNotificationsPatch::savePushNotificationBytes
         )
@@ -34,6 +38,7 @@ val EnableDebugging = enableDebuggingPatch(
     preferenceScreen = PreferenceScreen.MISC,
     additionalDebugPreferences = listOf(
         ListPreference("morphe_debug_litho"),
+        SwitchPreference("morphe_debug_render_next", summary = true),
         SwitchPreference("morphe_debug_save_push_notifications", summary = true),
         NonInteractivePreference(
             "morphe_debug_saved_push_notifications",

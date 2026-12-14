@@ -6,7 +6,6 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.StrictQuery
-import io.github.nexalloy.morphe.StringComparisonType
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
@@ -53,12 +52,15 @@ internal object ResourceBytesFingerprint : Fingerprint(
     )
 )
 
+/**
+ * Reads the bytes of a list element to choose RenderNext or Litho. An empty element uses Litho.
+ */
 @TargetApp("youtube")
 internal object RenderNextEnablementCheckFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "Z",
     filters = listOf(
-        string("RenderNextEnablementCheck", StringComparisonType.CONTAINS)
+        string("Failed to read Element proto passed in to RenderNextEnablementCheck: ")
     )
 )
 

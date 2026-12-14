@@ -91,6 +91,9 @@ private val lithoHooks = mutableListOf<(ContextInterface, CharSequence) -> CharS
 private fun transformLithoText(context: ContextInterface, original: CharSequence) =
     lithoHooks.fold(original) { text, hook -> hook(context, text) }
 
+// RenderNext does not build its texts here: a patch that also changes the texts of RenderNext
+// calls hookRenderNextSpannableString() too, and handles the context of a whole element it gives.
+// TODO RenderNext: Port the remaining patches that change texts.
 internal fun hookLithoSpannableString(hook: (ContextInterface, CharSequence) -> CharSequence) {
     lithoHooks.add(hook)
 }

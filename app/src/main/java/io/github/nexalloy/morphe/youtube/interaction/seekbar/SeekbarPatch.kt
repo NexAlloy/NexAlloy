@@ -1,14 +1,15 @@
 package io.github.nexalloy.morphe.youtube.interaction.seekbar
 
 import android.view.MotionEvent
+import android.view.ViewGroup
 import app.morphe.extension.youtube.patches.FeedThumbnailScrubPatch
 import app.morphe.extension.youtube.patches.FeedVideoActionsPatch
-import com.facebook.litho.ComponentHost
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.youtube.interaction.copytext.ComponentHostDispatchTouchEventFingerprint
 import io.github.nexalloy.morphe.youtube.misc.feedcards.feedVideoCardsHookPatch
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextTouch
 import io.github.nexalloy.morphe.youtube.misc.loadvideo.loadVideoHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
@@ -55,11 +56,14 @@ val seekbarPatch = patch(
     ComponentHostDispatchTouchEventFingerprint.hookMethod {
         before {
             if (FeedVideoActionsPatch.onComponentHostTouch(
-                    it.thisObject as ComponentHost, it.args[0] as MotionEvent
+                    it.thisObject as ViewGroup, it.args[0] as MotionEvent
                 )
             ) {
                 it.result = true
             }
         }
     }
+
+    // RenderNext draws the feed videos too, with a view group for each node of the element.
+    hookRenderNextTouch(FeedVideoActionsPatch::onComponentHostTouch)
 }

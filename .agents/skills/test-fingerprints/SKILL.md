@@ -20,6 +20,19 @@ Obtain missing original APKs for the versions in scope with
 [download-apks](../download-apks/SKILL.md). For upstream syncs, use the
 [version coverage defined by merge-upstream-patches](../merge-upstream-patches/SKILL.md#4-verify).
 
+## Retiring upstream versions
+
+During a Morphe sync, compare the app's `AppTarget` versions in
+`patches/src/main/kotlin/app/morphe/patches/<app>/shared/Constants.kt` at the
+previous upstream baseline and the target release. A version is retired when
+it leaves both the supported and experimental lists. Keep versions that change
+categories or remain listed for older Android releases.
+
+For each retired version, remove all of its version codes across ABI files in
+`.agents/skills/download-apks/version-codes/<package>/` and its matching APKs
+under `app/binaries/`, including inactive variants. Verify the package and exact
+version name before deleting. Report the removals with the sync.
+
 ## File names and application folders
 
 The APK's **file name must start with a recognized package name**. The test uses
@@ -117,6 +130,10 @@ APK. Inspect the actual matched method, field, and class identities, not just te
 counts. A skipped, undiscovered, or null result is not a validated match. For
 version-specific branches, check matches on both sides of the boundary within
 the versions in scope. Report missing coverage for those versions.
+
+When the report gives `reason: version`, name the affected fingerprint or feature
+and its version range. This skip applies only to that check. Keep testing the
+other applicable fingerprints on the APK. Never infer retirement from a skip.
 
 Reuse the general multi-version runner. Do not retain unit tests tied to a
 particular APK path, version, or obfuscated member.

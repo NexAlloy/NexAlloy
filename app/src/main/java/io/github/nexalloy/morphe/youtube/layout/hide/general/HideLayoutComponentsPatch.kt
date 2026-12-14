@@ -49,6 +49,8 @@ import io.github.nexalloy.morphe.youtube.misc.aislist.aiSListPatch
 import io.github.nexalloy.morphe.youtube.misc.engagement.EngagementPanelHook
 import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.litho.node.TreeNodeElementHook
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextSpannableString
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseIdHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHook
@@ -86,6 +88,7 @@ val HideLayoutComponents = patch(
         TreeNodeElementHook,
         inclusiveSpanPatch,
         textComponentPatch,
+        renderNextHookPatch,
     )
 
     setExtensionIsPatchIncluded(LayoutComponentsFilter::class.java)
@@ -362,6 +365,7 @@ val HideLayoutComponents = patch(
         SwitchPreference("morphe_hide_surveys", summary = true),
         SwitchPreference("morphe_hide_ticket_shelf"),
         SwitchPreference("morphe_hide_unavailable_videos_hidden_banner", summary = true),
+        // TODO: Enable both metadata settings once the other subtitle layouts are handled.
 //        SwitchPreference(
 //            "morphe_hide_upload_time",
 //            summary = true,
@@ -435,10 +439,19 @@ val HideLayoutComponents = patch(
     hookElement(KeywordContentFilter::onElementLoaded)
     hookTreeNodeResult(CommentsFilter::hideCommentsFilterBarOptions)
 
+    // region hide view count and upload time of the cards
+
+    // The cards show the view count and the upload time in parts of their own, which are removed from the element.
+    hookElement(LayoutComponentsFilter::hideCardMetadataParts)
+
+    // The RenderNext cards show them in the text below the title.
+    hookRenderNextSpannableString(LayoutComponentsFilter::onLithoTextLoaded)
+
+    // endregion
+
     // region hide mix playlists
 
     hookElement(LayoutComponentsFilter::hideMixCards)
-    hookElement(LayoutComponentsFilter::hideCardMetadataParts)
     ParseElementFromBufferFingerprint.hookMethod({
         val emptyComponent = ::emptyComponentClass.clazz.new()
         after {
@@ -578,7 +591,7 @@ val HideLayoutComponents = patch(
 
     // TODO hide YouTube Doodles
 
-    // TODO hide view count
+    // TODO: Hook modifyFeedSubtitleSpan and modifyVideoMetadataText for the remaining layouts.
 
     // region hide filter bar
     // dimen.filter_bar_height
