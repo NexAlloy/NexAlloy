@@ -96,8 +96,8 @@ private fun PatchExecutor.bindGalleryPagination() {
     val paginatorState = ::GalleryPaginatorState.method
     val value = ::GalleryPagingStateValue.method
     val needsMore = ::GalleryPagingNeedsMore.method
-    val terminated = ::GalleryPagingTerminated.method
-    val threshold = ::GalleryPagingThreshold.method
+    val terminated = GalleryPagingTerminated.method
+    val threshold = GalleryPagingThreshold.method
 
     galleryBridge("createPagingEvent") { loadMore.newInstance(trigger, 0, 0) }
     galleryBridge("createBottomPaginatorClassName") { paginatorState.declaringClass.name }

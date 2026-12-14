@@ -7,6 +7,7 @@
 package io.github.nexalloy.morphe.newx.misc.mediatab
 
 import io.github.nexalloy.AllowAbstract
+import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
@@ -304,30 +305,31 @@ internal val PagingStateInterface = findClassDirect {
         .single { it.descriptor.startsWith(PAGING) }
 }
 
-// The native scroll trigger reads the threshold and decides whether to fetch another page.
-private object BottomPaginationScrollTrigger : Fingerprint(
-    isStatic = true,
-    returnType = "V",
-    parameters = {
-        listOf(
-            PagingStateInterface().descriptor, "Landroidx/compose/foundation/lazy/", FUNCTION2, COMPOSER, "I",
-        )
-    },
-    filters = listOf(
-        methodCall(
-            definingClass = { PagingStateInterface().descriptor },
-            parameters = emptyList(),
-            returnType = "I",
-            opcode = Opcode.INVOKE_INTERFACE,
-        ),
-    ),
+internal object GalleryPagingTerminated : Fingerprint(
+    definingClass = { PagingStateInterface().descriptor },
+    name = "isTerminated",
+    parameters = emptyList(),
+    returnType = "Z",
 )
 
-internal val GalleryPagingTerminated = findMethodDirect {
-    PagingStateInterface().methods.single {
-        it.name == "isTerminated" && it.paramTypes.isEmpty() && it.returnType!!.descriptor == "Z"
-    }
-}
+@AllowAbstract
+internal object GalleryPagingThreshold : Fingerprint(
+    definingClass = { PagingStateInterface().descriptor },
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.ABSTRACT),
+    parameters = emptyList(),
+    returnType = "I",
+)
+
+// NexAlloy: Match the bottom paginator's own scroll effect across Compose parameter reorderings.
+private object BottomPaginationScrollTrigger : Fingerprint(
+    definingClass = "${PAGING}bottom/",
+    isStatic = true,
+    returnType = "V",
+    filters = listOf(
+        methodCall(reference = { GalleryPagingThreshold() }),
+        methodCall(reference = { GalleryPagingTerminated() }),
+    ),
+)
 
 @get:AllowAbstract
 internal val GalleryPagingNeedsMore = findMethodDirect {
@@ -337,9 +339,4 @@ internal val GalleryPagingNeedsMore = findMethodDirect {
         it.declaredClass?.descriptor == state && it.paramTypes.isEmpty() &&
             it.returnType?.descriptor == "Z" && it.descriptor != terminated
     }
-}
-
-@get:AllowAbstract
-internal val GalleryPagingThreshold = findMethodDirect {
-    BottomPaginationScrollTrigger.instructionMatches.single().instruction.methodRef!!
 }
