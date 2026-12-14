@@ -118,7 +118,7 @@ inline fun scopedHook(
     return hook
 }
 
-class ScopedHook : XC_MethodHook() {
+class ScopedHook(private val onExit: IHookCallback? = null) : XC_MethodHook() {
     inline fun hookInnerMethod(
         hookMethod: Member,
         crossinline before: IScopedHookCallback,
@@ -157,6 +157,7 @@ class ScopedHook : XC_MethodHook() {
     override fun afterHookedMethod(param: MethodHookParam) {
         outerParam.remove()
         innerDepth.remove()
+        onExit?.invoke(param)
     }
 }
 
