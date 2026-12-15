@@ -1,6 +1,7 @@
 package io.github.nexalloy.morphe.youtube.layout.dearrow
 
 import app.morphe.extension.youtube.patches.dearrow.DeArrowPatch
+import app.morphe.extension.youtube.patches.dearrow.DeArrowTitleIcon
 import app.morphe.extension.youtube.patches.dearrow.DeArrowVoteButton
 import app.morphe.extension.youtube.settings.preference.DeArrowAboutPreference
 import app.morphe.extension.youtube.settings.preference.DeArrowAccountPreferenceCategory
@@ -25,6 +26,7 @@ import io.github.nexalloy.morphe.youtube.misc.imageurlhook.addImageUrlErrorCallb
 import io.github.nexalloy.morphe.youtube.misc.imageurlhook.addImageUrlHook
 import io.github.nexalloy.morphe.youtube.misc.imageurlhook.addImageUrlSuccessCallbackHook
 import io.github.nexalloy.morphe.youtube.misc.imageurlhook.cronetImageUrlHookPatch
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextTouch
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.playercontrols.addPlayerTopButton
 import io.github.nexalloy.morphe.youtube.misc.playercontrols.playerTopButtonsPatch
@@ -93,7 +95,9 @@ val deArrowPatch = patch(
             sorting = Sorting.UNSORTED,
             preferences = setOf(
                 TextPreference("morphe_dearrow_api_url"),
-                SwitchPreference("morphe_dearrow_connection_toast", summary = true)
+                SwitchPreference("morphe_dearrow_anonymize", summary = true),
+                SwitchPreference("morphe_dearrow_connection_toast",
+                    titleKey = "morphe_toast_on_connection_error_title", summary = true)
             )
         ),
         PreferenceCategory(
@@ -105,9 +109,10 @@ val deArrowPatch = patch(
                     tag = DeArrowGuidelinesPreference::class.java,
                     selectable = true),
                 TextPreference("morphe_dearrow_vote_time_step", inputType = InputType.NUMBER,
+                    titleKey = "morphe_time_adjustment_step_title",
                     tag = DeArrowTimeStepPreference::class.java),
                 TextPreference("morphe_sb_private_user_id_Do_Not_Share",
-                    titleKey = "morphe_dearrow_private_user_id_title",
+                    titleKey = "morphe_private_user_id_title",
                     summaryKey = "morphe_dearrow_private_user_id_summary",
                     tag = DeArrowPrivateUserIdPreference::class.java)
             ),
@@ -137,4 +142,8 @@ val deArrowPatch = patch(
     addImageUrlHook(DeArrowPatch::overrideImageURL)
     addImageUrlSuccessCallbackHook(DeArrowPatch::handleCronetSuccess)
     addImageUrlErrorCallbackHook(DeArrowPatch::handleCronetFailure)
+
+    // RenderNext draws its texts as paint units and handles touches itself,
+    // so taps of the DeArrow icon are detected in its view groups instead.
+    hookRenderNextTouch(DeArrowTitleIcon::onRenderNextTouch)
 }

@@ -5,6 +5,8 @@ import android.content.Context
 import android.widget.FrameLayout
 import android.widget.TextView
 import app.morphe.extension.shared.ResourceUtils
+import app.morphe.extension.shared.settings.autoexport.AutoExportPreference
+import app.morphe.extension.shared.settings.autoexport.AutoExportSettings
 import app.morphe.extension.shared.settings.preference.ClearNewSettingsIndicatorPreference
 import app.morphe.extension.shared.settings.preference.ImportExportPreference
 import app.morphe.extension.shared.settings.preference.SeekBarPreference
@@ -131,7 +133,10 @@ val SettingsHook = patch(
 
     // Show extension messages in the YouTube snackbar using the shared command router.
     DexMethod("$YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE->onCreate(Landroid/os/Bundle;)V").hookMethod {
-        before { NativeSnackbarPatch.initialize() }
+        before {
+            AutoExportSettings.registerIfEnabled()
+            NativeSnackbarPatch.initialize()
+        }
     }
 
     BottomUiContainerOnLayoutFingerprint.hookMethod(scopedHook(
@@ -179,6 +184,12 @@ val SettingsHook = patch(
             summaryKey = "morphe_pref_import_export_summary",
             inputType = InputType.TEXT_MULTI_LINE,
             tag = ImportExportPreference::class.java,
+        ),
+        NonInteractivePreference(
+            key = "morphe_auto_export",
+            summaryKey = null,
+            tag = AutoExportPreference::class.java,
+            selectable = true
         ),
         ListPreference("morphe_language", tag = SortedListPreference::class.java),
     )

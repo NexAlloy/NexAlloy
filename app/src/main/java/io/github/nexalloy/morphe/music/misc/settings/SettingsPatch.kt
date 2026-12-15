@@ -7,6 +7,8 @@ import app.morphe.extension.music.settings.preference.AppLanguagePreference
 import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.ResourceUtils
 import app.morphe.extension.shared.Utils
+import app.morphe.extension.shared.settings.autoexport.AutoExportPreference
+import app.morphe.extension.shared.settings.autoexport.AutoExportSettings
 import app.morphe.extension.shared.settings.preference.ClearNewSettingsIndicatorPreference
 import app.morphe.extension.shared.settings.preference.ImportExportPreference
 import app.morphe.extension.shared.settings.preference.SeekBarPreference
@@ -75,6 +77,12 @@ val SettingsHook = patch(
             inputType = InputType.TEXT_MULTI_LINE,
             tag = ImportExportPreference::class.java,
         ),
+        NonInteractivePreference(
+            key = "morphe_auto_export",
+            summaryKey = null,
+            tag = AutoExportPreference::class.java,
+            selectable = true
+        ),
         ListPreference("morphe_language", tag = SortedListPreference::class.java),
     )
 
@@ -112,6 +120,9 @@ val SettingsHook = patch(
 
     MusicActivityOnCreateFingerprint.hookMethod {
         before {
+            // Toolbar buttons need the activity to inflate the app's search button layout.
+            Utils.setActivity(it.thisObject as Activity)
+            AutoExportSettings.registerIfEnabled()
             MusicActivityHook.onMainActivityCreate()
         }
     }

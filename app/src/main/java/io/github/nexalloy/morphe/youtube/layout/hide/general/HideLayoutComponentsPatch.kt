@@ -437,7 +437,15 @@ val HideLayoutComponents = patch(
     addSpanFilter(SanitizeVideoSubtitleFilter())
     addSpanFilter(SearchLinksFilter())
     hookElement(KeywordContentFilter::onElementLoaded)
+    // The labels of the elements that RenderNext draws are not parts of their own.
+    hookElement(LayoutComponentsFilter::hideVideoLabels)
     hookTreeNodeResult(CommentsFilter::hideCommentsFilterBarOptions)
+
+    // region hide expandable card of the videos
+
+    hookElement(LayoutComponentsFilter::hideVideoExpandableCard)
+
+    // endregion
 
     // region hide view count and upload time of the cards
 
