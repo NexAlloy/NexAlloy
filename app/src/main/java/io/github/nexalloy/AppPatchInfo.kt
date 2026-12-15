@@ -1,9 +1,10 @@
 package io.github.nexalloy
 
+import android.content.Context
 import io.github.nexalloy.hoodles.morphe.alltrails.AllTrailsPatches
 import io.github.nexalloy.morphe.music.YTMusicPatches
-import io.github.nexalloy.morphe.reddit.RedditPatches
 import io.github.nexalloy.morphe.newx.NewXPatches
+import io.github.nexalloy.morphe.reddit.RedditPatches
 import io.github.nexalloy.morphe.youtube.YouTubePatches
 import io.github.nexalloy.revanced.googlephotos.GooglePhotosPatches
 import io.github.nexalloy.revanced.meta.MetaPatches
@@ -12,30 +13,39 @@ import io.github.nexalloy.revanced.strava.StravaPatches
 
 internal const val YOUTUBE_PACKAGE_NAME = "com.google.android.youtube"
 
-// Latest experimental Morphe targets and the latest supported Piko NewX target.
-private const val YOUTUBE_SUPPORTED_VERSION = "21.49.127-SECONDARY"
-private const val YOUTUBE_MUSIC_SUPPORTED_VERSION = "9.49.53"
-private const val REDDIT_SUPPORTED_VERSION = "2026.50.0"
-private const val X_SUPPORTED_VERSION = "12.50.0-prod.01"
+class RecommendedVersions(val stable: String, val experimental: String? = null) {
+    fun format(context: Context): String {
+        if (experimental == null) return stable
+        return context.getString(R.string.recommended_version_pair, stable, experimental)
+    }
+}
+
+// Latest non-experimental and experimental targets from each Morphe app's shared/Constants.kt.
+private val youtubeVersions = RecommendedVersions(stable = "21.35.448", experimental = "21.49.128")
+private val musicVersions = RecommendedVersions(stable = "9.35.54", experimental = "9.50.51")
+private val redditVersions = RecommendedVersions(stable = "2026.40.0", experimental = "2026.50.0")
+
+// Latest supported Piko NewX target.
+private val xVersions = RecommendedVersions(stable = "12.50.0-prod.01")
 
 class AppPatchInfo(
     val appName: String,
     val packageName: String,
     val patches: Array<Patch>,
-    val supportedVersion: String? = null,
+    val supportedVersion: RecommendedVersions? = null,
 )
 
 val appPatchConfigurations = listOf(
-    AppPatchInfo("YouTube", YOUTUBE_PACKAGE_NAME, YouTubePatches, YOUTUBE_SUPPORTED_VERSION),
-    AppPatchInfo("YT Music", "com.google.android.apps.youtube.music", YTMusicPatches, YOUTUBE_MUSIC_SUPPORTED_VERSION),
-    AppPatchInfo("Reddit", "com.reddit.frontpage", RedditPatches, REDDIT_SUPPORTED_VERSION),
+    AppPatchInfo("YouTube", YOUTUBE_PACKAGE_NAME, YouTubePatches, youtubeVersions),
+    AppPatchInfo("YT Music", "com.google.android.apps.youtube.music", YTMusicPatches, musicVersions),
+    AppPatchInfo("Reddit", "com.reddit.frontpage", RedditPatches, redditVersions),
     AppPatchInfo("Google Photos", "com.google.android.apps.photos", GooglePhotosPatches),
     AppPatchInfo("Photomath", "com.microblink.photomath", PhotomathPatches),
     AppPatchInfo("Instagram", "com.instagram.android", MetaPatches),
     AppPatchInfo("Threads", "com.instagram.barcelona", MetaPatches),
     AppPatchInfo("Strava", "com.strava", StravaPatches),
     AppPatchInfo("AllTrails", "com.alltrails.alltrails", AllTrailsPatches),
-    AppPatchInfo("X", "com.twitter.android", NewXPatches, X_SUPPORTED_VERSION),
+    AppPatchInfo("X", "com.twitter.android", NewXPatches, xVersions),
 )
 
 internal val appPatchesByPackage = appPatchConfigurations.associateBy { it.packageName }
