@@ -157,7 +157,8 @@ val SaveVideos = patch(
                     if (reader.videoPages(media).isEmpty()) return@runCatching
                     val context = fieldOfType(current.owner, Context::class.java) as? Context ?: appContext
                     val label = ThreadsSaver.t(appContext, R.string.th_save_video)
-                    val icon = mediaIcon.invoke(null, composer, mediaSaveIcon)
+                    val icon = if (mediaIcon.parameterCount == 3) mediaIcon.invoke(null, composer, mediaSaveIcon, 2)
+                    else mediaIcon.invoke(null, composer, mediaSaveIcon)
                     drawRow(composer, param.args[2], icon, label) { offer(context, reader, media) }
                 }
             }.onFailure { Logger.printException({ "Threads: couldn't add Save video" }, it) }

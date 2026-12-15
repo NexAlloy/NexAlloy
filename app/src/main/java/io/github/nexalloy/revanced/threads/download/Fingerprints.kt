@@ -3,6 +3,8 @@ package io.github.nexalloy.revanced.threads.download
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.revanced.shared.findMethodUsingString
+import io.github.nexalloy.revanced.shared.indexOfString
 import io.github.nexalloy.revanced.threads.tracking.mediaClassFingerprint
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.InstructionData
@@ -108,17 +110,20 @@ val mediaMenuIconFingerprint = findMethodDirect {
     val code = mediaMenuRowsFingerprint().instructions
     code.indices.filter { code[it].call()?.descriptor == row.descriptor }.firstNotNullOf { at ->
         (at - 1 downTo maxOf(0, at - 4)).map { code[it] }.firstOrNull {
-            it.opcode == OP_INVOKE_STATIC && it.call()?.paramTypeNames == listOf(row.paramTypeNames[0], "int")
+            it.opcode == OP_INVOKE_STATIC && it.call()?.paramTypeNames?.let { types ->
+                types == listOf(row.paramTypeNames[0], "int") || types == listOf(row.paramTypeNames[0], "int", "int")
+            } == true
         }?.call()
     }
 }
 
 // The controller is the class whose method logs the copy_link tap, the one that is closed afterwards.
 val postMenuCloseFingerprint = findMethodDirect {
-    val code = findMethod { matcher { name = "invoke"; usingEqStrings("copy_link", "feed_action_sheet") } }.single().instructions
-    val at = code.indexOfFirst { it.string == "copy_link" }
-    val controller = code.drop(at).first { it.call() != null }.call()!!.declaredClassName
-    val sheet = code.indexOfFirst { it.string == "feed_action_sheet" }
+    val logs = findMethodUsingString("copy_link") { name = "invoke" }.map { it.descriptor }.toSet()
+    val code = findMethodUsingString("feed_action_sheet") { name = "invoke" }.single { it.descriptor in logs }.instructions
+    val at = code.indexOfString("copy_link")
+    val controller = code.drop(at + 1).first { it.call() != null }.call()!!.declaredClassName
+    val sheet = code.indexOfString("feed_action_sheet")
     code.drop(sheet).first {
         it.opcode == OP_INVOKE_VIRTUAL && it.call()?.let { m ->
             m.declaredClassName == controller && m.paramCount == 0 && m.returnTypeName == "void"
