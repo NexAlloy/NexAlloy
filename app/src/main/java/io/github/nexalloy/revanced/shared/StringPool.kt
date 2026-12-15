@@ -2,6 +2,7 @@ package io.github.nexalloy.revanced.shared
 
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.matchers.MethodMatcher
+import org.luckypray.dexkit.result.InstructionData
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
@@ -41,4 +42,13 @@ internal fun DexKitBridge.findMethodUsingString(value: String, extra: MethodMatc
         }
     }
     return (direct + pooled).distinctBy { it.descriptor }
+}
+
+internal fun List<InstructionData>.indexOfString(value: String): Int = indices.indexOfFirst { at ->
+    this[at].string == value || this[at].methodRef?.takeIf { it.returnTypeName == "java.lang.String" && it.paramTypeNames == listOf("int") }?.let { pool ->
+        val index = getOrNull(at - 1)?.literal ?: return@let false
+        val strings = pool.usingStrings
+        val position = strings.indexOf(value)
+        position >= 0 && index in setOf(position - 1L, strings.size - 1L - position)
+    } == true
 }
