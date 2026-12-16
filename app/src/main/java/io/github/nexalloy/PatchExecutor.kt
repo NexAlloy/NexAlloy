@@ -21,7 +21,7 @@ import io.github.libxposed.api.XposedInterface.Hooker
 import io.github.libxposed.api.XposedModuleInterface
 import io.github.nexalloy.BuildConfig.DEBUG
 import io.github.nexalloy.morphe.Fingerprint
-import io.github.nexalloy.morphe.FingerprintQueryCache
+import io.github.nexalloy.morphe.FingerprintMatchCache
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.DexKitCacheBridge
 import org.luckypray.dexkit.annotations.DexKitExperimentalApi
@@ -228,7 +228,7 @@ class PatchExecutor(
                 try {
                     dexkit.close()
                 } finally {
-                    FingerprintQueryCache.shared.clearClosedBridges()
+                    FingerprintMatchCache.shared.clearClosedBridges()
                     initializationProgress?.close()
                     initializationProgress = null
                 }
@@ -280,7 +280,7 @@ class PatchExecutor(
             return done
         } finally {
             runCatching { bridge.close() }
-            FingerprintQueryCache.shared.clearClosedBridges()
+            FingerprintMatchCache.shared.clearClosedBridges()
         }
     }
     @Suppress("UNCHECKED_CAST")
@@ -445,14 +445,14 @@ class PatchExecutor(
         get() = this::class.simpleName ?: error("Anonymous Fingerprint has no cache key")
 
     fun Fingerprint.hookMethod(block: HookDsl<IHookCallback>.() -> Unit) {
-        getDexMethod(cacheKey) { this@hookMethod.run() }.hookMethod(block)
+        dexMethod.hookMethod(block)
     }
 
     fun Fingerprint.hookMethod(callback: XC_MethodHook) {
-        getDexMethod(cacheKey) { this@hookMethod.run() }.hookMethod(callback)
+        dexMethod.hookMethod(callback)
     }
 
-    val Fingerprint.dexMethod get() = getDexMethod(cacheKey) { this@dexMethod.run() }
+    val Fingerprint.dexMethod get() = getDexMethod(cacheKey) { this@dexMethod() }
 
     val Fingerprint.member get() = dexMethod.toMember()
 

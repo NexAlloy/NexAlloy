@@ -14,7 +14,7 @@ import app.morphe.extension.youtube.patches.PostImageDownloadPatch
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
-import io.github.nexalloy.morphe.youtube.interaction.copytext.ComponentHostDispatchTouchEventFingerprint
+import io.github.nexalloy.morphe.youtube.interaction.feedactions.FeedComponentHostTouchFingerprint
 import io.github.nexalloy.morphe.youtube.layout.flyout.flyoutPatch
 import io.github.nexalloy.morphe.youtube.misc.feedcards.feedVideoCardsHookPatch
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextTouch
@@ -43,7 +43,7 @@ val postImageDownloadPatch = patch(
 
     // The download button is drawn on the overlay of the root host of the post,
     // so the touches of the root host decide if it was tapped.
-    ComponentHostDispatchTouchEventFingerprint.hookMethod {
+    FeedComponentHostTouchFingerprint.hookMethod {
         before {
             if (PostImageDownloadPatch.onComponentHostTouch(
                     it.thisObject as ViewGroup, it.args[0] as MotionEvent

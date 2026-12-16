@@ -7,23 +7,17 @@ import app.morphe.extension.music.settings.preference.AppLanguagePreference
 import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.ResourceUtils
 import app.morphe.extension.shared.Utils
-import app.morphe.extension.shared.settings.preference.ClearNewSettingsIndicatorPreference
-import app.morphe.extension.shared.settings.preference.ImportExportPreference
-import app.morphe.extension.shared.settings.preference.SeekBarPreference
+import app.morphe.extension.shared.settings.autoexport.AutoExportSettings
 import app.morphe.extension.shared.settings.preference.SettingsGroupCategory
-import app.morphe.extension.shared.settings.preference.SortedListPreference
 import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.R
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.music.shared.MusicActivityOnCreateFingerprint
+import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
-import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
-import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 import io.github.nexalloy.morphe.shared.settings.preferences
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceFragmentCompat_addPreferencesFromResource
 import io.github.nexalloy.patch
@@ -60,22 +54,7 @@ val SettingsHook = patch(
         SwitchPreference("morphe_settings_search_bar", summary = true),
         SwitchPreference("morphe_settings_search_history"),
         SwitchPreference("morphe_show_menu_icons"),
-        // TODO Patch update notices need the upstream lifecycle and release channel integration.
-        // ListPreference("morphe_patches_update_notice"),
-        noTitleUnsortedPreferenceCategory(
-            NonInteractivePreference("morphe_settings_new_indicator_days", tag = SeekBarPreference::class.java, selectable = true),
-            NonInteractivePreference("morphe_settings_new_indicator_clear",
-                tag = ClearNewSettingsIndicatorPreference::class.java,
-                selectable = true)
-        ),
-        TextPreference(
-            key = null,
-            titleKey = "morphe_pref_import_export_title",
-            summaryKey = "morphe_pref_import_export_summary",
-            inputType = InputType.TEXT_MULTI_LINE,
-            tag = ImportExportPreference::class.java,
-        ),
-        ListPreference("morphe_language", tag = SortedListPreference::class.java),
+        *morpheSettingsPreferences()
     )
 
     val superOnCreateMethod =
@@ -112,6 +91,9 @@ val SettingsHook = patch(
 
     MusicActivityOnCreateFingerprint.hookMethod {
         before {
+            // Toolbar buttons need the activity to inflate the app's search button layout.
+            Utils.setActivity(it.thisObject as Activity)
+            AutoExportSettings.registerIfEnabled()
             MusicActivityHook.onMainActivityCreate()
         }
     }

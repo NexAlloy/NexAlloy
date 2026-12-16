@@ -68,6 +68,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -245,7 +246,7 @@ private fun AppPatchSettingsScreen(
         AlertDialog(
             onDismissRequest = { showRecommendedVersion = false },
             title = { Text(stringResource(R.string.recommended_version)) },
-            text = { Text(supportedVersion) },
+            text = { Text(supportedVersion.format(LocalContext.current)) },
             confirmButton = {
                 TextButton(onClick = { showRecommendedVersion = false }) {
                     Text(stringResource(R.string.settings_close))

@@ -2,7 +2,6 @@ package io.github.nexalloy.morphe.youtube.misc.fix.padding
 
 import android.view.View
 import app.morphe.extension.youtube.patches.FixPagePaddingPatch
-import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_26_or_greater
@@ -11,7 +10,9 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_46_or_greater
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 
-internal val fixPagePaddingPatch = patch {
+internal val fixPagePaddingPatch = patch(
+    description = "Fixes layout padding glitches in incognito search, watch history and the subscriptions feed."
+) {
     dependsOn(VersionCheck)
     // A flag gives the pages the height of the navigation bar and the miniplayer in another way,
     // which leaves wrong padding in some pages, such as the incognito search. It is turned off.
@@ -41,15 +42,28 @@ internal val fixPagePaddingPatch = patch {
     }
 
     val setPadding = ::searchResultsListSetPaddingMethod.method
-    val listFingerprints = mutableListOf<Fingerprint>(SearchResultsListBottomPaddingFingerprint)
-    if (is_20_26_or_greater) listFingerprints += FeedListPaddingFingerprint
-    listFingerprints.forEach { fingerprint ->
-        fingerprint.hookMethod(scopedHook(setPadding) {
+    // The top padding of a feed list can be set after the list was laid out, such as the height
+    // of the filter bar of the subscriptions feed, and then the first row stays under the padding.
+    if (is_20_26_or_greater) {
+        FeedListPaddingFingerprint.hookMethod(scopedHook(setPadding) {
             before {
-                if (innerDepth == 0) {
-                    it.args[3] = FixPagePaddingPatch.getAdjustedFeedListBottomPadding(it.thisObject as View, it.args[3] as Int)
-                }
+                // The extension calls setPadding itself before scrolling the list.
+                if (innerDepth != 0) return@before
+                val view = it.thisObject as View
+                val bottom = FixPagePaddingPatch.getAdjustedFeedListBottomPadding(view, it.args[3] as Int)
+                FixPagePaddingPatch.setFeedListPadding(
+                    view, it.args[0] as Int, it.args[1] as Int, it.args[2] as Int, bottom
+                )
+                it.result = null
             }
         })
     }
+
+    SearchResultsListBottomPaddingFingerprint.hookMethod(scopedHook(setPadding) {
+        before {
+            if (innerDepth == 0) {
+                it.args[3] = FixPagePaddingPatch.getAdjustedFeedListBottomPadding(it.thisObject as View, it.args[3] as Int)
+            }
+        }
+    })
 }

@@ -4,7 +4,6 @@ import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.SkipTest
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
@@ -223,7 +222,6 @@ val mediaSessionArtworkStateMethod = findMethodDirect {
  * Sets if the player plays when ready: the only call of setPlayWhenReady of ExoPlayer in the player.
  */
 @RequireAppVersion("21.15.000")
-@StrictQuery
 internal object PlayerSetPlayWhenReadyFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Z", "Z"),
@@ -248,7 +246,6 @@ internal object PlayerSetPlayWhenReadyFingerprint : Fingerprint(
  * play when ready state from the load request.
  */
 @RequireAppVersion("21.15.000")
-@StrictQuery
 internal object PlayerLoadVideoFingerprint : Fingerprint(
     returnType = "L",
     parameters = listOf("L"),
@@ -276,7 +273,6 @@ internal object PlayerLoadVideoFingerprint : Fingerprint(
  * Starts the reload that recovers from a playback error: logs the error and stops the player.
  */
 @RequireAppVersion("21.15.000")
-@StrictQuery
 internal object PlaybackRecoveryFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
@@ -291,7 +287,6 @@ internal object PlaybackRecoveryFingerprint : Fingerprint(
  * Calls [PlaybackRecoveryFingerprint] and reloads the video with a load request that starts playback.
  */
 @RequireAppVersion("21.15.000")
-@StrictQuery
 internal object PlaybackRecoveryReloadFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf(),

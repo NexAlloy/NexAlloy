@@ -8,7 +8,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.StringComparisonType
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
@@ -28,7 +27,6 @@ import org.luckypray.dexkit.result.ClassData
  * Starts the live chat of a live chat renderer with the reload continuation data
  * of its first continuation. The match at index 2 is the read of the reload continuation data.
  */
-@StrictQuery
 internal object LiveChatControllerStartFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
     returnType = "V",
@@ -146,7 +144,6 @@ val bottomSheetMenuItemTextFingerprint = findMethodDirect {
 }
 
 // NexAlloy: The text color resource is shared; validate the complete text binding sequence.
-@StrictQuery
 internal object ContextualMenuItemBuilderFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.SYNTHETIC),
     returnType = "V",
@@ -407,7 +404,6 @@ internal object MetadataHighlightsColumnMeasureFingerprint : Fingerprint(
  * Replaces the placeholder of a conditional menu item, such as the download item, with the items
  * it resolves to, once they are loaded in the background.
  */
-@StrictQuery
 internal object ConditionalMenuItemResolvedFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/lang/Object;"),
@@ -499,7 +495,6 @@ internal object AddTimelineMarkersFingerprint : Fingerprint(
  * at the top of the search results (server A/B test).
  * The last two matches add the chip cloud to the container of the item.
  */
-@StrictQuery
 internal object ChipCloudPresenterBindFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L", "Ljava/lang/Object;"),

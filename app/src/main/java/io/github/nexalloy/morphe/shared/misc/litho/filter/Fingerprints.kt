@@ -8,7 +8,6 @@ import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findFieldDirect
@@ -159,7 +158,6 @@ internal object ObservableListConstructorFingerprint : Fingerprint(
  * section out again without it. The grids of the tablet layout that group the items of a section
  * into rows, such as the related videos, are laid out again too.
  */
-@StrictQuery
 @TargetApp("youtube")
 internal object ListSectionRemoveItemFingerprint : Fingerprint(
     returnType = "V",
@@ -206,7 +204,6 @@ internal object ListSectionReleaseFingerprint : Fingerprint(
  * Updates a section of a list after its items are removed. A grid lays out its rows again,
  * otherwise the items are removed one by one.
  */
-@StrictQuery
 @TargetApp("youtube")
 internal object ListSectionUpdateRowsFingerprint : Fingerprint(
     classFingerprint = ListSectionRemoveItemFingerprint,
@@ -304,7 +301,6 @@ internal object StickyHeadersFingerprint : Fingerprint(
  */
 @TargetApp("youtube")
 // NexAlloy: Older versions need instruction ordering to distinguish restoring from hiding.
-@StrictQuery
 internal object StickyHeaderRestoreItemFingerprint : Fingerprint(
     classFingerprint = StickyHeadersFingerprint,
     returnType = "V",
@@ -442,7 +438,6 @@ val stickyHeaderOwnerField = findFieldDirect {
     }
 }
 
-@StrictQuery
 internal object ElementItemConstructorFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
     returnType = "V",

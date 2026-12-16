@@ -102,9 +102,9 @@ val messageLiteBuilderMethodLegacy = findMethodDirect {
         filters = listOf(
             methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = emptyList(), returnType = "L")
         )
-    ).buildMethodMatcher().let {
-        findMethod { matcher(it) }[0]
-    }.invokes.single { it.returnTypeName == messageLiteBuilderClassName }
+    ).matchAll().mapNotNull {
+        it.method.invokes.singleOrNull { it.returnTypeName == messageLiteBuilderClassName }
+    }.distinct().single()
 }
 
 @get:RequireAppVersion("21.20.000")

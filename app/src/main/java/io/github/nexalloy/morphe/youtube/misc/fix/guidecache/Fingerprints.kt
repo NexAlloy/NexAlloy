@@ -19,7 +19,7 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import org.luckypray.dexkit.result.ClassData
 
-@RequireAppVersion(minVersion = "21.28.000", maxVersion = "21.31.000")
+@RequireAppVersion(minVersion = "21.28.000", maxVersion = "21.36.000")
 internal object GuideResponseAccountFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Lcom/google/common/util/concurrent/ListenableFuture;",
@@ -36,7 +36,7 @@ internal object GuideResponseAccountFingerprint : Fingerprint(
     )
 )
 
-@get:RequireAppVersion(minVersion = "21.28.000", maxVersion = "21.31.000")
+@get:RequireAppVersion(minVersion = "21.28.000", maxVersion = "21.36.000")
 internal val guideAccountCheckMethods = findMethodListDirect {
     val called = GuideResponseAccountFingerprint.instructionMatches[1].instruction.methodRef!!
     val owner = called.declaredClass!!.descriptor

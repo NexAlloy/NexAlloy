@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.music.layout.buttons.navigation
 
+import android.view.Menu
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -8,6 +9,8 @@ import app.morphe.extension.music.patches.NavigationBarPatch
 import app.morphe.extension.music.settings.preference.NavigationButtonsOrderPreference
 import app.morphe.extension.shared.ResourceUtils
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.music.misc.toolbar.MusicActivityOnCreateOptionsMenuFingerprint
+import io.github.nexalloy.morphe.music.misc.toolbar.ToolbarServerButtonsFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -83,6 +86,34 @@ val navigationBarPatch = patch(
     // SwitchPreference("morphe_music_miniplayer_glass_spinning_artwork", summary = true),
     // SwitchPreference("morphe_music_miniplayer_glass_hide_progress_bar", summary = true),
     // )
+
+    PreferenceScreen.NAVIGATION.addPreferences(
+        PreferenceScreenPreference(
+            key = "morphe_toolbar_screen",
+            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
+            preferences = setOf(
+                SwitchPreference(
+                    "morphe_music_show_toolbar_settings_button",
+                    titleKey = "morphe_show_settings_button_title"
+                ),
+                SwitchPreference(
+                    "morphe_music_show_toolbar_settings_button_type",
+                    titleKey = "morphe_show_settings_button_type_title",
+                    summaryKey = "morphe_music_show_navigation_bar_settings_button_type_summary"
+                )
+            )
+        )
+    )
+
+    // NexAlloy: the extension adds the item at runtime after the app sets its icons,
+    // and again when a page replaces the menu with buttons from the server.
+    listOf(MusicActivityOnCreateOptionsMenuFingerprint, ToolbarServerButtonsFingerprint).forEach { menuBuilder ->
+        menuBuilder.hookMethod {
+            after {
+                if (!it.hasThrowable()) NavigationBarPatch.showToolbarSettingsButton(it.args[0] as Menu)
+            }
+        }
+    }
 
     // The buttons are created with the factory of the buttons shown before the guide response is loaded.
     val factory = ::navigationButtonFactory.method

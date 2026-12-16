@@ -1,8 +1,6 @@
 package io.github.nexalloy.morphe
 
 import org.luckypray.dexkit.DexKitBridge
-
-import org.luckypray.dexkit.query.matchers.MethodMatcher
 import org.luckypray.dexkit.result.InstructionData
 import org.luckypray.dexkit.result.MethodData
 
@@ -68,7 +66,7 @@ class ResourceLiteralFilter(
     location: InstructionLocation
 ) : OpcodesFilter(null as List<Opcode>?, location) {
 
-    private val literalValue: Long? get() {
+    internal val literalValue: Long? get() {
         return if (exceptionIfResourceNotFound || hasResourceId(type, name)) {
             getResourceId(type, name).toLong()
         } else {
@@ -90,11 +88,6 @@ class ResourceLiteralFilter(
         if (literalValue == null) return false
 
         return instruction.literal == literalValue
-    }
-
-    context(bridge: DexKitBridge, matcher: MethodMatcher)
-    override fun addQuery() {
-        literalValue?.let { matcher.addUsingNumber(it) }
     }
 }
 

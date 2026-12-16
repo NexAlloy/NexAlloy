@@ -15,7 +15,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
@@ -24,6 +23,7 @@ import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.parameters
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.result.MethodData
 
@@ -93,7 +93,6 @@ private object SinglePaintUnitOwnerOnDrawFingerprint : Fingerprint(
 /**
  * Sets the text layout of the RenderNext text paint unit, and the callback of the images in the text.
  */
-@StrictQuery
 internal object TextPaintUnitSetLayoutFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
@@ -151,7 +150,6 @@ internal object TextPaintUnitGetTextFingerprint : Fingerprint(
  * The paint units drawn by a RenderNext layer.
  */
 @RequireAppVersion(minVersion = "21.43.000")
-@StrictQuery
 internal object PaintUnitLayerGetPaintUnitsFingerprint : Fingerprint(
     interfaces = listOf(PAINT_UNIT_LAYER_CLASS),
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -197,7 +195,6 @@ internal object PaintUnitDrawFingerprint : Fingerprint(
 /**
  * Draws the background color of a RenderNext node, such as the background of a card.
  */
-@StrictQuery
 internal object BackgroundPaintUnitDrawFingerprint : Fingerprint(
     interfaces = listOf(PAINT_UNIT_CLASS),
     returnType = "V",
@@ -251,7 +248,6 @@ private object ImagePaintUnitDrawFingerprint : Fingerprint(
  * Since 21.42 it is passed the image sources of the image paint unit.
  */
 @RequireAppVersion(minVersion = "21.42.000")
-@StrictQuery
 internal object ImageSourceIconFingerprint : Fingerprint(
     strings = listOf("Unknown CustomImageSource extension: "),
     filters = listOf(
@@ -490,5 +486,44 @@ internal val paintLayerOwner = findFieldDirect {
 internal val backgroundPaintUnitOwner = findFieldDirect {
     BackgroundPaintUnitDrawFingerprint().declaredClass!!.fields.first {
         !Modifier.isStatic(it.accessFlags) && it.typeSign == PAINT_UNIT_OWNER_CLASS
+    }
+}
+
+// The paint unit draws its color, its border, which draws itself, and its drawable.
+internal val backgroundPaintUnitColor = findFieldDirect {
+    val draw = BackgroundPaintUnitDrawFingerprint.match()
+    val setColor = draw.instructionMatches.last()
+    val color = setColor.instruction.registers[1]
+    draw.method.instructions.take(setColor.index).last {
+        it.opcode == Opcode.IGET.opCode && it.registers[0] == color
+    }.fieldRef!!
+}
+
+internal val backgroundPaintUnitDrawable = findFieldDirect {
+    BackgroundPaintUnitDrawFingerprint().declaredClass!!.fields.single {
+        !Modifier.isStatic(it.modifiers) && it.typeSign == "Landroid/graphics/drawable/Drawable;"
+    }
+}
+
+internal val backgroundPaintUnitBorder = findFieldDirect {
+    val draw = BackgroundPaintUnitDrawFingerprint()
+    val fields = draw.declaredClass!!.fields.filterNot { Modifier.isStatic(it.modifiers) }
+    draw.instructions.firstNotNullOf { instruction ->
+        if (instruction.opcode != Opcode.INVOKE_VIRTUAL.opCode) return@firstNotNullOf null
+        val call = instruction.methodRef!!
+        if (call.returnType?.descriptor != "V" || call.parameters != listOf("Landroid/graphics/Canvas;")) {
+            return@firstNotNullOf null
+        }
+        val type = call.declaredClass!!.descriptor
+        if (type == "Landroid/graphics/drawable/Drawable;") return@firstNotNullOf null
+        fields.singleOrNull { it.typeSign == type }
+    }
+}
+
+@get:RequireAppVersion("21.13.000")
+internal val textPaintUnitDraw = findMethodDirect {
+    val draw = PaintUnitDrawFingerprint()
+    TextPaintUnitSetLayoutFingerprint().declaredClass!!.methods.single {
+        it.name == draw.name && it.parameters == draw.parameters && !Modifier.isAbstract(it.modifiers)
     }
 }

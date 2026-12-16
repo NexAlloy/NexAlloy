@@ -10,7 +10,6 @@ import io.github.nexalloy.AllowAbstract
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.StringComparisonType.CONTAINS
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
@@ -54,7 +53,6 @@ internal val TimelineModuleItems = findFieldDirect {
     TimelineModuleItemsModel.instructionMatches.last().instruction.fieldRef!!
 }
 
-@StrictQuery
 internal object ConvertTimelineEntry : Fingerprint(
     isStatic = true,
     parameters = listOf(FRAGMENT, MODEL),

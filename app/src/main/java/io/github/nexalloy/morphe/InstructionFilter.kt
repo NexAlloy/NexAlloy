@@ -8,7 +8,6 @@ import java.util.EnumSet
 import java.util.WeakHashMap
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
-import org.luckypray.dexkit.query.matchers.MethodMatcher
 import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.InstructionData
 import org.luckypray.dexkit.result.MethodData
@@ -360,10 +359,6 @@ fun interface InstructionFilter {
 
     context(bridge: DexKitBridge)
     fun matches(enclosingMethod: MethodData, instruction: InstructionData): Boolean
-
-    context(bridge: DexKitBridge, matcher: MethodMatcher)
-    fun addQuery() {
-    }
 }
 
 class AnyInstruction internal constructor(
@@ -526,11 +521,6 @@ class LiteralFilter internal constructor(
         if (instruction.literal == null) return false
 
         return literalValue != null && instruction.literal == literalValue
-    }
-
-    context(bridge: DexKitBridge, matcher: MethodMatcher)
-    override fun addQuery() {
-        literalValue?.let { matcher.addUsingNumber(it) }
     }
 }
 
@@ -708,18 +698,6 @@ class MethodCallFilter private constructor(
 
         return true
     }
-
-    context(bridge: DexKitBridge, matcher: MethodMatcher)
-    override fun addQuery() {
-        val values = values
-        matcher.addInvoke {
-            values.definingClass?.let(::getTypeNameCompat)?.let { declaredClass(it) }
-            values.name?.let { name(it) }
-            values.parameters?.let { parameters(it) }
-            values.returnType?.let { returns(it) }
-        }
-    }
-
 
     internal companion object {
         private val regex =
@@ -995,22 +973,6 @@ class FieldAccessFilter private constructor(
         return true
     }
 
-    context(bridge: DexKitBridge, matcher: MethodMatcher)
-    override fun addQuery() {
-        val values = values
-
-        val declaredClassName = values.definingClass?.let(::getTypeNameCompat)
-        val typeName = values.type?.let(::getTypeNameCompat)
-
-        (declaredClassName ?: values.name ?: typeName)?.let { _ ->
-            matcher.addUsingField {
-                declaredClassName?.let { declaredClass(it) }
-                values.name?.let { name(it) }
-                typeName?.let { type(it) }
-            }
-        }
-    }
-
     internal companion object {
         private val regex = Regex("""^(L[^;]+;)->([^:]+):(\[?L[^;]+;|\[?[BCSIJFDZV])${'$'}""")
 
@@ -1189,11 +1151,6 @@ class StringFilter internal constructor(
         val stringReference = instruction.string!!
         return comparison.compare(stringReference, stringValue)
     }
-
-    context(bridge: DexKitBridge, matcher: MethodMatcher)
-    override fun addQuery() {
-        matcher.addUsingString(stringValue, comparison.value)
-    }
 }
 
 /**
@@ -1263,7 +1220,7 @@ class NewInstanceFilter internal constructor(
     private val resolvedType = FilterValue(type)
 
     context(bridge: DexKitBridge)
-    private val typeValue: String get() = resolvedType.get()
+    internal val typeValue: String get() = resolvedType.get()
 
     context(bridge: DexKitBridge)
     val comparison: StringComparisonType get() = StringComparisonType.typeDeclarationToComparison(typeValue)
@@ -1348,7 +1305,7 @@ class InstanceOfFilter internal constructor(
     private val resolvedType = FilterValue(type)
 
     context(bridge: DexKitBridge)
-    private val typeValue: String get() = resolvedType.get()
+    internal val typeValue: String get() = resolvedType.get()
 
     context(bridge: DexKitBridge)
     val comparison: StringComparisonType get() = StringComparisonType.typeDeclarationToComparison(typeValue)
@@ -1429,7 +1386,7 @@ class CheckCastFilter internal constructor(
     private val resolvedType = FilterValue(type)
 
     context(bridge: DexKitBridge)
-    private val typeValue: String get() = resolvedType.get()
+    internal val typeValue: String get() = resolvedType.get()
 
     context(bridge: DexKitBridge)
     val comparison: StringComparisonType get() = StringComparisonType.typeDeclarationToComparison(typeValue)
@@ -1510,7 +1467,7 @@ fun checkCast(
 ) = CheckCastFilter({ type().descriptor }, location)
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1532,7 +1489,7 @@ fun methodCall(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1550,7 +1507,7 @@ fun methodCall(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1568,7 +1525,7 @@ fun methodCall(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1586,7 +1543,7 @@ fun methodCall(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1604,7 +1561,7 @@ fun methodCall(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1622,7 +1579,7 @@ fun methodCall(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1640,7 +1597,7 @@ fun methodCall(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1658,7 +1615,7 @@ fun fieldAccess(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1675,7 +1632,7 @@ fun fieldAccess(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1692,7 +1649,7 @@ fun fieldAccess(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1709,7 +1666,7 @@ fun fieldAccess(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1727,7 +1684,7 @@ fun fieldAccess(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1744,7 +1701,7 @@ fun fieldAccess(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType
@@ -1761,7 +1718,7 @@ fun fieldAccess(
 )
 
 /**
- * Resolves dynamic reference/type values once per bridge when querying or matching.
+ * Resolves dynamic reference/type values once per bridge when matching.
  * Type declarations and instruction locations follow the fixed-value overload.
  */
 @OverloadResolutionByLambdaReturnType

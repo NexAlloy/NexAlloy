@@ -5,7 +5,6 @@ import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
@@ -57,7 +56,6 @@ internal val pageKeyboardHeightMethod = findMethodDirect {
 }
 
 @RequireAppVersion(minVersion = "20.26.000")
-@StrictQuery
 internal object FeedListPaddingFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf(),
@@ -81,7 +79,6 @@ internal object FeedListPaddingFingerprint : Fingerprint(
  * The list is the RecyclerView field of the search results fragment.
  * 21.49 and older set it in a lambda, 21.50+ in a method of the fragment.
  */
-@StrictQuery
 internal object SearchResultsListBottomPaddingFingerprint : Fingerprint(
     returnType = "V",
     filters = listOf(

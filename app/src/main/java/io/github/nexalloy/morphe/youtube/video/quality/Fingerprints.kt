@@ -8,7 +8,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.accessFlags
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
@@ -26,6 +25,7 @@ import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.resourceMappings
 import io.github.nexalloy.morphe.returns
 import io.github.nexalloy.morphe.shared.FormatStreamModelToStringFingerprint
+import io.github.nexalloy.morphe.shared.misc.videoquality.VideoQualityPickerCommandFingerprint
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.shared.PlaybackStartDescriptorToStringFingerprint
 import io.github.nexalloy.morphe.youtube.shared.VideoQualityClass
@@ -120,18 +120,8 @@ internal object PlaybackStartParametersInitFingerprint : Fingerprint(
     )
 )
 
-private object VideoQualityItemOnClickParentFingerprint : Fingerprint(
-    returnType = "V",
-    filters = listOf(
-        string("VIDEO_QUALITIES_MENU_BOTTOM_SHEET_FRAGMENT")
-    )
-)
-
-/**
- * Resolves to class found in [VideoQualityItemOnClickFingerprint].
- */
 internal object VideoQualityItemOnClickFingerprint : Fingerprint(
-    classFingerprint = VideoQualityItemOnClickParentFingerprint,
+    classFingerprint = VideoQualityPickerCommandFingerprint,
     name = "onItemClick",
     returnType = "V",
     parameters = listOf(
@@ -240,7 +230,6 @@ internal object QualityListMenuViewFingerprint : Fingerprint(
 )
 
 /** Creates the quality list's renderer for the style supplied by the server. */
-@StrictQuery
 internal object QualityListStyleFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
@@ -365,7 +354,6 @@ internal object QualityFormatsFeatureFlagFingerprint : Fingerprint(
  * if the parameter is true.
  */
 @RequireAppVersion("21.17.000")
-@StrictQuery
 internal object PlaybackControllerSetVideoFormatsFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.FINAL),
     returnType = "Z",
@@ -500,7 +488,6 @@ internal object SampleHolderDiscardBufferBeforeSegmentLegacyFingerprint : Finger
  * with the parameters: time, playback time and size of the media kept before the playback time.
  */
 @RequireAppVersion("21.43.000")
-@StrictQuery
 internal object SampleHolderDiscardBufferBeforeSegmentFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("J", "J", "J"),
@@ -864,7 +851,6 @@ val obfuscatedFirstSegmentEndTimeField = findFieldDirect {
     ).instructionMatches.last().instruction.fieldRef!!
 }
 @RequireAppVersion(minVersion = "21.46.000")
-@StrictQuery
 internal object ObfuscatedSourceDiscardFingerprint : Fingerprint(
     returnType = "V",
     // The playback time, and in 21.50+ another parameter before it.

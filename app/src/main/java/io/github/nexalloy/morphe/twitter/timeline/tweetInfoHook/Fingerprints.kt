@@ -125,7 +125,7 @@ private fun MethodData.assignedFieldNames(owner: String): List<String> =
         .distinct()
 
 private fun DexKitBridge.canonicalPostBooleanField(property: String): FieldData {
-    val canonicalPost = CanonicalPostToStringFingerprint.run().declaredClass!!
+    val canonicalPost = CanonicalPostToStringFingerprint().declaredClass!!
 
     val properties = serialElementNames(CANONICAL_POST_SERIAL)
     val index = properties.indexOf(property)
@@ -151,11 +151,11 @@ private fun DexKitBridge.canonicalPostBooleanField(property: String): FieldData 
 
 
 internal val canonicalPostConstructorFingerprint = findMethodDirect {
-    CanonicalPostToStringFingerprint.run().declaredClass!!.primaryConstructor()
+    CanonicalPostToStringFingerprint().declaredClass!!.primaryConstructor()
 }
 
 internal val availablePostConstructorFingerprint = findMethodDirect {
-    AvailablePostToStringFingerprint.run().declaredClass!!.primaryConstructor()
+    AvailablePostToStringFingerprint().declaredClass!!.primaryConstructor()
 }
 
 internal val canonicalPostIsTranslatableField = findFieldDirect {
@@ -163,7 +163,7 @@ internal val canonicalPostIsTranslatableField = findFieldDirect {
 }
 
 internal val availablePostPremiumUpsellField = findFieldDirect {
-    val availablePost = AvailablePostToStringFingerprint.run().declaredClass!!
+    val availablePost = AvailablePostToStringFingerprint().declaredClass!!
     val matches = availablePost.fields.filter { it.typeName.startsWith(PREMIUM_UPSELL_PACKAGE) }
 
     matches.singleOrNull() ?: throw Exception(

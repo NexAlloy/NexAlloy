@@ -14,7 +14,6 @@ import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findFieldFromToString
@@ -52,7 +51,6 @@ internal fun getIncognitoStatusFingerprint(incognitoField: FieldData) = object :
     )
 ) {}
 
-@StrictQuery
 internal class GetPageIdFingerprint(pageIdField: FieldData) : Fingerprint(
     classFingerprint = AccountIdentityToStringFingerprint,
     returnType = "Ljava/lang/String;",
