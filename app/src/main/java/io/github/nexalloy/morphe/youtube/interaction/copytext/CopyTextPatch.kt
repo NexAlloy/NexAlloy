@@ -14,6 +14,7 @@ import app.morphe.extension.youtube.patches.CopyTextPatch
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
 import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
+import io.github.nexalloy.morphe.youtube.interaction.feedactions.FeedComponentHostTouchFingerprint
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextTouch
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
@@ -39,7 +40,7 @@ val copyTextPatch = patch(
 
     // The texts are drawn by Litho and have no view of their own,
     // so the host that draws them is found by its text when touched.
-    ComponentHostDispatchTouchEventFingerprint.hookMethod {
+    FeedComponentHostTouchFingerprint.hookMethod {
         before {
             CopyTextPatch.onComponentHostTouch(it.thisObject as ViewGroup, it.args[0] as MotionEvent)
         }

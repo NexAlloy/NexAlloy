@@ -51,7 +51,8 @@ internal object ResourceBytesFingerprint : Fingerprint(
 )
 
 /**
- * Reads the bytes of a list element to choose RenderNext or Litho. An empty element uses Litho.
+ * Reads the bytes of an element of a list, such as the feed, and returns if RenderNext draws the element
+ * instead of Litho. An element without bytes is drawn with Litho.
  */
 @TargetApp("youtube")
 internal object RenderNextEnablementCheckFingerprint : Fingerprint(

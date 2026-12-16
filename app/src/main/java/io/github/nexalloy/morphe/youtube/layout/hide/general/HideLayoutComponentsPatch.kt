@@ -25,6 +25,7 @@ import app.morphe.extension.youtube.settings.preference.KeywordContentStatsPrefe
 import com.google.protobuf.CodedInputStream
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
+import io.github.nexalloy.morphe.shared.layout.comments.hookCommentsInfoButton
 import io.github.nexalloy.morphe.shared.misc.litho.context.ConversionContext
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.litho.filter.emptyComponentClass
@@ -519,7 +520,7 @@ val HideLayoutComponents = patch(
     hookElement(CommentsFilter::onCommentsLoaded)
 
     // hide comments info button
-    // id.information_button
+    hookCommentsInfoButton(CommentsFilter::hideCommentsInfoButton)
 
     // hide crowdfunding box
     // layout.donation_companion
@@ -766,7 +767,6 @@ val HideLayoutComponents = patch(
     // id hook
     DexMethod("Landroid/view/ViewGroup;->findViewById(I)Landroid/view/View;").hookMethod {
         val parent_container = getIdIdentifier("parent_container")
-        val information_button = getIdIdentifier("information_button")
         val related_chip_cloud = getIdIdentifier("related_chip_cloud")
         val thumbnail_and_emoji_picker_container =
             getIdIdentifier("thumbnail_and_emoji_picker_container")
@@ -780,7 +780,6 @@ val HideLayoutComponents = patch(
             val view = it.result as? View ?: return@after
             when (id) {
                 parent_container -> LayoutComponentsFilter.hideSubscribedChannelsBar(view)
-                information_button -> CommentsFilter.hideCommentsInfoButton(view)
                 related_chip_cloud -> LayoutComponentsFilter.hideInRelatedVideos(view)
                 thumbnail_and_emoji_picker_container -> CommentsFilter.hideLiveChatEmojiButton(view)
                 inline_extra_buttons_container -> CommentsFilter.hideLiveChatThanksButton(view)

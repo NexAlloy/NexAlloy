@@ -5,11 +5,15 @@
  * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
  */
 
-package io.github.nexalloy.morphe.youtube.interaction.copytext
+package io.github.nexalloy.morphe.youtube.interaction.feedactions
 
 import io.github.nexalloy.morphe.Fingerprint
 
-internal object ComponentHostDispatchTouchEventFingerprint : Fingerprint(
+/**
+ * Litho is not obfuscated, and this method overrides the framework,
+ * so it matches by name on every supported app version.
+ */
+internal object FeedComponentHostTouchFingerprint : Fingerprint(
     definingClass = "Lcom/facebook/litho/ComponentHost;",
     name = "dispatchTouchEvent",
     returnType = "Z",

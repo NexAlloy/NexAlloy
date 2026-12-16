@@ -25,6 +25,7 @@ import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.resourceMappings
 import io.github.nexalloy.morphe.returns
 import io.github.nexalloy.morphe.shared.FormatStreamModelToStringFingerprint
+import io.github.nexalloy.morphe.shared.misc.videoquality.VideoQualityPickerCommandFingerprint
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.shared.PlaybackStartDescriptorToStringFingerprint
 import io.github.nexalloy.morphe.youtube.shared.VideoQualityClass
@@ -119,18 +120,8 @@ internal object PlaybackStartParametersInitFingerprint : Fingerprint(
     )
 )
 
-private object VideoQualityItemOnClickParentFingerprint : Fingerprint(
-    returnType = "V",
-    filters = listOf(
-        string("VIDEO_QUALITIES_MENU_BOTTOM_SHEET_FRAGMENT")
-    )
-)
-
-/**
- * Resolves to class found in [VideoQualityItemOnClickFingerprint].
- */
 internal object VideoQualityItemOnClickFingerprint : Fingerprint(
-    classFingerprint = VideoQualityItemOnClickParentFingerprint,
+    classFingerprint = VideoQualityPickerCommandFingerprint,
     name = "onItemClick",
     returnType = "V",
     parameters = listOf(
