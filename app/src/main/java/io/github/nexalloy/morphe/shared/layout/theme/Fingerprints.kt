@@ -17,14 +17,12 @@ import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.methodCall
 
 @TargetApp("youtube")
 @RequireAppVersion(minVersion = "21.30.000")
-@StrictQuery
 internal object LithoOnBoundsChangeFingerprint : Fingerprint(
     classFingerprint = Fingerprint(
         accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -60,7 +58,6 @@ internal object LithoOnBoundsChangeFingerprint : Fingerprint(
 // YT 21.29, Music 9.29 and older.
 @TargetApp("youtube")
 @RequireAppVersion(maxVersion = "21.29.999")
-@StrictQuery
 internal object LithoOnBoundsChangeLegacyFingerprint : Fingerprint(
     name = "onBoundsChange",
     accessFlags = listOf(AccessFlags.PROTECTED, AccessFlags.FINAL),

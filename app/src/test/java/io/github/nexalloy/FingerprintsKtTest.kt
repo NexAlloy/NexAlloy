@@ -227,7 +227,7 @@ class FingerprintsKtTest(val apkPath: Path) {
             if (shouldSkip(name, cls.annotations, app)) continue
 
             runTest(name, cls.annotations) {
-                instance.run()
+                instance()
             }
         }
     }

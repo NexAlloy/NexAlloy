@@ -8,7 +8,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.accessFlags
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
@@ -113,7 +112,6 @@ internal object PlayerOverlayStateToStringFingerprint : Fingerprint(
 )
 
 /** Creates the player state and asks an overlay if it is shown. More than one overlay layout does this. */
-@StrictQuery
 private object PlayerOverlayVisibilityFingerprint : Fingerprint(
     filters = listOf(
         methodCall(
@@ -203,7 +201,6 @@ internal val overlayPlayerTypeChecks = findMethodListDirect {
 }
 
 // The auto captions hook already resolves the track class on both sides of 21.02.
-@StrictQuery
 internal object CaptionTrackEventFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L"),
@@ -383,7 +380,6 @@ internal object CaptionSelectionFingerprint : Fingerprint(
 )
 
 /** Forwards a track and selection reason to the subtitle manager, for the captions menu and button. */
-@StrictQuery
 internal object CaptionSelectionFacadeFingerprint : Fingerprint(
     returnType = "V",
     parameters = { CaptionSelectionFingerprint().parameters },
@@ -413,7 +409,6 @@ private val defaultSelection = captionSelectionType("DEFAULT")
 private val preferredSelection = captionSelectionType("PREFERRED_TRACK")
 
 /** Selects the track of the captions menu. */
-@StrictQuery
 internal object CaptionMenuSelectionFingerprint : Fingerprint(
     classFingerprint = CaptionSelectionFacadeFingerprint,
     returnType = "V",
@@ -429,7 +424,6 @@ internal object CaptionMenuSelectionFingerprint : Fingerprint(
  * Toggle callback of the captions button. Accepts the native catalog,
  * and selects either its OFF row or a displayable row.
  */
-@StrictQuery
 internal object CaptionButtonSelectionFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/util/List;"),

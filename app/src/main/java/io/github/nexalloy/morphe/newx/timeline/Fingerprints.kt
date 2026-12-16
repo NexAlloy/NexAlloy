@@ -8,7 +8,6 @@ package io.github.nexalloy.morphe.newx.timeline
 
 import io.github.nexalloy.AllowAbstract
 import io.github.nexalloy.morphe.Fingerprint
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.StringComparisonType.CONTAINS
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
@@ -34,7 +33,6 @@ private object TimelineModuleModel : Fingerprint(
     strings = listOf(string("UrtTimelineModule(innerContent=", CONTAINS)),
 )
 
-@StrictQuery
 internal object ConvertTimelineEntry : Fingerprint(
     isStatic = true,
     parameters = listOf(FRAGMENT, MODEL),

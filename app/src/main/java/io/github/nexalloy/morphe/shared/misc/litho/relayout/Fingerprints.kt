@@ -5,7 +5,6 @@ import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.methodCall
@@ -19,7 +18,6 @@ internal const val COMPONENT_TREE_CLASS = "Lcom/facebook/litho/ComponentTree;"
  * Measures the Litho view. The force layout flag is read and cleared,
  * and passed to the component tree that calculates the layout again if set.
  */
-@StrictQuery
 internal object LithoViewOnMeasureFingerprint : Fingerprint(
     name = "onMeasure",
     returnType = "V",
@@ -45,7 +43,6 @@ internal object LithoViewOnMeasureFingerprint : Fingerprint(
 /**
  * Unmounts all mounted content of the Litho view. The content is mounted again by the next layout.
  */
-@StrictQuery
 internal object LithoViewUnmountAllItemsFingerprint : Fingerprint(
     classFingerprint = LithoViewOnMeasureFingerprint,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -60,7 +57,6 @@ internal object LithoViewUnmountAllItemsFingerprint : Fingerprint(
  * Mounts a Litho text. The text layout and the text are set on the text drawable,
  * which is a drawable that implements TextContent.
  */
-@StrictQuery
 internal object LithoTextMountFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PROTECTED, AccessFlags.FINAL),
     returnType = "V",

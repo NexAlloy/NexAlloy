@@ -8,7 +8,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.accessFlags
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
@@ -240,7 +239,6 @@ internal object QualityListMenuViewFingerprint : Fingerprint(
 )
 
 /** Creates the quality list's renderer for the style supplied by the server. */
-@StrictQuery
 internal object QualityListStyleFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
@@ -365,7 +363,6 @@ internal object QualityFormatsFeatureFlagFingerprint : Fingerprint(
  * if the parameter is true.
  */
 @RequireAppVersion("21.17.000")
-@StrictQuery
 internal object PlaybackControllerSetVideoFormatsFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.FINAL),
     returnType = "Z",
@@ -500,7 +497,6 @@ internal object SampleHolderDiscardBufferBeforeSegmentLegacyFingerprint : Finger
  * with the parameters: time, playback time and size of the media kept before the playback time.
  */
 @RequireAppVersion("21.43.000")
-@StrictQuery
 internal object SampleHolderDiscardBufferBeforeSegmentFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("J", "J", "J"),
@@ -864,7 +860,6 @@ val obfuscatedFirstSegmentEndTimeField = findFieldDirect {
     ).instructionMatches.last().instruction.fieldRef!!
 }
 @RequireAppVersion(minVersion = "21.46.000")
-@StrictQuery
 internal object ObfuscatedSourceDiscardFingerprint : Fingerprint(
     returnType = "V",
     // The playback time, and in 21.50+ another parameter before it.

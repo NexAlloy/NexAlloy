@@ -5,7 +5,6 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.newInstance
@@ -55,7 +54,6 @@ internal object OnTheGoStateGetterLegacyFingerprint : Fingerprint(
  * Another method returns if it's active and not in another state of that object.
  */
 @RequireAppVersion(minVersion = "21.49.000")
-@StrictQuery
 internal object OnTheGoStateGetterFingerprint : Fingerprint(
     definingClass = { OnTheGoSkipToNextActionConstructorFingerprint().paramTypes.first().descriptor },
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),

@@ -8,6 +8,7 @@ import io.github.nexalloy.FindMethodListFunc
 import java.util.BitSet
 import org.luckypray.dexkit.DexAccessFlags
 import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.annotations.DexKitExperimentalApi
 import org.luckypray.dexkit.query.enums.MatchType
 import org.luckypray.dexkit.query.matchers.MethodMatcher
 import org.luckypray.dexkit.query.matchers.base.OpCodesMatcher
@@ -20,7 +21,7 @@ fun getTypeNameCompat(it: String): String? {
     val component = it.trimStart('[')
     val isPrimitive = component.length == 1 && component[0] in "BCDFIJSVZ"
     val isClass = component.startsWith('L') && component.endsWith(';')
-    // DexKit's query accepts complete types. Partial descriptors are checked after querying.
+    // DexKit accepts complete types. Check partial descriptors in signatureMatches.
     return if (isPrimitive || isClass) getTypeName(it) else null
 }
 
@@ -85,40 +86,6 @@ fun MethodMatcher.returns(returnType: String) {
 fun MethodMatcher.literal(literalSupplier: () -> Number) {
     this.usingNumbers(literalSupplier())
 }
-
-private fun InstructionFilter.exactOpcode(): Opcode? = when (this) {
-    is OpcodeFilter -> opcode
-    is OpcodesFilter -> opcodes?.singleOrNull()
-    else -> null
-}
-
-private fun findLongestOpcodeSequence(filters: List<InstructionFilter>): List<Int> {
-    var bestStart = 0
-    var bestLength = 0
-    var length = 0
-
-    filters.forEachIndexed { index, filter ->
-        // An unknown opcode breaks the sequence, but the next exact opcode can start a new one.
-        length = when {
-            filter.exactOpcode() == null -> 0
-            filter.location is InstructionLocation.MatchAfterImmediately -> length + 1
-            else -> 1
-        }
-        if (length > bestLength) {
-            bestStart = index - length + 1
-            bestLength = length
-        }
-    }
-
-    return List(bestLength) { filters[bestStart + it].exactOpcode()!!.opCode }
-}
-
-/**
- * Applies instruction matching when multiple candidates remain after signature filtering.
- * A single candidate resolves directly.
- * @see Fingerprint.run
- */
-annotation class StrictQuery
 
 open class Fingerprint private constructor(
     val classFingerprint: Fingerprint? = null,
@@ -189,29 +156,10 @@ open class Fingerprint private constructor(
         }
         values.returnType?.let { returns(it) }
         values.parameters?.let { parameters(*it.toTypedArray()) }
-        stringFilters?.forEach { it.addQuery() }
-        filters?.forEach { filter ->
-            filter.addQuery()
-        }
-
-        filters?.let {
-            val opcodes = findLongestOpcodeSequence(it)
-            if (opcodes.isEmpty()) return@let
-            // Keep DexKit's class/string fast paths and let custom matchers edit opCodesMatcher.
-            if (classFingerprint != null || values.definingClass != null || usingStringsMatcher != null || custom != null) {
-                opCodes(opcodes)
-            } else {
-                // DexKit evaluates allOf after the cheaper signature and reference checks.
-                addAllOf { opCodes(opcodes) }
-            }
-        }
+        stringFilters?.forEach { addUsingString(it.stringValue, it.comparison.value) }
 
         custom?.invoke(this)
     }
-
-    context(dexkit: DexKitBridge)
-    fun buildMethodMatcher(): MethodMatcher =
-        buildMethodMatcher(evaluateValues(dexkit))
 
     /**
      * A fingerprint for a method. A fingerprint is a partial description of a method,
@@ -341,8 +289,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [definingClass] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [definingClass] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * A dynamic [definingClass] cannot be combined with [classFingerprint].
@@ -376,8 +324,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [definingClass] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [definingClass] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * A dynamic [definingClass] cannot be combined with [classFingerprint].
@@ -412,8 +360,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [superclass] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [superclass] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      */
@@ -446,8 +394,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [superclass] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [superclass] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * [strings] contains unordered filters without an [InstructionLocation].
@@ -481,8 +429,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [interfaces] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [interfaces] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      */
@@ -515,8 +463,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [interfaces] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [interfaces] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * [strings] contains unordered filters without an [InstructionLocation].
@@ -550,8 +498,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [returnType] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [returnType] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      */
@@ -584,8 +532,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [returnType] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [returnType] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * [strings] contains unordered filters without an [InstructionLocation].
@@ -619,8 +567,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      */
@@ -653,8 +601,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * [strings] contains unordered filters without an [InstructionLocation].
@@ -688,8 +636,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [definingClass], [superclass], [interfaces], [returnType], [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [definingClass], [superclass], [interfaces], [returnType], [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * All supplied types from the first dynamic type onward must use lambdas.
@@ -723,8 +671,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [definingClass], [superclass], [interfaces], [returnType], [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [definingClass], [superclass], [interfaces], [returnType], [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * All supplied types from the first dynamic type onward must use lambdas.
@@ -759,8 +707,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [superclass], [interfaces], [returnType], [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [superclass], [interfaces], [returnType], [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * All supplied types from the first dynamic type onward must use lambdas.
@@ -793,8 +741,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [superclass], [interfaces], [returnType], [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [superclass], [interfaces], [returnType], [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * All supplied types from the first dynamic type onward must use lambdas.
@@ -828,8 +776,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [interfaces], [returnType], [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [interfaces], [returnType], [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * All supplied types from the first dynamic type onward must use lambdas.
@@ -861,8 +809,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [interfaces], [returnType], [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [interfaces], [returnType], [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * All supplied types from the first dynamic type onward must use lambdas.
@@ -895,8 +843,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [returnType], [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [returnType], [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * All supplied types from the first dynamic type onward must use lambdas.
@@ -927,8 +875,8 @@ open class Fingerprint private constructor(
     )
 
     /**
-     * Evaluates [returnType], [parameters] using the current [DexKitBridge] when queried.
-     * Suppliers run once per uncached query, so values are never shared across bridges.
+     * Evaluates [returnType], [parameters] using the current [DexKitBridge] when matching.
+     * Suppliers run once per uncached match and never share values across bridges.
      * Type descriptors follow [StringComparisonType] semantics. Other arguments follow
      * the constructor with fixed types.
      * All supplied types from the first dynamic type onward must use lambdas.
@@ -971,26 +919,23 @@ open class Fingerprint private constructor(
         private fun rawStringFilters(strings: List<String>?) = strings?.map { string(it) }
     }
 
-    context(dexkit: DexKitBridge)
-    operator fun invoke(): MethodData {
-        return run()
-    }
+    /** Shorthand for the unique matching method. */
+    context(_: DexKitBridge)
+    operator fun invoke(): MethodData = match().method
 
-    /**
-     * Finds a unique method result using DexKit query.
-     *
-     * Strict queries use instruction matching to disambiguate multiple candidates.
-     */
-    context(dexkit: DexKitBridge)
-    fun run(): MethodData {
-        val results = queryAll()
+    context(_: DexKitBridge)
+    fun match(): Match = matchOrNull() ?: error("No matching method: $this")
 
-        if (results.size != 1) {
+    /** No match returns null. An ambiguous fingerprint still fails. */
+    context(_: DexKitBridge)
+    fun matchOrNull(): Match? {
+        val matches = matches()
+        check(matches.size <= 1) {
             val name = this::class.simpleName ?: "Anonymous Fingerprint"
-            val list = results.joinToString("\n  ") { it.descriptor }
-            System.err.println("$name matched ${results.size} methods:\n  $list")
+            val list = matches.joinToString("\n  ") { it.method.descriptor }
+            "$name matched ${matches.size} methods:\n  $list"
         }
-        return results.single()
+        return matches.firstOrNull()
     }
 
     private fun signatureMatches(method: MethodData, values: Values): Boolean {
@@ -1005,21 +950,22 @@ open class Fingerprint private constructor(
                 (values.interfaces == null || values.interfaces.all { type -> clazz.interfaces.any { matches(type, it.descriptor) } })
     }
 
-    /** Validates a method after its signature matches and before instruction filters run. */
+    /** Additional method constraints that cannot be expressed by the built-in filters. */
     protected open fun matchesMethod(method: MethodData): Boolean = true
 
-    private val isStrict = this::class.java.annotations.filterIsInstance<StrictQuery>().isNotEmpty()
+    context(dexkit: DexKitBridge)
+    private fun matches(): List<Match> =
+        FingerprintMatchCache.shared.getOrMatch(dexkit, this) { query() }
 
     context(dexkit: DexKitBridge)
-    private fun queryAll(): List<MethodData> =
-        FingerprintQueryCache.shared.getOrQuery(dexkit, this) { queryAllUncached() }
-
-    context(dexkit: DexKitBridge)
-    private fun queryAllUncached(): List<MethodData> {
+    @OptIn(DexKitExperimentalApi::class)
+    private fun query(): List<Match> {
         val values = evaluateValues(dexkit)
         val methodMatcher = buildMethodMatcher(values)
+        val sequence = filters?.nativeSequence()
+        if (sequence != null) methodMatcher.instructions(sequence)
         val results: List<MethodData> = if (classFingerprint != null) {
-            val classes = classFingerprint.queryAll().map { it.declaredClass!! }
+            val classes = classFingerprint.matchAllClassesOrNull() ?: return emptyList()
 
             dexkit.findMethod {
                 searchInClass(classes)
@@ -1035,38 +981,38 @@ open class Fingerprint private constructor(
             }
         }
 
-        val candidates = results.filter { signatureMatches(it, values) && matchesMethod(it) }
-        val filteredResults = if (candidates.size > 1 && isStrict) {
-            candidates.filter { matchOrNull(it) != null }
-        } else {
-            candidates
+        val matches = results.mapNotNull { method ->
+            if (!signatureMatches(method, values) || !matchesMethod(method)) return@mapNotNull null
+            if (filters != null && sequence == null) {
+                // A custom predicate needs Kotlin to decide whether this method matches.
+                matchOrNull(method)
+            } else {
+                // DexKit has checked the filters. Only materialize operands on demand.
+                Match(method, lazy {
+                    checkNotNull(capture(method)) { "Cannot capture matches for ${method.descriptor}" }
+                })
+            }
         }
-
-        if (filteredResults.size > 10) {
-            throw IllegalStateException("Bad query, too much results")
-        }
-
-        return filteredResults
+        if (matches.size <= 1) return matches
+        val unique = matches.distinctBy(Match::method)
+        check(unique.size <= 10) { "Too many matches (${unique.size}) for $this" }
+        return unique
     }
 
-    context(dexkit: DexKitBridge)
-    fun match() = matchOrNull(run()) ?: throw Exception("getInstructionMatches failed")
-
-    context(dexkit: DexKitBridge)
-    fun matchOrNull() = matchOrNull(run())
+    /** Check the instruction and string filters against a caller-supplied method. */
+    context(_: DexKitBridge)
+    fun matchOrNull(method: MethodData): Match? =
+        capture(method)?.let { Match(method, lazyOf(it)) }
 
     context(bridge: DexKitBridge)
-    fun matchOrNull(
-        method: MethodData
-    ): Match? {
-        val instructions by lazy { method.instructions.toList() }
+    private fun capture(method: MethodData): Match.Captures? {
         val stringMatches = stringFilters?.map { filter ->
-            val index = instructions.indexOfFirst { filter.matches(method, it) }
+            val index = method.instructions.indexOfFirst { filter.matches(method, it) }
             if (index < 0) return null
-            Match.StringMatch(filter.stringValue, index, instructions[index])
+            Match.StringMatch(filter.stringValue, index, method.instructions[index])
         }
-        val instructionMatches = filters?.let { matchFilters(method, instructions, it) ?: return null }
-        return Match(method, instructionMatches, stringMatches)
+        val instructionMatches = filters?.let { matchFilters(method, method.instructions, it) ?: return null }
+        return Match.Captures(instructionMatches, stringMatches)
     }
 
     context(bridge: DexKitBridge)
@@ -1154,11 +1100,11 @@ open class Fingerprint private constructor(
      * @throws Exception If the fingerprint failed to match any methods.
      */
     context(patchContext: DexKitBridge)
-    fun matchAll() = matchAllOrNull() ?: throw Exception()
+    fun matchAll() = matchAllOrNull() ?: error("No matching methods: $this")
 
     context(_: DexKitBridge)
     fun matchAll(range: IntRange): List<Match> {
-        val matches = matchAllOrNull().orEmpty()
+        val matches = matches()
         check(matches.size in range) {
             "Expected a number of matches in $range but instead found ${matches.size}: $this"
         }
@@ -1166,25 +1112,12 @@ open class Fingerprint private constructor(
     }
 
     context(_: DexKitBridge)
-    fun matchAllOrNull(): List<Match>? {
-        return queryAll().mapNotNull { matchOrNull(it) }
-            .distinctBy(Match::method)
-            .ifEmpty { null }
-    }
+    fun matchAllOrNull(): List<Match>? = matches().ifEmpty { null }
 
     /** Returns each matching declaring class once, or null if no methods match. */
     context(_: DexKitBridge)
-    fun matchAllClassesOrNull(): List<ClassData>? {
-        val classes = mutableMapOf<String, ClassData>()
-        for (method in queryAll()) {
-            val declaringClass = method.declaredClass ?: continue
-            val descriptor = declaringClass.descriptor
-            if (descriptor !in classes && matchOrNull(method) != null) {
-                classes[descriptor] = declaringClass
-            }
-        }
-        return classes.values.toList().ifEmpty { null }
-    }
+    fun matchAllClassesOrNull(): List<ClassData>? =
+        matches().mapNotNull { it.method.declaredClass }.distinctBy { it.descriptor }.ifEmpty { null }
 
     context(_: DexKitBridge)
     fun matchAllClasses(): List<ClassData> =
@@ -1200,23 +1133,25 @@ open class Fingerprint private constructor(
     }
 }
 
-class Match constructor(
+class Match internal constructor(
     val method: MethodData,
-    private val _instructionMatches: List<InstructionMatch>?,
-    private val _stringMatches: List<StringMatch>? = null,
+    captures: Lazy<Captures>,
 ) {
+    internal class Captures(
+        val instructions: List<InstructionMatch>?,
+        val strings: List<StringMatch>?,
+    )
 
-    /**
-     * Matches corresponding to the [InstructionFilter] declared in the [Fingerprint].
-     */
+    private val captures by captures
+
+    /** Matches corresponding to the [InstructionFilter]s declared in the [Fingerprint]. */
     val instructionMatches
-        get() = _instructionMatches
-            ?: throw Exception("Fingerprint declared no instruction filters")
-    val instructionMatchesOrNull = _instructionMatches
+        get() = instructionMatchesOrNull ?: error("Fingerprint declared no instruction filters")
+    val instructionMatchesOrNull get() = captures.instructions
 
     val stringMatches
-        get() = _stringMatches ?: error("Fingerprint declared no string filters")
-    val stringMatchesOrNull = _stringMatches
+        get() = stringMatchesOrNull ?: error("Fingerprint declared no string filters")
+    val stringMatchesOrNull get() = captures.strings
 
     class StringMatch internal constructor(
         val string: String,
@@ -1246,10 +1181,7 @@ class Match constructor(
         }
     }
 
-    override fun toString(): String {
-        return "Match(originalMethod=$method, " +
-                "instructionMatches=$_instructionMatches)"
-    }
+    override fun toString(): String = "Match(method=$method)"
 }
 
 fun findMethodDirect(block: FindMethodFunc) = block

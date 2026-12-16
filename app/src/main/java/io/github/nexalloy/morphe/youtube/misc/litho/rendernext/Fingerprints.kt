@@ -15,7 +15,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
@@ -94,7 +93,6 @@ private object SinglePaintUnitOwnerOnDrawFingerprint : Fingerprint(
 /**
  * Sets the text layout of the RenderNext text paint unit, and the callback of the images in the text.
  */
-@StrictQuery
 internal object TextPaintUnitSetLayoutFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
@@ -152,7 +150,6 @@ internal object TextPaintUnitGetTextFingerprint : Fingerprint(
  * The paint units drawn by a RenderNext layer.
  */
 @RequireAppVersion(minVersion = "21.43.000")
-@StrictQuery
 internal object PaintUnitLayerGetPaintUnitsFingerprint : Fingerprint(
     interfaces = listOf(PAINT_UNIT_LAYER_CLASS),
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -198,7 +195,6 @@ internal object PaintUnitDrawFingerprint : Fingerprint(
 /**
  * Draws the background color of a RenderNext node, such as the background of a card.
  */
-@StrictQuery
 internal object BackgroundPaintUnitDrawFingerprint : Fingerprint(
     interfaces = listOf(PAINT_UNIT_CLASS),
     returnType = "V",
@@ -252,7 +248,6 @@ private object ImagePaintUnitDrawFingerprint : Fingerprint(
  * Since 21.42 it is passed the image sources of the image paint unit.
  */
 @RequireAppVersion(minVersion = "21.42.000")
-@StrictQuery
 internal object ImageSourceIconFingerprint : Fingerprint(
     strings = listOf("Unknown CustomImageSource extension: "),
     filters = listOf(

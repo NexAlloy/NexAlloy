@@ -57,10 +57,10 @@ scope. Preserve meaningful null and exception behavior.
   validation checks when matched references already provide the required data.
   Retain conditions needed for correct runtime scope, receivers, and results.
 
-Use `@StrictQuery` when instruction order or distance disambiguates multiple
-query candidates. Call the fingerprint directly for the unique method. Use
-`match()` or `instructionMatches` when you need to inspect the matched instructions
-or validate their sequence even for a single candidate. Recheck extraction indices
+Keep upstream instruction filters and locations. Calling a fingerprint returns
+`match().method`. The same match supplies `instructionMatches` and `stringMatches`
+on demand. DexKit derives indexed constraints from the instruction sequence.
+Recheck extraction indices
 after changing filters. Version-gate fingerprints and their final finders consistently
 with `@RequireAppVersion` and `@get:RequireAppVersion` so tests execute the applicable
 branch rather than treating an incompatible branch as a regression.

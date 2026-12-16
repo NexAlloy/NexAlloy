@@ -14,7 +14,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterLast
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
@@ -42,7 +41,6 @@ internal fun getTimelineMarkersArrayFingerprint(timelineMarkerClassName: String)
     )
 ) {}
 
-@StrictQuery
 internal object HeatMapPeakPointFingerprint : Fingerprint (
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",

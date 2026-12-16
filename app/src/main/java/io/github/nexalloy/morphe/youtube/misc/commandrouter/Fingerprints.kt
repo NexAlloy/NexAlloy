@@ -10,7 +10,6 @@ package io.github.nexalloy.morphe.youtube.misc.commandrouter
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.methodCall
 import java.lang.reflect.Modifier
@@ -38,7 +37,6 @@ internal object CommandRouterConstructorFingerprint : Fingerprint(
 /**
  * Runs one command with its context, by the command router itself if no other router handles the command.
  */
-@StrictQuery
 internal object CommandRouterExecuteCommandFingerprint : Fingerprint(
     classFingerprint = CommandRouterFragmentFingerprint,
     returnType = "V",

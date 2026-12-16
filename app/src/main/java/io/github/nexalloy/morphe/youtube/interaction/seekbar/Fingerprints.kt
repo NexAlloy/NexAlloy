@@ -19,7 +19,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
@@ -77,7 +76,7 @@ internal object DisableFastForwardGestureFingerprint : Fingerprint(
         Opcode.MOVE_RESULT,
     ),
     custom = {
-        opCodesMatcher!!.size(31..Int.MAX_VALUE)
+        opCodes(OpCodesMatcher().size(31..Int.MAX_VALUE))
     }
 )
 
@@ -130,7 +129,6 @@ internal object OnTouchEventHandlerFingerprint : Fingerprint(
     )
 )
 
-@StrictQuery
 internal object TapToSeekFingerprint : Fingerprint(
     name = "onTouchEvent",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -159,7 +157,6 @@ internal object TapToSeekFingerprint : Fingerprint(
     )
 )
 
-@StrictQuery
 internal object SlideToSeekFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL),
     returnType = "V",
@@ -175,7 +172,6 @@ internal object SlideToSeekFingerprint : Fingerprint(
     )
 )
 
-@StrictQuery
 internal object VideoStreamingDataAllowSeekingFingerprint : Fingerprint(
     classFingerprint = VideoStreamingDataToStringFingerprint,
     returnType = "Z",
@@ -190,7 +186,6 @@ internal object VideoStreamingDataAllowSeekingFingerprint : Fingerprint(
 
 // DVR window duration in seconds; 0 for non-DVR streams.
 // Caller multiplies result by 1e6 with 4-hour fallback when <= 0, logs "windowMaxMediaTimeUs".
-@StrictQuery
 internal object FormatStreamModelMaxDVRDurationFingerprint : Fingerprint(
     classFingerprint = FormatStreamModelToStringFingerprint,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -209,7 +204,6 @@ val seekbarHandlerOnTouchMethod = findMethodDirect {
     }.single()
 }
 
-@StrictQuery
 internal object SeekbarUpdatePointFingerprint : Fingerprint (
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     parameters = listOf(),
@@ -251,7 +245,6 @@ internal object SlideSeekbarHandlerOnTouchFingerprint : Fingerprint (
     parameters = listOf("Landroid/view/View;", "Landroid/view/MotionEvent;")
 )
 
-@StrictQuery
 internal object SlideSeekbarGetViewControllerFingerprint : Fingerprint (
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL),
     returnType = "V",
@@ -289,7 +282,6 @@ internal object SeekbarFineScrubbingBitmapFingerprint : Fingerprint (
 )
 
 @RequireAppVersion(minVersion = "21.12.000")
-@StrictQuery
 internal object SeekbarBigBoardsUpdateFingerprint : Fingerprint (
     classFingerprint = Fingerprint(
         accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -314,7 +306,6 @@ internal object SeekbarBigBoardsUpdateFingerprint : Fingerprint (
 )
 
 @RequireAppVersion(maxVersion = "21.12.000")
-@StrictQuery
 internal object SeekbarBigBoardsUpdateLegacyFingerprint : Fingerprint (
     classFingerprint = Fingerprint(
         accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),

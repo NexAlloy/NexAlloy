@@ -5,7 +5,6 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.findMethodDirect
@@ -49,7 +48,6 @@ internal object AllowExclusiveAudioPlaybackLegacyFingerprint : Fingerprint(
     )
 )
 
-@StrictQuery
 internal object ExternalAudioRestrictionFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/lang/Object;"),

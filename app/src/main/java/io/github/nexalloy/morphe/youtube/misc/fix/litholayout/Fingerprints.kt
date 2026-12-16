@@ -10,7 +10,6 @@ package io.github.nexalloy.morphe.youtube.misc.fix.litholayout
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
@@ -46,7 +45,6 @@ internal object RecyclerBinderFingerprint : Fingerprint(
     strings = listOf("Too many retries -- RecyclerView is stuck in layout. Batch size: "),
 )
 
-@StrictQuery
 internal object RecyclerBinderConstructorFingerprint : Fingerprint(
     classFingerprint = RecyclerBinderFingerprint,
     name = "<init>",
@@ -66,7 +64,6 @@ internal val recyclerItemHeightsField = findFieldDirect {
     RecyclerBinderConstructorFingerprint.instructionMatches.last().instruction.fieldRef!!
 }
 
-@StrictQuery
 internal object ItemMeasureListenerFingerprint : Fingerprint(
     returnType = "V",
     filters = listOf(

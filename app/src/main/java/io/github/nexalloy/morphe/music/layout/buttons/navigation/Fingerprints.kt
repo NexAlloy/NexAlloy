@@ -7,7 +7,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchBeforeWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
@@ -78,7 +77,6 @@ internal val navigationTabViewField = findFieldDirect {
 }
 
 /** Matches the navigation renderer at the list it reads from the button model. */
-@StrictQuery
 internal object NavigationButtonsListFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/lang/Object;"),
@@ -113,7 +111,6 @@ internal val navigationButtonOwnerField = findFieldDirect {
  * which takes the browse id, the label and the icon type.
  * The factory is static before 9.50, and a private instance method since 9.50.
  */
-@StrictQuery
 internal object DefaultNavigationButtonsFingerprint : Fingerprint(
     filters = listOf(
         resourceLiteral(ResourceType.STRING, "pivot_home"),

@@ -49,7 +49,7 @@ internal object RequestFingerprint : Fingerprint(
 )
 
 val urlField = findFieldDirect {
-    RequestFingerprint.run().usingFields.first {
+    RequestFingerprint().usingFields.first {
         it.usingType == FieldUsingType.Write &&
                 it.field.typeSign == "Ljava/lang/String;"
     }.field
