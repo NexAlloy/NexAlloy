@@ -16,6 +16,9 @@ import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.returns
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.shared.SpeedLimiterFingerprint
+import io.github.nexalloy.morphe.youtube.video.information.PlaybackSpeedOnItemClickFingerprint
+import java.lang.reflect.Modifier
+import org.luckypray.dexkit.result.ClassData
 
 internal object SpeedArrayGeneratorFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
@@ -124,3 +127,22 @@ internal object AudioOffloadEnabledFingerprint : Fingerprint(
         Opcode.IGET_BOOLEAN
     )
 )
+
+private fun oldMenuSuperclasses(menu: ClassData) =
+    generateSequence(menu.superClass) { it.superClass }
+
+// The list fragment of the menu that creates the view of the menu.
+internal val oldSpeedMenuCreateView = findMethodDirect {
+    val menu = PlaybackSpeedOnItemClickFingerprint().declaredClass!!
+    val parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;")
+    oldMenuSuperclasses(menu).flatMap { it.methods }.first {
+        it.returnType?.descriptor == "Landroid/view/View;" && it.parameters == parameters &&
+                !Modifier.isAbstract(it.modifiers)
+    }
+}
+
+// The dialog of the dialog fragment.
+internal val oldSpeedMenuDialog = findFieldDirect {
+    oldMenuSuperclasses(PlaybackSpeedOnItemClickFingerprint().declaredClass!!).flatMap { it.fields }
+        .single { it.typeSign == "Landroid/app/Dialog;" }
+}
