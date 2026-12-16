@@ -107,6 +107,7 @@ internal object CreatePivotBarFingerprint : Fingerprint(
  * The feed page sets with an enum of its response if the navigation bar hides while scrolling.
  * The last match is the result of the enum conversion, and the navigation bar hides only if it is 2.
  */
+@RequireAppVersion(minVersion = "20.31.000")
 internal object AutoHideNavigationBarOnFeedScrollingFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",

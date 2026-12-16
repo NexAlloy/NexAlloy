@@ -86,26 +86,31 @@ fun MethodMatcher.literal(literalSupplier: () -> Number) {
     this.usingNumbers(literalSupplier())
 }
 
+private fun InstructionFilter.exactOpcode(): Opcode? = when (this) {
+    is OpcodeFilter -> opcode
+    is OpcodesFilter -> opcodes?.singleOrNull()
+    else -> null
+}
 
-private fun findLongestOpcodeSequence(filters: List<InstructionFilter>): List<InstructionFilter> {
-    if (filters.isEmpty()) return emptyList()
+private fun findLongestOpcodeSequence(filters: List<InstructionFilter>): List<Int> {
+    var bestStart = 0
+    var bestLength = 0
+    var length = 0
 
-    val chunks = mutableListOf<MutableList<InstructionFilter>>()
-
-    for (filter in filters) {
-        if (filter.location is InstructionLocation.MatchAfterImmediately) {
-            if (chunks.isNotEmpty()) {
-                chunks.last().add(filter)
-            } else {
-                chunks.add(mutableListOf(filter))
-            }
-        } else {
-            chunks.add(mutableListOf(filter))
+    filters.forEachIndexed { index, filter ->
+        // An unknown opcode breaks the sequence, but the next exact opcode can start a new one.
+        length = when {
+            filter.exactOpcode() == null -> 0
+            filter.location is InstructionLocation.MatchAfterImmediately -> length + 1
+            else -> 1
+        }
+        if (length > bestLength) {
+            bestStart = index - length + 1
+            bestLength = length
         }
     }
 
-    return chunks.filter { it.all { it is OpcodeFilter } }.maxByOrNull { it.size }
-        ?: emptyList()
+    return List(bestLength) { filters[bestStart + it].exactOpcode()!!.opCode }
 }
 
 /**
@@ -189,15 +194,16 @@ open class Fingerprint private constructor(
             filter.addQuery()
         }
 
-        filters?.also {
-            val opcodes = findLongestOpcodeSequence(it).map { filter ->
-                when (filter) {
-                    is OpcodeFilter -> filter.opcode.ordinal
-                    else -> throw IllegalStateException()
-                }
-            }
-            if (opcodes.any())
+        filters?.let {
+            val opcodes = findLongestOpcodeSequence(it)
+            if (opcodes.isEmpty()) return@let
+            // Keep DexKit's class/string fast paths and let custom matchers edit opCodesMatcher.
+            if (classFingerprint != null || values.definingClass != null || usingStringsMatcher != null || custom != null) {
                 opCodes(opcodes)
+            } else {
+                // DexKit evaluates allOf after the cheaper signature and reference checks.
+                addAllOf { opCodes(opcodes) }
+            }
         }
 
         custom?.invoke(this)
