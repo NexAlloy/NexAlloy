@@ -8,6 +8,7 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractiveP
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
+import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
@@ -24,6 +25,7 @@ val AutoCaptions = patch(
 ) {
     dependsOn(
         VersionCheck,
+        PlayerTypeHook,
         startVideoInformerPatch,
         VideoInformationPatch
     )
@@ -86,6 +88,7 @@ val AutoCaptions = patch(
 
     if (!is_21_30_or_greater) {
         // These dispatchers expose no controller. Retain the original startup window.
+        installViewerCaptionCommands { _, _, _ -> AutoCaptionsPatch.shortsInFront() }
         onCreateHook(AutoCaptionsPatch::newVideoStarted)
         hookVideoStarted(AutoCaptionsPatch::videoInformationLoaded)
     }

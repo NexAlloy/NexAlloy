@@ -232,12 +232,14 @@ internal val setCaptionTrack = findMethodDirect {
 }
 
 /** Creates a caption selection event with the nonce of its playback. */
-@RequireAppVersion("21.30.000")
 internal object CaptionSelectionEventConstructorFingerprint : Fingerprint(
     definingClass = { SubtitleManagerFingerprint().parameters.single() },
     name = "<init>",
     parameters = { listOf(subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor, "L", "I", "Ljava/lang/String;") },
     filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = { captionTrackType }),
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this",
+            type = "L", location = MatchAfterImmediately()),
         fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = "Ljava/lang/String;")
     )
 )
@@ -261,9 +263,8 @@ internal object CaptionSelectionEventCreatorFingerprint : Fingerprint(
     )
 )
 
-@get:RequireAppVersion("21.30.000")
 internal val captionEventNonce = findFieldDirect {
-    CaptionSelectionEventConstructorFingerprint.instructionMatches.single().instruction.fieldRef!!
+    CaptionSelectionEventConstructorFingerprint.instructionMatches.last().instruction.fieldRef!!
 }
 
 @get:RequireAppVersion("21.30.000")
@@ -359,4 +360,208 @@ internal val captionPlayerModality = findFieldDirect {
 @get:RequireAppVersion("21.30.000")
 internal val captionPlayerSurface = findFieldDirect {
     PlaybackModalitySurfaceFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+private val DexKitBridge.captionTrackType
+    get() = subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor
+
+internal val captionEventTrack = findFieldDirect {
+    CaptionSelectionEventConstructorFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+internal val captionEventSelectionType = findFieldDirect {
+    CaptionSelectionEventConstructorFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+// NexAlloy: the event constructor gives us the two selection parameters on both sides
+// of 20.51, when the manager started forwarding them to a setter with a third argument.
+internal object CaptionSelectionFingerprint : Fingerprint(
+    classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = { CaptionSelectionEventConstructorFingerprint().parameters.take(2) }
+)
+
+/** Forwards a track and selection reason to the subtitle manager, for the captions menu and button. */
+@StrictQuery
+internal object CaptionSelectionFacadeFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = { CaptionSelectionFingerprint().parameters },
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, type = { CaptionSelectionFingerprint().declaredClass!!.descriptor }),
+        methodCall(reference = { CaptionSelectionFingerprint() }, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_VOID, location = MatchAfterImmediately())
+    )
+)
+
+internal val captionSelectionManager = findFieldDirect {
+    CaptionSelectionFacadeFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+private fun captionSelectionType(name: String) = Fingerprint(
+    definingClass = { CaptionSelectionFingerprint().parameters[1] },
+    name = "<clinit>",
+    filters = listOf(
+        string(name),
+        methodCall(name = "<init>", location = MatchAfterWithin(5)),
+        fieldAccess(opcode = Opcode.SPUT_OBJECT, definingClass = "this",
+            type = { CaptionSelectionFingerprint().parameters[1] }, location = MatchAfterImmediately())
+    )
+)
+
+private val defaultSelection = captionSelectionType("DEFAULT")
+private val preferredSelection = captionSelectionType("PREFERRED_TRACK")
+
+/** Selects the track of the captions menu. */
+@StrictQuery
+internal object CaptionMenuSelectionFingerprint : Fingerprint(
+    classFingerprint = CaptionSelectionFacadeFingerprint,
+    returnType = "V",
+    parameters = { listOf(captionTrackType) },
+    filters = listOf(
+        fieldAccess(reference = { preferredSelection.instructionMatches.last().instruction.fieldRef!! }),
+        methodCall(reference = { CaptionSelectionFacadeFingerprint() }, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_VOID, location = MatchAfterImmediately())
+    )
+)
+
+/**
+ * Toggle callback of the captions button. Accepts the native catalog,
+ * and selects either its OFF row or a displayable row.
+ */
+@StrictQuery
+internal object CaptionButtonSelectionFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Ljava/util/List;"),
+    filters = listOf(
+        methodCall(definingClass = "Ljava/util/List;", name = "size"),
+        methodCall(definingClass = "Ljava/util/List;", name = "get"),
+        fieldAccess(reference = { defaultSelection.instructionMatches.last().instruction.fieldRef!! }),
+        methodCall(reference = { CaptionSelectionFacadeFingerprint() }, location = MatchAfterImmediately()),
+        fieldAccess(reference = { defaultSelection.instructionMatches.last().instruction.fieldRef!! }),
+        methodCall(reference = { CaptionSelectionFacadeFingerprint() }, location = MatchAfterImmediately())
+    )
+)
+
+/** The native catalog includes the disable and auto-translate pseudo options. */
+internal object CaptionTracksManagerDirectTracksFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Ljava/util/List;",
+    parameters = emptyList(),
+    filters = listOf(string("AUTO_TRANSLATE_CAPTIONS_OPTION"))
+)
+
+/** The track manager's default source, without subtitle preference or CC state overrides. */
+internal object CaptionTracksManagerDefaultSourceFingerprint : Fingerprint(
+    classFingerprint = CaptionTracksManagerDirectTracksFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = { captionTrackType },
+    parameters = emptyList()
+)
+
+internal val captionCatalog = findFieldDirect {
+    // The forced track lookup starts at the same catalog.
+    forcedCaptionOwnerFields().first().also {
+        check(it.typeSign == CaptionTracksManagerDirectTracksFingerprint().declaredClass!!.descriptor)
+    }
+}
+
+@get:RequireAppVersion(maxVersion = "21.30.000")
+internal val selectedCaptionTrack = findFieldDirect {
+    Fingerprint(filters = listOf(
+        fieldAccess(reference = { captionEventTrack() }),
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = { captionTrackType },
+            location = MatchAfterWithin(3))
+    )).matchOrNull(SubtitleManagerFingerprint())!!.instructionMatches.last().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(maxVersion = "21.30.000")
+internal val captionTrackUrl = findFieldDirect {
+    Fingerprint(
+        classFingerprint = CaptionTracksManagerDirectTracksFingerprint,
+        accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+        returnType = "Ljava/util/List;",
+        parameters = emptyList(),
+        filters = listOf(
+            fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Ljava/lang/String;"),
+            methodCall(smali = "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+                location = MatchAfterImmediately()),
+            string("&tlang=", location = MatchAfterImmediately())
+        )
+    ).match().instructionMatches.first().instruction.fieldRef!!
+}
+
+private fun DexKitBridge.captionLanguageAccess(legacy: Boolean) = Fingerprint(
+    filters = listOf(
+        string("DISABLE_CAPTIONS_OPTION"),
+        if (legacy) methodCall(definingClass = "this", parameters = emptyList(),
+            returnType = "Ljava/lang/String;", location = MatchAfterImmediately())
+        else fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this",
+            type = "Ljava/lang/String;", location = MatchAfterImmediately())
+    )
+).matchOrNull(subtitleTrackIsDisableOptionMethod())!!.instructionMatches.last().instruction
+
+private fun DexKitBridge.captionVssAccess(legacy: Boolean) = Fingerprint(
+    definingClass = captionTrackType,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Z",
+    parameters = emptyList(),
+    filters = listOf(
+        if (legacy) methodCall(definingClass = "this", parameters = emptyList(), returnType = "Ljava/lang/String;")
+        else fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = "Ljava/lang/String;"),
+        string("t", location = if (legacy) MatchAfterWithin(1) else MatchAfterImmediately()),
+        methodCall(smali = "Ljava/lang/String;->startsWith(Ljava/lang/String;)Z", location = MatchAfterImmediately())
+    )
+).match().instructionMatches.first().instruction
+
+// Before 21.02 the class is abstract and uses getters.
+@get:RequireAppVersion(maxVersion = "21.02.000")
+@get:AllowAbstract
+internal val captionLanguageLegacy = findMethodDirect { captionLanguageAccess(true).methodRef!! }
+
+@get:RequireAppVersion(maxVersion = "21.02.000")
+@get:AllowAbstract
+internal val captionVssLegacy = findMethodDirect { captionVssAccess(true).methodRef!! }
+
+@get:RequireAppVersion("21.02.000")
+internal val captionLanguage = findFieldDirect { captionLanguageAccess(false).fieldRef!! }
+
+@get:RequireAppVersion("21.02.000")
+internal val captionVss = findFieldDirect { captionVssAccess(false).fieldRef!! }
+
+private object DefaultCaptionTrackFingerprint : Fingerprint(
+    classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+    returnType = { captionTrackType },
+    parameters = emptyList(),
+    filters = listOf(methodCall("Landroid/view/accessibility/CaptioningManager;->isEnabled()Z"))
+)
+
+/** When a video loads and captions are enabled, the default track is selected. */
+internal object SubtitleManagerDefaultTrackGateFingerprint : Fingerprint(
+    classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+    returnType = "V",
+    filters = listOf(
+        methodCall(reference = { SubtitleManagerFingerprintClassFingerprint() }),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, MatchAfterWithin(5)),
+        opcode(Opcode.NEW_INSTANCE, MatchAfterImmediately()),
+        methodCall(reference = { DefaultCaptionTrackFingerprint() }, location = MatchAfterImmediately())
+    )
+)
+
+internal val captionEnabled = findMethodDirect {
+    SubtitleManagerDefaultTrackGateFingerprint.instructionMatches.first().instruction.methodRef!!
+}
+
+/** Caption tracks of the current playback. */
+internal val captionPlayback = findFieldDirect {
+    Fingerprint(
+        classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+        returnType = "Ljava/util/List;",
+        parameters = emptyList(),
+        filters = listOf(
+            fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this",
+                type = { SubtitleManagerDefaultTrackGateFingerprint().parameters.first() })
+        )
+    ).match().instructionMatches.first().instruction.fieldRef!!
 }

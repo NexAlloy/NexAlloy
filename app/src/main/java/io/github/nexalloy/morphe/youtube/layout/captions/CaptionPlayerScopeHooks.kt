@@ -8,16 +8,20 @@
 package io.github.nexalloy.morphe.youtube.layout.captions
 
 import android.view.View
+import app.morphe.extension.youtube.patches.VideoInformation
 import app.morphe.extension.youtube.patches.captions.AutoCaptionsPatch
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeFingerprint
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.morphe.youtube.shared.StartVideoInformerFingerprint
 import io.github.nexalloy.morphe.youtube.video.information.PlayerInitFingerprint
+import io.github.nexalloy.morphe.youtube.video.information.PlaybackController
+import io.github.nexalloy.morphe.youtube.video.information.onCreateHook
 import java.lang.reflect.InvocationTargetException
 import java.util.WeakHashMap
 
 private class CaptionStartup : AutoCaptionsPatch.CaptionStartup {
+    @Volatile var controller: PlaybackController? = null
     @Volatile private var deadline = 0L
     override fun patch_getCaptionStartupDeadline() = deadline
     override fun patch_setCaptionStartupDeadline(deadline: Long) { this.deadline = deadline }
@@ -32,6 +36,10 @@ internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any, Int, Boolean)
     // start concurrently, so give each regular player its own zero-initialized deadline.
     val players = WeakHashMap<Any, CaptionStartup>()
     fun startup(player: Any) = synchronized(players) { players.getOrPut(player, ::CaptionStartup) }
+    onCreateHook { proxy ->
+        // PlaybackController only holds a weak reference to the host.
+        if (proxy is PlaybackController) proxy.obj.get()?.let { startup(it).controller = proxy }
+    }
     val parameters = StartVideoInformerFingerprint.method.parameterTypes
     val ownerIndex = parameters.indices.single { parameters[it] in controller.interfaces }
     StartVideoInformerFingerprint.hookMethod {
@@ -102,9 +110,25 @@ internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any, Int, Boolean)
 
     val eventNonce = ::captionEventNonce.field
     val managerNonce = ::captionManagerNonce.method
-    return visibility@{ manager, event, reason, original ->
+    fun matchesEvent(manager: Any, event: Any): Boolean {
         val nonce = eventNonce.get(event) as String?
-        if (nonce.isNullOrEmpty() || nonce != managerNonce.invoke(manager)) return@visibility original
+        return !nonce.isNullOrEmpty() && nonce == managerNonce.invoke(manager)
+    }
+
+    installViewerCaptionCommands { manager, event, viewerCommand ->
+        if (event != null && !matchesEvent(manager, event)) return@installViewerCaptionCommands null
+        val player = owner(manager) ?: return@installViewerCaptionCommands null
+        if (viewerCommand) {
+            val proxy = startup(player).controller ?: return@installViewerCaptionCommands null
+            if (!VideoInformation.isForegroundCaptionPlayer(proxy) || VideoInformation.captionPlaybackEpoch(proxy) == null) {
+                return@installViewerCaptionCommands null
+            }
+        }
+        shortsPlayer(player)
+    }
+
+    return visibility@{ manager, event, reason, original ->
+        if (!matchesEvent(manager, event)) return@visibility original
         val player = owner(manager) ?: return@visibility original
         val shorts = shortsPlayer(player) ?: return@visibility original
         AutoCaptionsPatch.disableAutoCaptionsForPlayer(startup(player), shorts, reason, original)
