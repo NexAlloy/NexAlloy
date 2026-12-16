@@ -5,14 +5,12 @@ import io.github.nexalloy.TargetApp
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.string
 
-@StrictQuery
 internal object NewElementProtoParserFingerprint : Fingerprint(
     classFingerprint = ProtoStuffReflectionFingerprint,
     isStatic = true,
@@ -53,7 +51,8 @@ internal object ResourceBytesFingerprint : Fingerprint(
 )
 
 /**
- * Reads the bytes of a list element to choose RenderNext or Litho. An empty element uses Litho.
+ * Reads the bytes of an element of a list, such as the feed, and returns if RenderNext draws the element
+ * instead of Litho. An element without bytes is drawn with Litho.
  */
 @TargetApp("youtube")
 internal object RenderNextEnablementCheckFingerprint : Fingerprint(

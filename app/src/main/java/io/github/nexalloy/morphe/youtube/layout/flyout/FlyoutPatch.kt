@@ -8,6 +8,7 @@ import app.morphe.extension.youtube.patches.utils.FlyoutUtils
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.youtube.layout.hide.general.ContextualMenuItemBuilderFingerprint
 import io.github.nexalloy.morphe.youtube.layout.hide.general.contextualMenuItemTextViewField
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.shared.startVideoInformerPatch
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
@@ -29,6 +30,7 @@ val flyoutPatch = patch(
         startVideoInformerPatch,
         VideoInformationPatch,
         elementProtoParserHookPatch,
+        renderNextHookPatch,
     )
 
     protocolBufferField = ::ProtocolBufferField.field

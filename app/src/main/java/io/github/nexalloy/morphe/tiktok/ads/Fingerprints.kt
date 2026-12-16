@@ -53,8 +53,8 @@ internal object FeedInsertItemListByStructureFingerprint : Fingerprint(
 
 val feedInsertItemListFingerprints = findMethodListDirect {
     cacheable {
-        runCatching { listOf(FeedInsertItemListFingerprint.run()) }
-            .getOrElse { listOf(FeedInsertItemListByStructureFingerprint.run()) }
+        runCatching { listOf(FeedInsertItemListFingerprint()) }
+            .getOrElse { listOf(FeedInsertItemListByStructureFingerprint()) }
     }
 }
 
@@ -85,7 +85,7 @@ private fun DexKitBridge.staticFeedCacheGetters(): List<MethodData> =
 
 val coldStartFeedCacheFingerprints = findMethodListDirect {
     cacheable {
-        runCatching { listOf(ColdStartFeedCacheFingerprint.run()) }
+        runCatching { listOf(ColdStartFeedCacheFingerprint()) }
             .getOrElse { staticFeedCacheGetters() }
     }
 }

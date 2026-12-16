@@ -5,10 +5,7 @@ import android.content.Context
 import android.widget.FrameLayout
 import android.widget.TextView
 import app.morphe.extension.shared.ResourceUtils
-import app.morphe.extension.shared.settings.preference.ClearNewSettingsIndicatorPreference
-import app.morphe.extension.shared.settings.preference.ImportExportPreference
-import app.morphe.extension.shared.settings.preference.SeekBarPreference
-import app.morphe.extension.shared.settings.preference.SortedListPreference
+import app.morphe.extension.shared.settings.autoexport.AutoExportSettings
 import app.morphe.extension.shared.settings.preference.TitledPreferenceCategory
 import app.morphe.extension.youtube.patches.NativeSnackbarPatch
 import app.morphe.extension.youtube.settings.YouTubeActivityHook
@@ -18,15 +15,11 @@ import io.github.nexalloy.R
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.invokeOriginalMethod
 import io.github.nexalloy.morphe.shared.misc.initialization.initializationPatch
+import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
-import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
-import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 import io.github.nexalloy.morphe.shared.settings.preferences
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.layout.buttons.overlay.PlayerOverlayButtonsSettings
@@ -131,7 +124,10 @@ val SettingsHook = patch(
 
     // Show extension messages in the YouTube snackbar using the shared command router.
     DexMethod("$YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE->onCreate(Landroid/os/Bundle;)V").hookMethod {
-        before { NativeSnackbarPatch.initialize() }
+        before {
+            AutoExportSettings.registerIfEnabled()
+            NativeSnackbarPatch.initialize()
+        }
     }
 
     BottomUiContainerOnLayoutFingerprint.hookMethod(scopedHook(
@@ -159,28 +155,7 @@ val SettingsHook = patch(
         SwitchPreference("morphe_settings_search_history"),
         SwitchPreference("morphe_show_menu_icons"),
         SwitchPreference("morphe_native_snackbar", summary = true),
-        // TODO Patch update notices need the upstream lifecycle and release channel integration.
-        // ListPreference("morphe_patches_update_notice"),
-        noTitleUnsortedPreferenceCategory(
-            NonInteractivePreference(
-                key = "morphe_settings_new_indicator_days",
-                tag = SeekBarPreference::class.java,
-                selectable = true
-            ),
-            NonInteractivePreference(
-                key = "morphe_settings_new_indicator_clear",
-                tag = ClearNewSettingsIndicatorPreference::class.java,
-                selectable = true
-            )
-        ),
-        TextPreference(
-            key = null,
-            titleKey = "morphe_pref_import_export_title",
-            summaryKey = "morphe_pref_import_export_summary",
-            inputType = InputType.TEXT_MULTI_LINE,
-            tag = ImportExportPreference::class.java,
-        ),
-        ListPreference("morphe_language", tag = SortedListPreference::class.java),
+        *morpheSettingsPreferences()
     )
 
     PreferenceScreen.close()

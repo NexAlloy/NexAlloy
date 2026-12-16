@@ -1,5 +1,7 @@
 package io.github.nexalloy.morphe.youtube.video.speed.custom
 
+import android.app.Dialog
+import android.view.View
 import app.morphe.extension.youtube.patches.components.PlaybackSpeedMenuFilter
 import app.morphe.extension.youtube.patches.playback.speed.CustomPlaybackSpeedPatch
 import app.morphe.extension.youtube.patches.playback.speed.CustomPlaybackSpeedPatch.customPlaybackSpeeds
@@ -15,6 +17,7 @@ import io.github.nexalloy.morphe.youtube.misc.recyclerviewtree.addRecyclerViewTr
 import io.github.nexalloy.morphe.youtube.misc.recyclerviewtree.recyclerViewTreeHook
 import io.github.nexalloy.morphe.youtube.shared.SpeedLimiterFingerprint
 import io.github.nexalloy.morphe.youtube.shared.SpeedLimiterParentFingerprint
+import io.github.nexalloy.morphe.youtube.video.information.PlaybackSpeedOnItemClickFingerprint
 import io.github.nexalloy.morphe.youtube.video.speed.settingsMenuVideoSpeedGroup
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -92,6 +95,21 @@ val CustomPlaybackSpeed = patch(
     // TODO
 
     // endregion
+
+    // The old playback speed menu is a dialog at the bottom of the screen that cannot be dragged,
+    // unlike the other menus. Let it be dragged downward to dismiss it.
+    // NexAlloy: only intercept the inherited view factory for this menu.
+    val menu = PlaybackSpeedOnItemClickFingerprint.method.declaringClass
+    val dialog = ::oldSpeedMenuDialog.field
+    ::oldSpeedMenuCreateView.hookMethod {
+        after {
+            if (!it.hasThrowable() && menu.isInstance(it.thisObject)) {
+                it.result = CustomPlaybackSpeedPatch.onOldPlaybackSpeedMenuViewCreated(
+                    dialog.get(it.thisObject) as Dialog?, it.result as View?
+                )
+            }
+        }
+    }
 
     // Close the unpatched playback dialog and show the custom speeds.
     addRecyclerViewTreeHook(CustomPlaybackSpeedPatch::onFlyoutMenuCreate)

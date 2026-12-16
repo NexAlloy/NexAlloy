@@ -6,7 +6,6 @@ import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodListDirect
@@ -18,7 +17,6 @@ import io.github.nexalloy.morphe.youtube.interaction.seekbar.SeekbarUpdatePointF
 import io.github.nexalloy.morphe.youtube.interaction.seekbar.SlideSeekbarGetViewControllerFingerprint
 import io.github.nexalloy.morphe.youtube.interaction.seekbar.SlideSeekbarHandlerConstructorFingerprint
 
-@StrictQuery
 internal object PlayerOverlayContainerFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = $$"Landroid/view/ViewGroup$LayoutParams;",

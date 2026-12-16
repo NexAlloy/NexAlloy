@@ -77,8 +77,8 @@ val appPatchConfigurations = listOf(
 Declare reusable fingerprints as named `object`s extending `Fingerprint`. Use the
 constructor arguments for the method signature, class constraints, strings, and
 instruction filters. Inside a patch, `SomeFingerprint.hookMethod(...)` resolves and
-hooks the method. In a DexKit context, `SomeFingerprint()` and
-`SomeFingerprint.run()` resolve a unique method. See [FingerprintCompat.kt](app/src/main/java/io/github/nexalloy/morphe/FingerprintCompat.kt).
+hooks the method. In a DexKit context, `SomeFingerprint()` resolves a unique
+method. See [FingerprintCompat.kt](app/src/main/java/io/github/nexalloy/morphe/FingerprintCompat.kt).
 
 - Use DEX descriptors such as `"Z"` and `"Landroid/view/View;"` for types.
   `parameters = emptyList()` matches a method with no parameters. A descriptor
@@ -112,11 +112,10 @@ Use `methodCall`, `fieldAccess`, and `opcode` to describe instructions. The
 filters match in declaration order and can specify locations such as
 `MatchAfterImmediately()` relative to the previous match.
 
-Use `@StrictQuery` when instruction order or distance should disambiguate
-method candidates.
+DexKit matches the instruction sequence natively, so order and distance narrow
+candidates without extra annotations.
 
 ```kotlin
-@StrictQuery
 internal object MotionEventFingerprint : Fingerprint(
     definingClass = "/MusicActivity;",
     filters = listOf(
@@ -129,12 +128,11 @@ internal object MotionEventFingerprint : Fingerprint(
 )
 ```
 
-Call `MotionEventFingerprint()` to resolve the method. If multiple candidates
-remain after signature filtering, `@StrictQuery` checks the instruction sequence
-to narrow them down. A single candidate resolves directly.
-
-Use `match()` or `instructionMatches` when you need the matched instructions or
-need to validate the sequence even for a single candidate.
+Call `MotionEventFingerprint()` to resolve the method. It returns
+`match().method` and fails when no method or more than one method matches. Use
+`matchOrNull()` for an optional method and `matchAll()` when several are
+expected. The same match supplies `instructionMatches` and `stringMatches` on
+demand.
 
 ### Extension Modules
 

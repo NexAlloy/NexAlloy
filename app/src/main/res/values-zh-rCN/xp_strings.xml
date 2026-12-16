@@ -50,13 +50,14 @@
     <string name="settings_more_options">更多选项</string>
     <string name="settings_clear_search">清除搜索</string>
     <string name="patch_failure_title">NexAlloy 加载补丁失败</string>
-    <string name="patch_failure_message">不支持的应用版本。部分功能可能无法使用。\n可以尝试推荐版本 %1$s，或者测试 Nightly 构建。</string>
+    <string name="patch_failure_message">不支持的应用版本。部分功能可能无法使用。\n可以尝试以下推荐版本，或者测试 Nightly 构建。\n\n%1$s</string>
     <string name="patch_failure_version">%1$s: %2$s (%3$d)</string>
     <string name="patch_failure_module_version">%1$s: %2$s</string>
     <string name="patch_failure_failed_patches">加载失败的补丁</string>
     <string name="patch_failure_later">稍后</string>
     <string name="patch_failure_ignore">暂时忽略</string>
     <string name="recommended_version">推荐版本</string>
+    <string name="recommended_version_pair">%2$s（实验性）\n%1$s</string>
     <string name="nightly_download_title">下载 Nightly 构建</string>
     <string name="nightly_build_description">Nightly 构建包含最新修复和未经充分测试的代码。</string>
     <string name="nightly_download_confirmation">%1$s\n\n使用 Nightly 构建不会影响模块后续更新</string>

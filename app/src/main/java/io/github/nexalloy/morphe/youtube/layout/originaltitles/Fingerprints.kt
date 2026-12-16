@@ -6,7 +6,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
@@ -49,7 +48,6 @@ internal object PlaylistPanelVideoBindFingerprint : Fingerprint(
  * Binds the video information shown on the watch page while the video is loading,
  * which shows the title of the element that opened the video.
  */
-@StrictQuery
 internal object LoadingVideoInformationBindFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L", "Ljava/lang/Object;"),
@@ -66,7 +64,6 @@ internal object LoadingVideoInformationBindFingerprint : Fingerprint(
 /**
  * Creates the fullscreen engagement overlay, shown by swiping up in fullscreen.
  */
-@StrictQuery
 internal object FullscreenEngagementOverlayFingerprint : Fingerprint(
     filters = listOf(
         resourceLiteral(ResourceType.LAYOUT, "fullscreen_engagement_overlay"),
@@ -162,7 +159,6 @@ internal fun compactVideoTitleSetterFingerprint(definingClass: String, name: Str
     )
 )
 
-@StrictQuery
 internal object SuggestedVideoEndScreenBindFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Landroid/content/Context;", "Landroid/view/View;"),

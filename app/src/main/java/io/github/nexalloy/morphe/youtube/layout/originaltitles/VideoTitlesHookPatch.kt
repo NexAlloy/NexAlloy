@@ -2,8 +2,10 @@ package io.github.nexalloy.morphe.youtube.layout.originaltitles
 
 import android.media.MediaMetadata
 import android.media.session.MediaSession
+import android.text.Layout
 import android.view.View
 import android.widget.TextView
+import app.morphe.extension.shared.patches.LithoRelayoutPatch
 import app.morphe.extension.youtube.patches.originaltitles.RestoreOriginalTitlesPatch
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.morphe.ResourceType
@@ -13,8 +15,12 @@ import io.github.nexalloy.morphe.shared.misc.litho.relayout.lithoRelayoutPatch
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
 import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.TextPaintUnitSetLayoutFingerprint
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextSpannableString
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.textPaintUnitDraw
+import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_13_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.video.videoid.VideoId
 import io.github.nexalloy.morphe.youtube.video.videoid.hookBackgroundPlayVideoId
@@ -26,6 +32,7 @@ internal val videoTitlesHookPatch = patch(
     description = "Hooks the video titles, video descriptions and channel descriptions."
 ) {
     dependsOn(
+        VersionCheck,
         elementProtoParserHookPatch,
         lithoSpannableStringPatch,
         lithoRelayoutPatch,
@@ -40,6 +47,23 @@ internal val videoTitlesHookPatch = patch(
     hookElement(RestoreOriginalTitlesPatch::restoreOriginalTitle)
     hookLithoSpannableString(RestoreOriginalTitlesPatch::onLithoTextLoaded)
     hookRenderNextSpannableString(RestoreOriginalTitlesPatch::onLithoTextLoaded)
+
+    // RenderNext lays out a title that is loading with the text it replaces, as the loading text is shorter,
+    // and the loading text is drawn in the bounds of the text. The text hook of RenderNext is used from 21.13.
+    if (is_21_13_or_greater) {
+        TextPaintUnitSetLayoutFingerprint.hookMethod {
+            before {
+                // The layout is the last parameter.
+                it.args[it.args.lastIndex] = LithoRelayoutPatch.onRenderNextTextLayoutSet(it.args.last() as Layout?)
+            }
+        }
+
+        // An element can be laid out before it's shown, and its title fetched meanwhile,
+        // so a placeholder is checked again when it's drawn.
+        ::textPaintUnitDraw.hookMethod {
+            before { LithoRelayoutPatch.onRenderNextTextDrawn(it.thisObject) }
+        }
+    }
 
     // The original description is fetched when the video is opened,
     // and replaced when the description panel is opened.

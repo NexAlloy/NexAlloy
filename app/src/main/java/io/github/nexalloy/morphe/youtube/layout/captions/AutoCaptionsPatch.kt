@@ -2,9 +2,15 @@ package io.github.nexalloy.morphe.youtube.layout.captions
 
 import app.morphe.extension.youtube.patches.captions.AutoCaptionsPatch
 import app.morphe.extension.youtube.settings.preference.captions.CaptionVisibilityPreference
+import app.morphe.extension.youtube.settings.preference.captions.CaptionVisibilityResetPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
+import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.shared.hookVideoStarted
 import io.github.nexalloy.morphe.youtube.shared.startVideoInformerPatch
@@ -19,23 +25,34 @@ val AutoCaptions = patch(
 ) {
     dependsOn(
         VersionCheck,
+        PlayerTypeHook,
         startVideoInformerPatch,
         VideoInformationPatch
     )
 
     PreferenceScreen.CAPTIONS.addPreferences(
-        ListPreference("morphe_auto_captions_style", tag = CaptionVisibilityPreference::class.java),
+        PreferenceCategory(
+            key = "morphe_caption_visibility_group",
+            sorting = Sorting.UNSORTED,
+            preferences = setOf(
+                ListPreference("morphe_auto_captions_style", tag = CaptionVisibilityPreference::class.java),
+                // TODO Known languages require the accepted audio format and playback timeline hooks on 21.30+.
+                // NonInteractivePreference("morphe_caption_known_audio_languages",
+                //     tag = KnownCaptionLanguagesPreference::class.java, selectable = true,
+                //     summaryKey = "morphe_caption_known_audio_languages_summary"),
+                NonInteractivePreference("morphe_caption_reset_cc",
+                    tag = CaptionVisibilityResetPreference::class.java, selectable = true)
+            )
+        )
     )
 
-    // Known languages use the audio accepted for playback, which is hooked in 21.30+.
-    // TODO Port the known-language audio hooks and preference.
+    val playerVisibility = if (is_21_30_or_greater) installCaptionPlayerScope() else null
 
     val reason = ::captionSelectionReasonField.field
     val forced = ::forcedCaptionTrackField.field
     val owners = ::forcedCaptionOwnerFields.fieldList
     SubtitleManagerFingerprint.hookMethod {
         before {
-            AutoCaptionsPatch.setCaptionSelectionReason(reason.getInt(it.args[0]))
             val owner = owners.fold(it.thisObject as Any?) { value, field -> value?.let(field::get) }
             if (owner != null) {
                 val original = forced.getBoolean(owner)
@@ -58,14 +75,27 @@ val AutoCaptions = patch(
         after {
             if (outerParam.getObjectExtra("autoCaptionsHandled") == true) return@after
             outerParam.setObjectExtra("autoCaptionsHandled", true)
-            it.result = AutoCaptionsPatch.disableAutoCaptions(it.result as Boolean)
+            val event = outerParam.args[0]
+            val selectionReason = reason.getInt(event)
+            val original = it.result as Boolean
+            it.result = if (playerVisibility != null) {
+                playerVisibility(outerParam.thisObject, event, selectionReason, original)
+            } else {
+                AutoCaptionsPatch.disableAutoCaptions(selectionReason, original)
+            }
         }
     })
 
-    onCreateHook(AutoCaptionsPatch::newVideoStarted)
+    if (!is_21_30_or_greater) {
+        // These dispatchers expose no controller. Retain the original startup window.
+        installViewerCaptionCommands { _, _, _ -> AutoCaptionsPatch.shortsInFront() }
+        onCreateHook(AutoCaptionsPatch::newVideoStarted)
+        hookVideoStarted(AutoCaptionsPatch::videoInformationLoaded)
+    }
 
-    hookVideoStarted(AutoCaptionsPatch::videoInformationLoaded)
-
-    // Disable mute auto captions feature flag.
-    insertLiteralOverride(45692436L, AutoCaptionsPatch::disableMuteAutoCaptions)
+    // Modern hosts also read the switch while constructing listeners, before a player
+    // is known. Apply manual CC choices only when the owning manager selects a track.
+    val muteHook = if (is_21_30_or_greater) AutoCaptionsPatch::enableMuteListener
+        else AutoCaptionsPatch::disableMuteAutoCaptions
+    insertLiteralOverride(45692436L, muteHook)
 }

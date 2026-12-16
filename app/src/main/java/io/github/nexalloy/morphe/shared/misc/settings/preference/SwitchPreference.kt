@@ -19,7 +19,8 @@ class SwitchPreference(
     icon: String? = null,
     iconBold: String? = null,
     layout: String? = null,
-) : BasePreference(key, titleKey, if (summary) "${key}_summary" else null, icon, iconBold, layout, tag) {
+    summaryKey: String? = if (summary) "${key}_summary" else null,
+) : BasePreference(key, titleKey, summaryKey, icon, iconBold, layout, tag) {
     override fun build(ctx: Context, prefMgr: PreferenceManager): Preference {
         return (tag.new(
             arrayOf(Context::class.java, AttributeSet::class.java), ctx, null

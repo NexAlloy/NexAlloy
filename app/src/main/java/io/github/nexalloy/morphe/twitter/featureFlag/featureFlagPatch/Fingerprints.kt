@@ -43,6 +43,6 @@ private fun DexKitBridge.structuralFeatureSwitchValue(): MethodData {
 }
 
 internal val featureSwitchValueFingerprint = findMethodDirect {
-    runCatching { FeatureSwitchValueFingerprint.run() }.getOrNull()
+    runCatching { FeatureSwitchValueFingerprint() }.getOrNull()
         ?: structuralFeatureSwitchValue()
 }

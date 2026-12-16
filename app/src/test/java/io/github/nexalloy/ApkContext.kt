@@ -1,6 +1,6 @@
 package io.github.nexalloy
 
-import io.github.nexalloy.morphe.FingerprintQueryCache
+import io.github.nexalloy.morphe.FingerprintMatchCache
 import io.github.nexalloy.morphe.ResourceFinder
 import io.github.nexalloy.morphe.resourceMappings
 import jadx.api.JadxArgs
@@ -47,7 +47,7 @@ class ApkContext(apkPath: String) : Closeable {
             try {
                 dexkit.close()
             } finally {
-                FingerprintQueryCache.shared.clearClosedBridges()
+                FingerprintMatchCache.shared.clearClosedBridges()
             }
         }
     }

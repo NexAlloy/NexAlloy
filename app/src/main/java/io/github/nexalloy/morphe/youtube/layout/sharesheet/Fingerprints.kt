@@ -4,7 +4,6 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodDirect
@@ -21,7 +20,6 @@ import org.luckypray.dexkit.result.FieldData
  * Builds and sends the `share/get_share_panel` request,
  * whose response opens the in-app (Litho) share sheet.
  */
-@StrictQuery
 internal object ShareEndpointCommandFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",

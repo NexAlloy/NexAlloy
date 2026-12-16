@@ -17,7 +17,7 @@ private const val IGNORED_CACHE_KEY = "ignored_cache_key"
 /** Returns whether a patch failure dialog is scheduled for this launch. */
 internal fun Application.schedulePatchFailureDialog(
     appName: String,
-    supportedVersion: String,
+    supportedVersion: RecommendedVersions,
     failedPatchNames: List<String>,
 ): Boolean = runCatching {
     if (!isMainProcess()) return false
@@ -53,7 +53,7 @@ private fun showPatchFailureDialog(
     activity: Activity,
     appName: String,
     packageInfo: PackageInfo,
-    supportedVersion: String,
+    supportedVersion: RecommendedVersions,
     failedPatchNames: List<String>,
     onIgnore: () -> Unit,
 ) {
@@ -70,7 +70,7 @@ private fun showPatchFailureDialog(
         activity.getString(R.string.app_name),
         MODULE_BUILD_LABEL,
     )
-    val explanation = activity.getString(R.string.patch_failure_message, supportedVersion)
+    val explanation = activity.getString(R.string.patch_failure_message, supportedVersion.format(activity))
     val message = buildString {
         append("$explanation\n\n$appVersion\n$moduleVersion")
         if (failedPatchNames.isNotEmpty()) {

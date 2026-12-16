@@ -9,7 +9,6 @@ import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
@@ -40,7 +39,6 @@ internal object ScrollToRelatedItemsOnVideoEndFingerprint : Fingerprint(
     )
 )
 
-@StrictQuery
 internal object FullscreenMoreVideosButtonFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L", "Ljava/util/Map;"),

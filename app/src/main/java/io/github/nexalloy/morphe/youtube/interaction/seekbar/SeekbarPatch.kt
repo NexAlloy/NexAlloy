@@ -7,7 +7,7 @@ import app.morphe.extension.youtube.patches.FeedVideoActionsPatch
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
-import io.github.nexalloy.morphe.youtube.interaction.copytext.ComponentHostDispatchTouchEventFingerprint
+import io.github.nexalloy.morphe.youtube.interaction.feedactions.FeedComponentHostTouchFingerprint
 import io.github.nexalloy.morphe.youtube.misc.feedcards.feedVideoCardsHookPatch
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextTouch
 import io.github.nexalloy.morphe.youtube.misc.loadvideo.loadVideoHookPatch
@@ -53,7 +53,7 @@ val seekbarPatch = patch(
 
     // The touches of the root host are given to the extension, which starts the scrub.
     // When the extension handles the touch, it is not given to the children.
-    ComponentHostDispatchTouchEventFingerprint.hookMethod {
+    FeedComponentHostTouchFingerprint.hookMethod {
         before {
             if (FeedVideoActionsPatch.onComponentHostTouch(
                     it.thisObject as ViewGroup, it.args[0] as MotionEvent

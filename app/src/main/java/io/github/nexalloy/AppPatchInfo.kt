@@ -1,12 +1,13 @@
 package io.github.nexalloy
 
+import android.content.Context
 import io.github.nexalloy.hoodles.morphe.alltrails.AllTrailsPatches
 import io.github.nexalloy.hoodles.morphe.protonvpn.ProtonVpnPatches
 import io.github.nexalloy.v4n1x.morphe.soundcloud.SoundCloudPatches
 import io.github.nexalloy.morphe.google.GoogleDiscoverPatches
 import io.github.nexalloy.morphe.music.YTMusicPatches
-import io.github.nexalloy.morphe.reddit.RedditPatches
 import io.github.nexalloy.morphe.newx.NewXPatches
+import io.github.nexalloy.morphe.reddit.RedditPatches
 import io.github.nexalloy.morphe.twitter.TwitterExtraPatches
 import io.github.nexalloy.morphe.youtube.YouTubePatches
 import io.github.nexalloy.revanced.googlephotos.GooglePhotosPatches
@@ -27,11 +28,20 @@ import io.github.nexalloy.v4n1x.morphe.soundcloud.shared.Constants.PACKAGE_NAME 
 
 internal const val YOUTUBE_PACKAGE_NAME = "com.google.android.youtube"
 
-// Latest experimental Morphe targets and the newest X version this fork passes on.
-private const val YOUTUBE_SUPPORTED_VERSION = "21.49.127-SECONDARY"
-private const val YOUTUBE_MUSIC_SUPPORTED_VERSION = "9.49.53"
-private const val REDDIT_SUPPORTED_VERSION = "2026.50.0"
-private const val X_SUPPORTED_VERSION = "12.51.0-prod.01"
+class RecommendedVersions(val stable: String, val experimental: String? = null) {
+    fun format(context: Context): String {
+        if (experimental == null) return stable
+        return context.getString(R.string.recommended_version_pair, stable, experimental)
+    }
+}
+
+// Latest non-experimental and experimental targets from each Morphe app's shared/Constants.kt.
+private val youtubeVersions = RecommendedVersions(stable = "21.35.448", experimental = "21.49.128")
+private val musicVersions = RecommendedVersions(stable = "9.35.54", experimental = "9.50.51")
+private val redditVersions = RecommendedVersions(stable = "2026.40.0", experimental = "2026.50.0")
+
+// Newest X version this fork passes on.
+private val xVersions = RecommendedVersions(stable = "12.51.0-prod.01")
 
 enum class DexSource { APK_PATH, APK_WITH_SPLITS, CLASS_LOADER }
 
@@ -40,7 +50,7 @@ class AppPatchInfo(
     val packageName: String,
     val patches: Array<Patch>,
     val dexSource: DexSource = DexSource.APK_PATH,
-    val supportedVersion: String? = null,
+    val supportedVersion: RecommendedVersions? = null,
 )
 
 // Explicit types: PatchExecutor reads dexSourceByPackage, and patch bodies (e.g. `fieldList`)
@@ -48,9 +58,9 @@ class AppPatchInfo(
 val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("Proton VPN", "ch.protonvpn.android", ProtonVpnPatches),
     AppPatchInfo("Zalo", "com.zing.zalo", ZaloPatches),
-    AppPatchInfo("YouTube", YOUTUBE_PACKAGE_NAME, YouTubePatches, supportedVersion = YOUTUBE_SUPPORTED_VERSION),
-    AppPatchInfo("YT Music", "com.google.android.apps.youtube.music", YTMusicPatches, supportedVersion = YOUTUBE_MUSIC_SUPPORTED_VERSION),
-    AppPatchInfo("Reddit", "com.reddit.frontpage", RedditPatches, supportedVersion = REDDIT_SUPPORTED_VERSION),
+    AppPatchInfo("YouTube", YOUTUBE_PACKAGE_NAME, YouTubePatches, supportedVersion = youtubeVersions),
+    AppPatchInfo("YT Music", "com.google.android.apps.youtube.music", YTMusicPatches, supportedVersion = musicVersions),
+    AppPatchInfo("Reddit", "com.reddit.frontpage", RedditPatches, supportedVersion = redditVersions),
     AppPatchInfo("Google Photos", "com.google.android.apps.photos", GooglePhotosPatches),
     AppPatchInfo("Photomath", "com.microblink.photomath", PhotomathPatches),
     AppPatchInfo("Instagram", "com.instagram.android", InstagramPatches),
@@ -61,7 +71,7 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("Facebook", "com.facebook.katana", FacebookPatches, DexSource.CLASS_LOADER),
     AppPatchInfo("Messenger", MESSENGER_PACKAGE_NAME, MessengerPatches),
     AppPatchInfo("Google (Discover)", "com.google.android.googlequicksearchbox", GoogleDiscoverPatches),
-    AppPatchInfo("X", "com.twitter.android", NewXPatches + TwitterExtraPatches, supportedVersion = X_SUPPORTED_VERSION),
+    AppPatchInfo("X", "com.twitter.android", NewXPatches + TwitterExtraPatches, supportedVersion = xVersions),
     AppPatchInfo("Gmail", GMAIL_PACKAGE_NAME, GmailPatches),
     AppPatchInfo("TikTok", TIKTOK_PACKAGE_NAME, TikTokPatches, DexSource.APK_WITH_SPLITS),
     AppPatchInfo("TikTok (Asia)", TIKTOK_ASIA_PACKAGE_NAME, TikTokPatches, DexSource.APK_WITH_SPLITS),

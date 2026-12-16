@@ -7,7 +7,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
@@ -52,7 +51,6 @@ internal object OfflineVideoEndpointFingerprint : Fingerprint(
  * Matches the offline video endpoint method, to find the call that saves a video with its offlineability renderer.
  * The quality picker and the Premium upsell of the video are both shown by the called method.
  */
-@StrictQuery
 internal object SaveOfflineVideoCallFingerprint : Fingerprint(
     classFingerprint = OfflineVideoEndpointFingerprint,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -116,7 +114,6 @@ internal object OfflineUpsellResponseFingerprint : Fingerprint(
  * Reads the player response a video is saved with from the cache, or fetches it and puts it into the cache.
  * 21.47+ can also share a fetch that is in progress, and then caches a compressed copy.
  */
-@StrictQuery
 internal object OfflinePlayerResponseFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "L",
@@ -428,7 +425,6 @@ internal val downloadFormatStreamsField = findFieldDirect {
 }
 
 /** Pairs the formats selected for a new download, before resolving their content lengths. */
-@StrictQuery
 internal object DownloadTransferStreamsFingerprint : Fingerprint(
     returnType = "L",
     parameters = {

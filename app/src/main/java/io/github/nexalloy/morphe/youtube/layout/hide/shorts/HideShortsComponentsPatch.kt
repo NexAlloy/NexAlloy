@@ -182,14 +182,18 @@ val HideShortsComponents = patch(
 
     // region Disable vertical swiping.
 
-    // Only touches see a pager that cannot scroll vertically. Scrolls that the app starts,
+    // Only touches and mouse wheels see a pager that cannot scroll vertically. Scrolls that the app starts,
     // such as autoplay going to the next Short, check the layout manager as well and still work.
     val reelRecyclerView = RecyclerViewOnTouchEventFingerprint.method.declaringClass.classLoader!!
         .loadClass(REEL_RECYCLER_VIEW_CLASS)
     val layoutManager = ::shortsTouchLayoutManagerField.field
     val canScrollVertically = ::shortsCanScrollVerticallyMethod.method
-    listOf(RecyclerViewOnInterceptTouchEventFingerprint, RecyclerViewOnTouchEventFingerprint).forEach { touchEvent ->
-        touchEvent.hookMethod(scopedHook(canScrollVertically) {
+    listOf(
+        RecyclerViewOnInterceptTouchEventFingerprint,
+        RecyclerViewOnTouchEventFingerprint,
+        RecyclerViewOnGenericMotionEventFingerprint
+    ).forEach { event ->
+        event.hookMethod(scopedHook(canScrollVertically) {
             after {
                 val pager = outerParam.thisObject
                 if (innerDepth == 0 && !it.hasThrowable() && reelRecyclerView.isInstance(pager) &&

@@ -1,20 +1,30 @@
 package io.github.nexalloy.morphe.youtube.layout.captions
 
+import io.github.nexalloy.AllowAbstract
+import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
+import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
+import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.accessFlags
 import io.github.nexalloy.morphe.fieldAccess
-import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findFieldListDirect
-import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
-import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
+import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.string
+import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeFingerprint
+import io.github.nexalloy.morphe.youtube.video.information.PlayerInitFingerprint
+import java.lang.reflect.Modifier
+import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.FieldData
+import org.luckypray.dexkit.result.MethodData
 
 private object SubtitleManagerFingerprintClassFingerprint : Fingerprint(
     returnType = "Z",
@@ -83,4 +93,469 @@ val forcedCaptionOwnerFields = findFieldListDirect {
         before = producer.index
     }
     fields.reversed()
+}
+
+/** Name of the captions overlay. */
+internal object CaptionsOverlayNameFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Ljava/lang/String;",
+    parameters = emptyList(),
+    filters = listOf(string("player_overlay_caption"))
+)
+
+/** Player state given to each player overlay to decide if it is shown. */
+@RequireAppVersion("20.29.000")
+internal object PlayerOverlayStateToStringFingerprint : Fingerprint(
+    name = "toString",
+    returnType = "Ljava/lang/String;",
+    filters = listOf(string("watchDynamicLayoutState;isVrActive;isInlineActive;isPipActive"))
+)
+
+/** Creates the player state and asks an overlay if it is shown. More than one overlay layout does this. */
+private object PlayerOverlayVisibilityFingerprint : Fingerprint(
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT,
+            definingClass = { PlayerOverlayStateToStringFingerprint().declaredClass!!.descriptor },
+            name = "<init>"
+        ),
+        methodCall(
+            opcode = Opcode.INVOKE_INTERFACE,
+            parameters = { listOf(PlayerOverlayStateToStringFingerprint().declaredClass!!.descriptor) },
+            returnType = "Z",
+            location = MatchAfterImmediately()
+        ),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately())
+    )
+)
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayStateGates = findMethodListDirect {
+    PlayerOverlayVisibilityFingerprint.matchAll().map { it.method }
+}
+
+// Field order is pinned by PlayerOverlayStateToStringFingerprint. The constructor stores
+// the layout enum, VR, inline and PiP arguments directly into the new state.
+private fun overlayStateField(argument: Int, opcode: Opcode) = findFieldDirect {
+    val constructor = PlayerOverlayVisibilityFingerprint.matchAll().first()
+        .instructionMatches.first().instruction.methodRef!!
+    check(constructor.parameters.drop(1) == listOf("Z", "Z", "Z"))
+    constructor.instructions.single {
+        it.opcode == opcode.opCode && it.registers[0] == it.registers[1] + argument
+    }.fieldRef!!
+}
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayLayout = overlayStateField(1, Opcode.IPUT_OBJECT)
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayVrActive = overlayStateField(2, Opcode.IPUT_BOOLEAN)
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayInlineActive = overlayStateField(3, Opcode.IPUT_BOOLEAN)
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayPipActive = overlayStateField(4, Opcode.IPUT_BOOLEAN)
+
+/** Asks an overlay if it is shown for the player type, which can be picture-in-picture. */
+@RequireAppVersion(maxVersion = "21.41.000")
+internal object PlayerTypeOverlayVisibilityFingerprint : Fingerprint(
+    definingClass = "Lcom/google/android/apps/youtube/app/common/player/overlay/YouTubePlayerOverlaysLayout;",
+    returnType = "Z",
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_INTERFACE,
+            parameters = { listOf(PlayerTypeFingerprint().parameters.single()) },
+            returnType = "Z"
+        ),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately())
+    )
+)
+
+// NexAlloy: the overlay can be wrapped. Hook the concrete implementations of the interface call
+// and consult the overlay name on the receiver, as the captions view is not the receiver itself.
+private fun DexKitBridge.overlayImplementations(call: MethodData): List<MethodData> {
+    val owner = call.declaredClass!!.descriptor
+    fun implementsOverlay(type: ClassData): Boolean = type.descriptor == owner ||
+            type.interfaces.any(::implementsOverlay) || type.superClass?.let(::implementsOverlay) == true
+    return findMethod {
+        matcher {
+            name = call.name
+            paramTypes(call.paramTypes.single().name)
+            returnType = "boolean"
+            not { accessFlags(AccessFlags.ABSTRACT.modifier) }
+        }
+    }.filter { implementsOverlay(it.declaredClass!!) }.also { check(it.isNotEmpty()) }
+}
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayStateChecks = findMethodListDirect {
+    val call = PlayerOverlayVisibilityFingerprint.matchAll()
+        .map { it.instructionMatches[1].instruction.methodRef!! }.distinctBy { it.descriptor }.single()
+    overlayImplementations(call)
+}
+
+@get:RequireAppVersion(maxVersion = "21.41.000")
+internal val overlayPlayerTypeChecks = findMethodListDirect {
+    overlayImplementations(PlayerTypeOverlayVisibilityFingerprint.instructionMatches.first().instruction.methodRef!!)
+}
+
+// The auto captions hook already resolves the track class on both sides of 21.02.
+internal object CaptionTrackEventFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, type = { subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor }),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            definingClass = "this",
+            parameters = { listOf(subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor) },
+            returnType = "V",
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
+internal val currentCaptionTrack = findFieldDirect {
+    // The field kept by the setter disambiguates presenters with multiple tracks.
+    val setter = setCaptionTrack()
+    Fingerprint(filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = setter.parameters.single())
+    )).matchOrNull(setter)!!.instructionMatches.first().instruction.fieldRef!!
+}
+
+internal val setCaptionTrack = findMethodDirect {
+    CaptionTrackEventFingerprint.instructionMatches.last().instruction.methodRef!!
+}
+
+/** Creates a caption selection event with the nonce of its playback. */
+internal object CaptionSelectionEventConstructorFingerprint : Fingerprint(
+    definingClass = { SubtitleManagerFingerprint().parameters.single() },
+    name = "<init>",
+    parameters = { listOf(subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor, "L", "I", "Ljava/lang/String;") },
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = { captionTrackType }),
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this",
+            type = "L", location = MatchAfterImmediately()),
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = "Ljava/lang/String;")
+    )
+)
+
+/**
+ * Entry of the caption track selections, which creates the event with the playback nonce
+ * of the subtitle manager.
+ */
+@RequireAppVersion("21.30.000")
+internal object CaptionSelectionEventCreatorFingerprint : Fingerprint(
+    classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+    parameters = { listOf(subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor, "L", "I") },
+    filters = listOf(
+        methodCall(definingClass = "this", parameters = emptyList(), returnType = "Ljava/lang/String;"),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        methodCall(
+            definingClass = { SubtitleManagerFingerprint().parameters.single() },
+            name = "<init>",
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
+internal val captionEventNonce = findFieldDirect {
+    CaptionSelectionEventConstructorFingerprint.instructionMatches.last().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.30.000")
+internal val captionManagerNonce = findMethodDirect {
+    CaptionSelectionEventCreatorFingerprint.instructionMatches.first().instruction.methodRef!!
+}
+
+@get:RequireAppVersion("21.30.000")
+internal val captionManagerSession = findFieldDirect {
+    Fingerprint(filters = listOf(fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this")))
+        .matchOrNull(captionManagerNonce())!!.instructionMatches.first().instruction.fieldRef!!
+}
+
+@RequireAppVersion("21.30.000")
+internal object CaptionCurrentSessionFingerprint : Fingerprint(
+    classFingerprint = PlayerInitFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = { captionManagerSession().typeSign },
+    parameters = emptyList()
+)
+
+/** 21.42+ unwraps a playback session wrapper to the session it wraps. */
+@get:RequireAppVersion("21.42.000")
+internal val unwrapCaptionSession = findMethodDirect {
+    val session = captionManagerSession().typeSign
+    Fingerprint(
+        isStatic = true,
+        returnType = session,
+        parameters = listOf(session),
+        filters = listOf(
+            opcode(Opcode.INSTANCE_OF),
+            opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+            opcode(Opcode.CHECK_CAST, location = MatchAfterImmediately()),
+            methodCall(parameters = emptyList(), returnType = session, location = MatchAfterImmediately())
+        )
+    ).match().method
+}
+
+// A session keeps its controller in fields of the callback interfaces of the controller.
+@get:RequireAppVersion("21.30.000")
+internal val captionSessionOwners = findFieldListDirect {
+    val interfaces = PlayerInitFingerprint().declaredClass!!.interfaces.map { it.descriptor }
+    Fingerprint(name = "<init>", interfaces = listOf(captionManagerSession().typeSign))
+        .matchAllClasses().flatMap { session ->
+            session.fields.filter {
+                it.typeSign in interfaces && Modifier.isPublic(it.modifiers) && !Modifier.isStatic(it.modifiers)
+            }
+        }
+}
+
+/**
+ * Playback modality of a player. The matched field is the surface of the player view,
+ * which is null if no view shows the video.
+ */
+@RequireAppVersion("21.30.000")
+internal object PlaybackModalitySurfaceFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Z"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this"),
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        string("Error: no UI elements available to display video")
+    )
+)
+
+@AllowAbstract
+@RequireAppVersion("21.30.000")
+internal object PlaybackModalitySurfaceViewFingerprint : Fingerprint(
+    definingClass = { PlaybackModalitySurfaceFingerprint.instructionMatches.first().instruction.fieldRef!!.typeSign },
+    returnType = "Landroid/view/ViewGroup;",
+    parameters = emptyList()
+)
+
+@RequireAppVersion("21.30.000")
+internal object PlayerControllerModalityFingerprint : Fingerprint(
+    classFingerprint = PlayerInitFingerprint,
+    name = "<init>",
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = "this",
+            type = { PlaybackModalitySurfaceFingerprint().declaredClass!!.descriptor }
+        )
+    )
+)
+
+@get:RequireAppVersion("21.30.000")
+internal val captionPlayerModality = findFieldDirect {
+    PlayerControllerModalityFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.30.000")
+internal val captionPlayerSurface = findFieldDirect {
+    PlaybackModalitySurfaceFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+private val DexKitBridge.captionTrackType
+    get() = subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor
+
+internal val captionEventTrack = findFieldDirect {
+    CaptionSelectionEventConstructorFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+internal val captionEventSelectionType = findFieldDirect {
+    CaptionSelectionEventConstructorFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+// NexAlloy: the event constructor gives us the two selection parameters on both sides
+// of 20.51, when the manager started forwarding them to a setter with a third argument.
+internal object CaptionSelectionFingerprint : Fingerprint(
+    classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = { CaptionSelectionEventConstructorFingerprint().parameters.take(2) }
+)
+
+/** Forwards a track and selection reason to the subtitle manager, for the captions menu and button. */
+internal object CaptionSelectionFacadeFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = { CaptionSelectionFingerprint().parameters },
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, type = { CaptionSelectionFingerprint().declaredClass!!.descriptor }),
+        methodCall(reference = { CaptionSelectionFingerprint() }, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_VOID, location = MatchAfterImmediately())
+    )
+)
+
+internal val captionSelectionManager = findFieldDirect {
+    CaptionSelectionFacadeFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+private fun captionSelectionType(name: String) = Fingerprint(
+    definingClass = { CaptionSelectionFingerprint().parameters[1] },
+    name = "<clinit>",
+    filters = listOf(
+        string(name),
+        methodCall(name = "<init>", location = MatchAfterWithin(5)),
+        fieldAccess(opcode = Opcode.SPUT_OBJECT, definingClass = "this",
+            type = { CaptionSelectionFingerprint().parameters[1] }, location = MatchAfterImmediately())
+    )
+)
+
+private val defaultSelection = captionSelectionType("DEFAULT")
+private val preferredSelection = captionSelectionType("PREFERRED_TRACK")
+
+/** Selects the track of the captions menu. */
+internal object CaptionMenuSelectionFingerprint : Fingerprint(
+    classFingerprint = CaptionSelectionFacadeFingerprint,
+    returnType = "V",
+    parameters = { listOf(captionTrackType) },
+    filters = listOf(
+        fieldAccess(reference = { preferredSelection.instructionMatches.last().instruction.fieldRef!! }),
+        methodCall(reference = { CaptionSelectionFacadeFingerprint() }, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_VOID, location = MatchAfterImmediately())
+    )
+)
+
+/**
+ * Toggle callback of the captions button. Accepts the native catalog,
+ * and selects either its OFF row or a displayable row.
+ */
+internal object CaptionButtonSelectionFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Ljava/util/List;"),
+    filters = listOf(
+        methodCall(definingClass = "Ljava/util/List;", name = "size"),
+        methodCall(definingClass = "Ljava/util/List;", name = "get"),
+        fieldAccess(reference = { defaultSelection.instructionMatches.last().instruction.fieldRef!! }),
+        methodCall(reference = { CaptionSelectionFacadeFingerprint() }, location = MatchAfterImmediately()),
+        fieldAccess(reference = { defaultSelection.instructionMatches.last().instruction.fieldRef!! }),
+        methodCall(reference = { CaptionSelectionFacadeFingerprint() }, location = MatchAfterImmediately())
+    )
+)
+
+/** The native catalog includes the disable and auto-translate pseudo options. */
+internal object CaptionTracksManagerDirectTracksFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Ljava/util/List;",
+    parameters = emptyList(),
+    filters = listOf(string("AUTO_TRANSLATE_CAPTIONS_OPTION"))
+)
+
+/** The track manager's default source, without subtitle preference or CC state overrides. */
+internal object CaptionTracksManagerDefaultSourceFingerprint : Fingerprint(
+    classFingerprint = CaptionTracksManagerDirectTracksFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = { captionTrackType },
+    parameters = emptyList()
+)
+
+internal val captionCatalog = findFieldDirect {
+    // The forced track lookup starts at the same catalog.
+    forcedCaptionOwnerFields().first().also {
+        check(it.typeSign == CaptionTracksManagerDirectTracksFingerprint().declaredClass!!.descriptor)
+    }
+}
+
+@get:RequireAppVersion(maxVersion = "21.30.000")
+internal val selectedCaptionTrack = findFieldDirect {
+    Fingerprint(filters = listOf(
+        fieldAccess(reference = { captionEventTrack() }),
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = { captionTrackType },
+            location = MatchAfterWithin(3))
+    )).matchOrNull(SubtitleManagerFingerprint())!!.instructionMatches.last().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(maxVersion = "21.30.000")
+internal val captionTrackUrl = findFieldDirect {
+    Fingerprint(
+        classFingerprint = CaptionTracksManagerDirectTracksFingerprint,
+        accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+        returnType = "Ljava/util/List;",
+        parameters = emptyList(),
+        filters = listOf(
+            fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Ljava/lang/String;"),
+            methodCall(smali = "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+                location = MatchAfterImmediately()),
+            string("&tlang=", location = MatchAfterImmediately())
+        )
+    ).match().instructionMatches.first().instruction.fieldRef!!
+}
+
+private fun DexKitBridge.captionLanguageAccess(legacy: Boolean) = Fingerprint(
+    filters = listOf(
+        string("DISABLE_CAPTIONS_OPTION"),
+        if (legacy) methodCall(definingClass = "this", parameters = emptyList(),
+            returnType = "Ljava/lang/String;", location = MatchAfterImmediately())
+        else fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this",
+            type = "Ljava/lang/String;", location = MatchAfterImmediately())
+    )
+).matchOrNull(subtitleTrackIsDisableOptionMethod())!!.instructionMatches.last().instruction
+
+private fun DexKitBridge.captionVssAccess(legacy: Boolean) = Fingerprint(
+    definingClass = captionTrackType,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Z",
+    parameters = emptyList(),
+    filters = listOf(
+        if (legacy) methodCall(definingClass = "this", parameters = emptyList(), returnType = "Ljava/lang/String;")
+        else fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = "Ljava/lang/String;"),
+        string("t", location = if (legacy) MatchAfterWithin(1) else MatchAfterImmediately()),
+        methodCall(smali = "Ljava/lang/String;->startsWith(Ljava/lang/String;)Z", location = MatchAfterImmediately())
+    )
+).match().instructionMatches.first().instruction
+
+// Before 21.02 the class is abstract and uses getters.
+@get:RequireAppVersion(maxVersion = "21.02.000")
+@get:AllowAbstract
+internal val captionLanguageLegacy = findMethodDirect { captionLanguageAccess(true).methodRef!! }
+
+@get:RequireAppVersion(maxVersion = "21.02.000")
+@get:AllowAbstract
+internal val captionVssLegacy = findMethodDirect { captionVssAccess(true).methodRef!! }
+
+@get:RequireAppVersion("21.02.000")
+internal val captionLanguage = findFieldDirect { captionLanguageAccess(false).fieldRef!! }
+
+@get:RequireAppVersion("21.02.000")
+internal val captionVss = findFieldDirect { captionVssAccess(false).fieldRef!! }
+
+private object DefaultCaptionTrackFingerprint : Fingerprint(
+    classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+    returnType = { captionTrackType },
+    parameters = emptyList(),
+    filters = listOf(methodCall("Landroid/view/accessibility/CaptioningManager;->isEnabled()Z"))
+)
+
+/** When a video loads and captions are enabled, the default track is selected. */
+internal object SubtitleManagerDefaultTrackGateFingerprint : Fingerprint(
+    classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+    returnType = "V",
+    filters = listOf(
+        methodCall(reference = { SubtitleManagerFingerprintClassFingerprint() }),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, MatchAfterWithin(5)),
+        opcode(Opcode.NEW_INSTANCE, MatchAfterImmediately()),
+        methodCall(reference = { DefaultCaptionTrackFingerprint() }, location = MatchAfterImmediately())
+    )
+)
+
+internal val captionEnabled = findMethodDirect {
+    SubtitleManagerDefaultTrackGateFingerprint.instructionMatches.first().instruction.methodRef!!
+}
+
+/** Caption tracks of the current playback. */
+internal val captionPlayback = findFieldDirect {
+    Fingerprint(
+        classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+        returnType = "Ljava/util/List;",
+        parameters = emptyList(),
+        filters = listOf(
+            fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this",
+                type = { SubtitleManagerDefaultTrackGateFingerprint().parameters.first() })
+        )
+    ).match().instructionMatches.first().instruction.fieldRef!!
 }
