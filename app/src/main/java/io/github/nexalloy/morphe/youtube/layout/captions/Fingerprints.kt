@@ -1,24 +1,27 @@
 package io.github.nexalloy.morphe.youtube.layout.captions
 
+import io.github.nexalloy.AllowAbstract
 import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
+import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
+import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.accessFlags
 import io.github.nexalloy.morphe.fieldAccess
-import io.github.nexalloy.morphe.findMethodDirect
-import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findFieldListDirect
-import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
-import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
+import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeFingerprint
+import io.github.nexalloy.morphe.youtube.video.information.PlayerInitFingerprint
+import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.FieldData
@@ -113,13 +116,18 @@ internal object PlayerOverlayStateToStringFingerprint : Fingerprint(
 @StrictQuery
 private object PlayerOverlayVisibilityFingerprint : Fingerprint(
     filters = listOf(
-        methodCall(definingClass = { PlayerOverlayStateToStringFingerprint().declaredClass!!.descriptor }, name = "<init>"),
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT,
+            definingClass = { PlayerOverlayStateToStringFingerprint().declaredClass!!.descriptor },
+            name = "<init>"
+        ),
         methodCall(
             opcode = Opcode.INVOKE_INTERFACE,
             parameters = { listOf(PlayerOverlayStateToStringFingerprint().declaredClass!!.descriptor) },
             returnType = "Z",
             location = MatchAfterImmediately()
-        )
+        ),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately())
     )
 )
 
@@ -128,15 +136,28 @@ internal val overlayStateGates = findMethodListDirect {
     PlayerOverlayVisibilityFingerprint.matchAll().map { it.method }
 }
 
-@get:RequireAppVersion("20.29.000")
-internal val overlayPipActive = findFieldDirect {
+// Field order is pinned by PlayerOverlayStateToStringFingerprint. The constructor stores
+// the layout enum, VR, inline and PiP arguments directly into the new state.
+private fun overlayStateField(argument: Int, opcode: Opcode) = findFieldDirect {
     val constructor = PlayerOverlayVisibilityFingerprint.matchAll().first()
         .instructionMatches.first().instruction.methodRef!!
-    // The state lists isPipActive last, after isVrActive and isInlineActive.
     check(constructor.parameters.drop(1) == listOf("Z", "Z", "Z"))
-    constructor.instructions.filter { it.opcode == Opcode.IPUT_BOOLEAN.opCode }
-        .single { it.registers[0] == it.registers[1] + 4 }.fieldRef!!
+    constructor.instructions.single {
+        it.opcode == opcode.opCode && it.registers[0] == it.registers[1] + argument
+    }.fieldRef!!
 }
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayLayout = overlayStateField(1, Opcode.IPUT_OBJECT)
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayVrActive = overlayStateField(2, Opcode.IPUT_BOOLEAN)
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayInlineActive = overlayStateField(3, Opcode.IPUT_BOOLEAN)
+
+@get:RequireAppVersion("20.29.000")
+internal val overlayPipActive = overlayStateField(4, Opcode.IPUT_BOOLEAN)
 
 /** Asks an overlay if it is shown for the player type, which can be picture-in-picture. */
 @RequireAppVersion(maxVersion = "21.41.000")
@@ -181,31 +202,6 @@ internal val overlayPlayerTypeChecks = findMethodListDirect {
     overlayImplementations(PlayerTypeOverlayVisibilityFingerprint.instructionMatches.first().instruction.methodRef!!)
 }
 
-/** Attaches an overlay view if the player type gate allows the overlay. YouTube 21.28 to 21.40. */
-private fun overlayAttachFingerprint(indexed: Boolean) = Fingerprint(
-    classFingerprint = PlayerTypeOverlayVisibilityFingerprint,
-    returnType = if (indexed) "I" else "V",
-    parameters = {
-        val overlay = PlayerTypeOverlayVisibilityFingerprint().parameters.single()
-        if (indexed) listOf(overlay, "Landroid/view/View;", "Landroid/view/View;", "I")
-        else listOf(overlay, "Landroid/view/View;")
-    },
-    filters = listOf(
-        methodCall(reference = { PlayerTypeOverlayVisibilityFingerprint() }),
-        methodCall(name = "removeView", parameters = listOf("Landroid/view/View;")),
-        methodCall(name = "addView", parameters = buildList {
-            add("Landroid/view/View;")
-            if (indexed) add("I")
-            add("Landroid/view/ViewGroup\$LayoutParams;")
-        })
-    )
-)
-
-@get:RequireAppVersion("21.28.000", "21.41.000")
-internal val overlayAttachMethods = findMethodListDirect {
-    listOf(false, true).map { overlayAttachFingerprint(it).match().method }
-}
-
 // The auto captions hook already resolves the track class on both sides of 21.02.
 @StrictQuery
 internal object CaptionTrackEventFingerprint : Fingerprint(
@@ -224,10 +220,143 @@ internal object CaptionTrackEventFingerprint : Fingerprint(
 )
 
 internal val currentCaptionTrack = findFieldDirect {
-    val type = subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor
-    CaptionTrackEventFingerprint().declaredClass!!.fields.single { it.typeSign == type }
+    // The field kept by the setter disambiguates presenters with multiple tracks.
+    val setter = setCaptionTrack()
+    Fingerprint(filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = setter.parameters.single())
+    )).matchOrNull(setter)!!.instructionMatches.first().instruction.fieldRef!!
 }
 
 internal val setCaptionTrack = findMethodDirect {
     CaptionTrackEventFingerprint.instructionMatches.last().instruction.methodRef!!
+}
+
+/** Creates a caption selection event with the nonce of its playback. */
+@RequireAppVersion("21.30.000")
+internal object CaptionSelectionEventConstructorFingerprint : Fingerprint(
+    definingClass = { SubtitleManagerFingerprint().parameters.single() },
+    name = "<init>",
+    parameters = { listOf(subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor, "L", "I", "Ljava/lang/String;") },
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = "Ljava/lang/String;")
+    )
+)
+
+/**
+ * Entry of the caption track selections, which creates the event with the playback nonce
+ * of the subtitle manager.
+ */
+@RequireAppVersion("21.30.000")
+internal object CaptionSelectionEventCreatorFingerprint : Fingerprint(
+    classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+    parameters = { listOf(subtitleTrackIsDisableOptionMethod().declaredClass!!.descriptor, "L", "I") },
+    filters = listOf(
+        methodCall(definingClass = "this", parameters = emptyList(), returnType = "Ljava/lang/String;"),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        methodCall(
+            definingClass = { SubtitleManagerFingerprint().parameters.single() },
+            name = "<init>",
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
+@get:RequireAppVersion("21.30.000")
+internal val captionEventNonce = findFieldDirect {
+    CaptionSelectionEventConstructorFingerprint.instructionMatches.single().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.30.000")
+internal val captionManagerNonce = findMethodDirect {
+    CaptionSelectionEventCreatorFingerprint.instructionMatches.first().instruction.methodRef!!
+}
+
+@get:RequireAppVersion("21.30.000")
+internal val captionManagerSession = findFieldDirect {
+    Fingerprint(filters = listOf(fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this")))
+        .matchOrNull(captionManagerNonce())!!.instructionMatches.first().instruction.fieldRef!!
+}
+
+@RequireAppVersion("21.30.000")
+internal object CaptionCurrentSessionFingerprint : Fingerprint(
+    classFingerprint = PlayerInitFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = { captionManagerSession().typeSign },
+    parameters = emptyList()
+)
+
+/** 21.42+ unwraps a playback session wrapper to the session it wraps. */
+@get:RequireAppVersion("21.42.000")
+internal val unwrapCaptionSession = findMethodDirect {
+    val session = captionManagerSession().typeSign
+    Fingerprint(
+        isStatic = true,
+        returnType = session,
+        parameters = listOf(session),
+        filters = listOf(
+            opcode(Opcode.INSTANCE_OF),
+            opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+            opcode(Opcode.CHECK_CAST, location = MatchAfterImmediately()),
+            methodCall(parameters = emptyList(), returnType = session, location = MatchAfterImmediately())
+        )
+    ).match().method
+}
+
+// A session keeps its controller in fields of the callback interfaces of the controller.
+@get:RequireAppVersion("21.30.000")
+internal val captionSessionOwners = findFieldListDirect {
+    val interfaces = PlayerInitFingerprint().declaredClass!!.interfaces.map { it.descriptor }
+    Fingerprint(name = "<init>", interfaces = listOf(captionManagerSession().typeSign))
+        .matchAllClasses().flatMap { session ->
+            session.fields.filter {
+                it.typeSign in interfaces && Modifier.isPublic(it.modifiers) && !Modifier.isStatic(it.modifiers)
+            }
+        }
+}
+
+/**
+ * Playback modality of a player. The matched field is the surface of the player view,
+ * which is null if no view shows the video.
+ */
+@RequireAppVersion("21.30.000")
+internal object PlaybackModalitySurfaceFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Z"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this"),
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        string("Error: no UI elements available to display video")
+    )
+)
+
+@AllowAbstract
+@RequireAppVersion("21.30.000")
+internal object PlaybackModalitySurfaceViewFingerprint : Fingerprint(
+    definingClass = { PlaybackModalitySurfaceFingerprint.instructionMatches.first().instruction.fieldRef!!.typeSign },
+    returnType = "Landroid/view/ViewGroup;",
+    parameters = emptyList()
+)
+
+@RequireAppVersion("21.30.000")
+internal object PlayerControllerModalityFingerprint : Fingerprint(
+    classFingerprint = PlayerInitFingerprint,
+    name = "<init>",
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = "this",
+            type = { PlaybackModalitySurfaceFingerprint().declaredClass!!.descriptor }
+        )
+    )
+)
+
+@get:RequireAppVersion("21.30.000")
+internal val captionPlayerModality = findFieldDirect {
+    PlayerControllerModalityFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.30.000")
+internal val captionPlayerSurface = findFieldDirect {
+    PlaybackModalitySurfaceFingerprint.instructionMatches.first().instruction.fieldRef!!
 }

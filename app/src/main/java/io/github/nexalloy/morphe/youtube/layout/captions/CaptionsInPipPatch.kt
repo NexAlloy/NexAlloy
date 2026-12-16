@@ -8,14 +8,14 @@
 
 package io.github.nexalloy.morphe.youtube.layout.captions
 
-import android.view.View
 import app.morphe.extension.youtube.patches.captions.CaptionsInPipPatch
 import io.github.nexalloy.ScopedHook
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_29_or_greater
-import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_28_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_41_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
@@ -25,28 +25,47 @@ internal val captionsInPipPatch = patch(
     description = "Adds options to show captions in picture-in-picture mode and in the miniplayer."
 ) {
     dependsOn(VersionCheck, PlayerTypeHook)
-    PreferenceScreen.CAPTIONS.addPreferences(SwitchPreference("morphe_captions_in_pip"))
+    PreferenceScreen.CAPTIONS.addPreferences(
+        PreferenceCategory(
+            key = "morphe_captions_presentation",
+            sorting = Sorting.UNSORTED,
+            preferences = setOf(
+                SwitchPreference("morphe_captions_in_pip"),
+                SwitchPreference("morphe_captions_in_miniplayer")
+            )
+        )
+    )
     val overlayName = CaptionsOverlayNameFingerprint.method
 
     // 20.29+ gives overlays a player state that includes whether picture-in-picture is active.
     // Report it as inactive to the captions overlay.
     if (is_20_29_or_greater) {
+        val layout = ::overlayLayout.field
+        val vr = ::overlayVrActive.field
+        val inline = ::overlayInlineActive.field
         val pipActive = ::overlayPipActive.field
         val scope = ScopedHook()
         for (check in ::overlayStateChecks.dexMethodList) {
             val method = check.toMethod()
             val name = method.declaringClass.getMethod(overlayName.name)
             scope.hookInnerMethod(method, before = {
-                if (innerDepth == 0 && pipActive.getBoolean(it.args[0])) {
-                    val overlay = name.invoke(it.thisObject) as String
-                    // The host constructs a new state immediately before each check.
-                    val active = CaptionsInPipPatch.isPipActive(overlay)
-                    if (!active) pipActive.setBoolean(it.args[0], false)
-                    it.setObjectExtra("hideInPip", CaptionsInPipPatch.hideInPipState(overlay, active))
-                }
+                // The host constructs a new state immediately before each check.
+                if (innerDepth == 0 && pipActive.getBoolean(it.args[0]) &&
+                    !CaptionsInPipPatch.isPipActive(name.invoke(it.thisObject) as String?)
+                ) pipActive.setBoolean(it.args[0], false)
             }, after = {
-                // Keep the native call, but hide captions while the setting is off even if it ignores isPipActive.
-                if (!it.hasThrowable() && it.getObjectExtra("hideInPip") == true) it.result = false
+                if (innerDepth != 0 || it.hasThrowable()) return@hookInnerMethod
+                val state = it.args[0]
+                val allowed = it.result as Boolean
+                if (pipActive.getBoolean(state)) {
+                    if (allowed && CaptionsInPipPatch.hideInPipState(name.invoke(it.thisObject) as String?, true)) {
+                        it.result = false
+                    }
+                } else if (!vr.getBoolean(state) && !inline.getBoolean(state)) {
+                    it.result = CaptionsInPipPatch.overlayVisible(
+                        name.invoke(it.thisObject) as String?, layout.get(state) as Enum<*>?, allowed
+                    )
+                }
             })
         }
         ::overlayStateGates.dexMethodList.forEach { it.hookMethod(scope) }
@@ -61,32 +80,13 @@ internal val captionsInPipPatch = patch(
             val name = method.declaringClass.getMethod(overlayName.name)
             scope.hookInnerMethod(method, before = {}, after = {
                 if (innerDepth == 0 && !it.hasThrowable()) {
-                    val type = it.args[0] as Enum<*>
-                    val overlay = name.invoke(it.thisObject) as String
-                    if (CaptionsInPipPatch.showInPip(overlay, type)) it.result = true
-                    if (CaptionsInPipPatch.hideInPip(overlay, type)) it.result = false
+                    it.result = CaptionsInPipPatch.overlayVisible(
+                        name.invoke(it.thisObject) as String?, it.args[0] as Enum<*>?, it.result as Boolean
+                    )
                 }
             })
         }
         PlayerTypeOverlayVisibilityFingerprint.hookMethod(scope)
-
-        // 21.28+ also uses the player type to remove the captions overlay from the miniplayer.
-        if (is_21_28_or_greater) {
-            PreferenceScreen.CAPTIONS.addPreferences(SwitchPreference("morphe_captions_in_miniplayer"))
-            val gate = PlayerTypeOverlayVisibilityFingerprint.method
-            val attach = scopedHook(gate) {
-                after {
-                    // The overlay view is the second parameter of both methods.
-                    val view = outerParam.args[1]
-                    if (innerDepth == 0 && !it.hasThrowable() && it.thisObject === outerParam.thisObject &&
-                        it.args[0] === outerParam.args[0] && overlayName.declaringClass.isInstance(view)
-                    ) {
-                        it.result = CaptionsInPipPatch.allowMiniplayerCaptions(view as View, it.result as Boolean)
-                    }
-                }
-            }
-            ::overlayAttachMethods.dexMethodList.forEach { it.hookMethod(attach) }
-        }
     }
 
     // The current caption track can be set again when entering or leaving picture-in-picture,

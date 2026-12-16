@@ -97,8 +97,15 @@ private fun PatchExecutor.registerPaintUnits() {
         }
     }
     val owner = ::backgroundPaintUnitOwner.field
+    val color = ::backgroundPaintUnitColor.field
+    val border = ::backgroundPaintUnitBorder.field
+    val drawable = ::backgroundPaintUnitDrawable.field
     ElementHostsPatch.BACKGROUND.register(owner.declaringClass) { unit ->
-        BackgroundPaintUnitInterface { owner.get(unit) }
+        object : BackgroundPaintUnitInterface {
+            override fun patch_getOwner() = owner.get(unit)
+            override fun patch_drawsNothing() = color.getInt(unit) ushr 24 == 0 &&
+                    border.get(unit) == null && drawable.get(unit) == null
+        }
     }
 }
 

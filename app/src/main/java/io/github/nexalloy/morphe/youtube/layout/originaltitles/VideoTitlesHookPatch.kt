@@ -18,6 +18,7 @@ import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringP
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.TextPaintUnitSetLayoutFingerprint
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextSpannableString
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.textPaintUnitDraw
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_13_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
@@ -55,6 +56,12 @@ internal val videoTitlesHookPatch = patch(
                 // The layout is the last parameter.
                 it.args[it.args.lastIndex] = LithoRelayoutPatch.onRenderNextTextLayoutSet(it.args.last() as Layout?)
             }
+        }
+
+        // An element can be laid out before it's shown, and its title fetched meanwhile,
+        // so a placeholder is checked again when it's drawn.
+        ::textPaintUnitDraw.hookMethod {
+            before { LithoRelayoutPatch.onRenderNextTextDrawn(it.thisObject) }
         }
     }
 

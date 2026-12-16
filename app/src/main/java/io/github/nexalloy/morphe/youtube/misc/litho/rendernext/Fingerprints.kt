@@ -24,6 +24,7 @@ import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.parameters
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.result.MethodData
 
@@ -490,5 +491,44 @@ internal val paintLayerOwner = findFieldDirect {
 internal val backgroundPaintUnitOwner = findFieldDirect {
     BackgroundPaintUnitDrawFingerprint().declaredClass!!.fields.first {
         !Modifier.isStatic(it.accessFlags) && it.typeSign == PAINT_UNIT_OWNER_CLASS
+    }
+}
+
+// The paint unit draws its color, its border, which draws itself, and its drawable.
+internal val backgroundPaintUnitColor = findFieldDirect {
+    val draw = BackgroundPaintUnitDrawFingerprint.match()
+    val setColor = draw.instructionMatches.last()
+    val color = setColor.instruction.registers[1]
+    draw.method.instructions.take(setColor.index).last {
+        it.opcode == Opcode.IGET.opCode && it.registers[0] == color
+    }.fieldRef!!
+}
+
+internal val backgroundPaintUnitDrawable = findFieldDirect {
+    BackgroundPaintUnitDrawFingerprint().declaredClass!!.fields.single {
+        !Modifier.isStatic(it.modifiers) && it.typeSign == "Landroid/graphics/drawable/Drawable;"
+    }
+}
+
+internal val backgroundPaintUnitBorder = findFieldDirect {
+    val draw = BackgroundPaintUnitDrawFingerprint()
+    val fields = draw.declaredClass!!.fields.filterNot { Modifier.isStatic(it.modifiers) }
+    draw.instructions.firstNotNullOf { instruction ->
+        if (instruction.opcode != Opcode.INVOKE_VIRTUAL.opCode) return@firstNotNullOf null
+        val call = instruction.methodRef!!
+        if (call.returnType?.descriptor != "V" || call.parameters != listOf("Landroid/graphics/Canvas;")) {
+            return@firstNotNullOf null
+        }
+        val type = call.declaredClass!!.descriptor
+        if (type == "Landroid/graphics/drawable/Drawable;") return@firstNotNullOf null
+        fields.singleOrNull { it.typeSign == type }
+    }
+}
+
+@get:RequireAppVersion("21.13.000")
+internal val textPaintUnitDraw = findMethodDirect {
+    val draw = PaintUnitDrawFingerprint()
+    TextPaintUnitSetLayoutFingerprint().declaredClass!!.methods.single {
+        it.name == draw.name && it.parameters == draw.parameters && !Modifier.isAbstract(it.modifiers)
     }
 }
