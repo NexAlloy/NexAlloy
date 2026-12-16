@@ -12,6 +12,7 @@ import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.string
+import org.luckypray.dexkit.result.FieldUsingType
 import java.lang.reflect.Modifier
 
 /**
@@ -165,10 +166,13 @@ val cronetReadResponseMethod = findMethodDirect {
 }
 
 val cronetDataSpecField = findFieldDirect {
-    val dataSpecType = cronetReadResponseMethod().paramTypes[1].descriptor
-    CronetDataSourceReadFingerprint().declaredClass!!.fields.single {
-        it.type.descriptor == dataSpecType
-    }
+    // YouTube 21.50 has two DataSpec fields. Only one is read by the response loop.
+    val read = CronetDataSourceReadFingerprint()
+    val dataSpecType = cronetReadResponseMethod().paramTypes[1]
+    read.usingFields.single {
+        it.usingType == FieldUsingType.Read && it.field.declaredClass == read.declaredClass &&
+                it.field.type == dataSpecType
+    }.field
 }
 
 internal object PriorityTaskProceedFingerprint : Fingerprint(
