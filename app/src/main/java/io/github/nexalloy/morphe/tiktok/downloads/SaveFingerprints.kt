@@ -8,6 +8,7 @@ private const val ACTIVITY = "android.app.Activity"
 private const val STRING = "java.lang.String"
 private const val CONTEXT = "android.content.Context"
 private const val BASE_SHARE_PACKAGE = "com.ss.android.ugc.aweme.share.base.model.BaseSharePackage"
+private const val OTHER_PROFILE_AVATAR_ASSEM = "com.ss.android.ugc.profile.business.avatar.OtherProfileAvatarAssem"
 private const val OP_CHECK_CAST = 0x1f
 
 val nativeSaveActionConstructorFingerprint = findMethodDirect {
@@ -42,11 +43,12 @@ val nativeSaveActionLabelFingerprint = findMethodDirect {
 
 val otherProfileAvatarLongPressFingerprint = findMethodDirect {
     findMethod {
-        matcher { returnType = "void"; usingEqStrings("long_press", "long_hold_head") }
-    }.single { m ->
-        m.paramTypeNames.lastOrNull() == "android.view.View" &&
-            m.usingStrings.none { it.contains("photo") || it.contains("video") }
-    }
+        matcher {
+            returnType = "void"
+            usingEqStrings("long_press")
+            addInvoke { name = "<init>"; paramTypes(OTHER_PROFILE_AVATAR_ASSEM, "int") }
+        }
+    }.single { it.paramTypeNames.lastOrNull() == "android.view.View" }
 }
 
 val downloadAddressReadersFingerprint = findMethodListDirect {
