@@ -77,9 +77,10 @@ internal object FeedListPaddingFingerprint : Fingerprint(
  * Sets the bottom padding of the list of the search results page, laid out behind the navigation bar,
  * to the navigation bar height plus the bottom window inset, once the window insets are known.
  * The list is the RecyclerView field of the search results fragment.
- * 21.49 and older set it in a lambda, 21.50+ in a method of the fragment.
+ * 21.49 and older set it in a lambda, 21.50 in a method of the fragment.
  */
-internal object SearchResultsListBottomPaddingFingerprint : Fingerprint(
+@RequireAppVersion(maxVersion = "21.51.000")
+internal object SearchResultsListBottomPaddingLegacyFingerprint : Fingerprint(
     returnType = "V",
     filters = listOf(
         fieldAccess(
@@ -100,6 +101,30 @@ internal object SearchResultsListBottomPaddingFingerprint : Fingerprint(
     )
 )
 
+@RequireAppVersion(minVersion = "21.51.000")
+internal object SearchResultsListBottomPaddingFingerprint : Fingerprint(
+    classFingerprint = SearchResultsFragmentOnCreateViewFingerprint,
+    returnType = "V",
+    parameters = listOf("Landroid/support/v7/widget/RecyclerView;", "I", "Z"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/support/v7/widget/RecyclerView;",
+            name = "getPaddingRight"
+        ),
+        methodCall(
+            definingClass = "Landroid/support/v7/widget/RecyclerView;",
+            name = "setPadding",
+            location = MatchAfterWithin(12)
+        )
+    )
+)
+
+@get:RequireAppVersion(maxVersion = "21.51.000")
+internal val searchResultsListSetPaddingLegacyMethod = findMethodDirect {
+    SearchResultsListBottomPaddingLegacyFingerprint.instructionMatches.last().instruction.methodRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.51.000")
 internal val searchResultsListSetPaddingMethod = findMethodDirect {
     SearchResultsListBottomPaddingFingerprint.instructionMatches.last().instruction.methodRef!!
 }

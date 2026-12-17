@@ -17,6 +17,7 @@ import app.morphe.extension.youtube.patches.components.CustomFilter
 import app.morphe.extension.youtube.patches.components.DescriptionComponentsFilter
 import app.morphe.extension.youtube.patches.components.ExploreMenuFilter
 import app.morphe.extension.youtube.patches.components.KeywordContentFilter
+import app.morphe.extension.youtube.patches.components.ViewCountFilter
 import app.morphe.extension.youtube.patches.components.LayoutComponentsFilter
 import app.morphe.extension.youtube.patches.spans.SanitizeVideoSubtitleFilter
 import app.morphe.extension.youtube.patches.spans.SearchLinksFilter
@@ -268,6 +269,27 @@ val HideLayoutComponents = patch(
             )
         ),
         PreferenceScreenPreference(
+            key = "morphe_hide_videos_by_views_screen",
+            sorting = Sorting.UNSORTED,
+            preferences = setOf(
+                SwitchPreference("morphe_hide_videos_by_views_home"),
+                SwitchPreference("morphe_hide_videos_by_views_search"),
+                SwitchPreference("morphe_hide_videos_by_views_subscriptions"),
+                TextPreference("morphe_hide_videos_by_views_minimum", inputType = InputType.NUMBER),
+                TextPreference("morphe_hide_videos_by_views_maximum", inputType = InputType.NUMBER),
+                screenInfoPreferenceCategory(
+                    key = "morphe_hide_videos_by_views_about_category",
+                    preferences = setOf(
+                        NonInteractivePreference(
+                            key = "morphe_hide_videos_by_views_about",
+                            titleKey = null,
+                            tag = BulletPointPreference::class.java
+                        )
+                    )
+                )
+            )
+        ),
+        PreferenceScreenPreference(
             key = "morphe_hide_filter_bar_screen",
             preferences = setOf(
                 SwitchPreference("morphe_hide_filter_bar_in_channel_page", titleKey = "morphe_hide_in_channel_page_title"),
@@ -434,10 +456,12 @@ val HideLayoutComponents = patch(
     }
     addLithoFilter(CommentsFilter())
     addLithoFilter(KeywordContentFilter())
+    addLithoFilter(ViewCountFilter())
     addLithoFilter(CustomFilter())
     addSpanFilter(SanitizeVideoSubtitleFilter())
     addSpanFilter(SearchLinksFilter())
     hookElement(KeywordContentFilter::onElementLoaded)
+    hookElement(ViewCountFilter::onElementLoaded)
     // The labels of the elements that RenderNext draws are not parts of their own.
     hookElement(LayoutComponentsFilter::hideVideoLabels)
     hookTreeNodeResult(CommentsFilter::hideCommentsFilterBarOptions)

@@ -7,6 +7,7 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_26_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_07_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_46_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 
@@ -41,7 +42,7 @@ internal val fixPagePaddingPatch = patch(
         })
     }
 
-    val setPadding = ::searchResultsListSetPaddingMethod.method
+    val setPadding = searchResultsSetPadding().method
     // The top padding of a feed list can be set after the list was laid out, such as the height
     // of the filter bar of the subscriptions feed, and then the first row stays under the padding.
     if (is_20_26_or_greater) {
@@ -59,7 +60,7 @@ internal val fixPagePaddingPatch = patch(
         })
     }
 
-    SearchResultsListBottomPaddingFingerprint.hookMethod(scopedHook(setPadding) {
+    searchResultsListBottomPaddingFingerprint().hookMethod(scopedHook(setPadding) {
         before {
             if (innerDepth == 0) {
                 it.args[3] = FixPagePaddingPatch.getAdjustedFeedListBottomPadding(it.thisObject as View, it.args[3] as Int)
@@ -67,3 +68,9 @@ internal val fixPagePaddingPatch = patch(
         }
     })
 }
+
+internal fun searchResultsListBottomPaddingFingerprint() =
+    if (is_21_51_or_greater) SearchResultsListBottomPaddingFingerprint else SearchResultsListBottomPaddingLegacyFingerprint
+
+internal fun searchResultsSetPadding() =
+    if (is_21_51_or_greater) ::searchResultsListSetPaddingMethod else ::searchResultsListSetPaddingLegacyMethod

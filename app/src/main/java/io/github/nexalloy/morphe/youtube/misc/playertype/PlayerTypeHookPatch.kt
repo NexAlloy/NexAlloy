@@ -24,10 +24,13 @@ val PlayerTypeHook = patch(
         }
     }
 
-    VideoStateFingerprint.hookMethod {
-        val field = ::videoStateParameterField.field
-        before { param ->
-            PlayerTypeHookPatch.setVideoState(field.get(param.args[0]) as Enum<*>)
+    // The overlay gets the state also while the controls were never shown, as after a cold start.
+    val field = ::videoStateParameterField.field
+    listOf(VideoStateFingerprint, ControlsOverlayControlsStateFingerprint).forEach { fingerprint ->
+        fingerprint.hookMethod {
+            before { param ->
+                PlayerTypeHookPatch.setVideoState(field.get(param.args[0]) as Enum<*>)
+            }
         }
     }
 }

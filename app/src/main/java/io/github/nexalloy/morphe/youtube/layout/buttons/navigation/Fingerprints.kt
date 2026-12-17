@@ -198,10 +198,11 @@ internal object SetBottomUiHeightFingerprint : Fingerprint(
 /**
  * Moves the navigation bar out of the screen while the miniplayer is dragged to be dismissed.
  * Other listeners of the same drag cancel autoplay, so only the navigation bar listener is hooked.
+ * 21.51+ has two of these methods, and a feature flag decides which one moves the navigation bar.
  * Before 21.23 the method of the navigation bar for this drag is empty.
  */
-@RequireAppVersion(minVersion = "21.23.000")
-internal object AutoHideNavigationBarOnDismissMiniplayerFingerprint : Fingerprint(
+@SkipTest
+private object AutoHideNavigationBarOnDismissMiniplayerFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("F"),
@@ -368,4 +369,22 @@ internal val searchScrollHideControllerMethods = findMethodListDirect {
 @get:RequireAppVersion(minVersion = "21.42.000")
 internal val searchScrollNewControllerMethod = findMethodDirect {
     SearchResultsAutoHideNavigationBarFingerprint.instructionMatches[7].instruction.methodRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.23.000")
+internal val autoHideNavigationBarOnDismissMiniplayerMethods = findMethodListDirect {
+    AutoHideNavigationBarOnDismissMiniplayerFingerprint.matchAll().map { it.method }
+}
+
+/** The blur is marked recorded after the view is drawn into it. Verify the same flag guards the draw. */
+@get:RequireAppVersion(minVersion = "21.45.000")
+internal val navigationBarBlurRecordedField = findFieldDirect {
+    val draw = NavigationBarBlurDrawFingerprint()
+    val drawView = methodCall(smali = "Landroid/view/View;->draw(Landroid/graphics/Canvas;)V")
+    val recorded = Fingerprint(
+        filters = listOf(drawView, fieldAccess(opcode = Opcode.IPUT_BOOLEAN, definingClass = "this", type = "Z"))
+    ).matchOrNull(draw)!!.instructionMatches.last().instruction.fieldRef!!
+    Fingerprint(
+        filters = listOf(fieldAccess(opcode = Opcode.IGET_BOOLEAN, reference = { recorded }), drawView)
+    ).matchOrNull(draw)!!.instructionMatches.first().instruction.fieldRef!!
 }

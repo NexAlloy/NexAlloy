@@ -1,9 +1,11 @@
 package io.github.nexalloy.morphe.youtube.misc.backgroundplayback
 
+import android.os.Bundle
 import app.morphe.extension.youtube.patches.BackgroundPlaybackPatch
 import de.robv.android.xposed.XC_MethodReplacement.returnConstant
 import io.github.nexalloy.ScopedHook
 import io.github.nexalloy.atLast
+import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.shared.misc.debugging.experimentalBooleanFeatureFlagFingerprint
 import io.github.nexalloy.morphe.shared.misc.debugging.experimentalIndexedBooleanFeatureFlagFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
@@ -21,10 +23,10 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_36_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_46_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
 import io.github.nexalloy.morphe.youtube.video.information.onCreateHook
-import io.github.nexalloy.hookMethod
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 
@@ -80,17 +82,45 @@ val BackgroundPlayback = patch(
                 BackgroundPlaybackPatch.setBackgroundPlaybackSetting { allowed.invoke(setting) as Boolean }
             }
         }
-        val accessors = mutableListOf(::experimentalBooleanFeatureFlagFingerprint.method)
-        if (is_21_42_or_greater) accessors += ::experimentalIndexedBooleanFeatureFlagFingerprint.method
-        ::playingWhenBackgroundedMethods.dexMethodList.forEach { method ->
-            accessors.forEach { accessor ->
-                method.hookMethod(scopedHook(accessor) {
-                    after {
-                        if (it.args.atLast(2) == 45770945L) {
-                            it.result = BackgroundPlaybackPatch.isAutomaticForegroundPlaybackAllowed(it.result as Boolean)
-                        }
+        if (is_21_51_or_greater) {
+            // The flag is gone. Only change the saved state within the corresponding bundle calls.
+            val key = "was_playing_when_backgrounded"
+            val getBoolean = Bundle::class.java.getMethod("getBoolean", String::class.java)
+            val putBoolean = Bundle::class.java.getMethod("putBoolean", String::class.java, Boolean::class.javaPrimitiveType)
+            RestorePlayingWhenBackgroundedFingerprint.hookMethod(scopedHook(getBoolean) {
+                after {
+                    if (it.args[0] == key && !it.hasThrowable()) {
+                        it.result = BackgroundPlaybackPatch.isAutomaticForegroundPlaybackAllowed(it.result as Boolean)
                     }
-                })
+                }
+            })
+            SavePlayingWhenBackgroundedFingerprint.hookMethod(scopedHook(putBoolean) {
+                before {
+                    if (it.args[0] == key) {
+                        it.args[1] = BackgroundPlaybackPatch.isAutomaticForegroundPlaybackAllowed(it.args[1] as Boolean)
+                    }
+                }
+            })
+            KeepPlayingWhenBackgroundedFingerprint.hookMethod(scopedHook(::keepPlayingStateMethod.method) {
+                before { if (!BackgroundPlaybackPatch.isAutomaticForegroundPlaybackAllowed(true)) it.result = null }
+            })
+            // Only guard the resume task. The other task handles configuration changes.
+            ResumePlaybackTaskFingerprint.hookMethod(scopedHook(ConsumePlayingStateFingerprint.method) {
+                before { if (!BackgroundPlaybackPatch.isAutomaticForegroundPlaybackAllowed(true)) it.result = null }
+            })
+        } else {
+            val accessors = mutableListOf(::experimentalBooleanFeatureFlagFingerprint.method)
+            if (is_21_42_or_greater) accessors += ::experimentalIndexedBooleanFeatureFlagFingerprint.method
+            ::playingWhenBackgroundedMethods.dexMethodList.forEach { method ->
+                accessors.forEach { accessor ->
+                    method.hookMethod(scopedHook(accessor) {
+                        after {
+                            if (it.args.atLast(2) == 45770945L) {
+                                it.result = BackgroundPlaybackPatch.isAutomaticForegroundPlaybackAllowed(it.result as Boolean)
+                            }
+                        }
+                    })
+                }
             }
         }
 

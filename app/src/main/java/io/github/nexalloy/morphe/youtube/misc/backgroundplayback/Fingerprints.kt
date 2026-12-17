@@ -141,7 +141,8 @@ val backgroundPlaybackManagerShortsFingerprint = findMethodListDirect {
     }
 }
 
-@get:RequireAppVersion("21.15.000")
+// 21.50 and older. 21.51+ always does what this flag enables.
+@get:RequireAppVersion("21.15.000", maxVersion = "21.51.000")
 val playingWhenBackgroundedMethods = findMethodListDirect {
     Fingerprint(strings = listOf("was_playing_when_backgrounded"))
         .matchAllClasses()
@@ -320,3 +321,109 @@ internal val playbackPreviousStateField = findFieldDirect {
 internal val playbackLoadRequestShouldPlayMethod = findMethodDirect {
     PlayerLoadVideoFingerprint.instructionMatches[1].instruction.methodRef!!
 }
+
+/**
+ * Restores if the video was playing when the app went to the background.
+ * 21.51+, older versions read the foreground playback flag first.
+ */
+@RequireAppVersion(minVersion = "21.51.000")
+internal object RestorePlayingWhenBackgroundedFingerprint : Fingerprint(
+    name = "<init>",
+    filters = listOf(
+        string("was_playing_when_backgrounded"),
+        methodCall(
+            smali = "Landroid/os/Bundle;->getBoolean(Ljava/lang/String;)Z",
+            location = MatchAfterWithin(5)
+        ),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        fieldAccess(opcode = Opcode.IPUT_BOOLEAN, location = MatchAfterWithin(5))
+    )
+)
+
+/**
+ * Saves if the video was playing when the app went to the background.
+ * 21.51+, older versions read the foreground playback flag first.
+ */
+@RequireAppVersion(minVersion = "21.51.000")
+internal object SavePlayingWhenBackgroundedFingerprint : Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            reference = { RestorePlayingWhenBackgroundedFingerprint.instructionMatches.last().instruction.fieldRef!! },
+            opcode = Opcode.IGET_BOOLEAN
+        ),
+        string("was_playing_when_backgrounded", location = MatchAfterWithin(5))
+    )
+)
+
+/**
+ * The app goes to the background. The match is the call that keeps if the video is playing.
+ * 21.51+, older versions read the foreground playback flag first.
+ */
+@RequireAppVersion(minVersion = "21.51.000")
+internal object KeepPlayingWhenBackgroundedFingerprint : Fingerprint(
+    classFingerprint = RestorePlayingWhenBackgroundedFingerprint,
+    returnType = "V",
+    parameters = listOf("Z"),
+    filters = listOf(
+        methodCall(
+            definingClass = {
+                RestorePlayingWhenBackgroundedFingerprint.instructionMatches.last().instruction.fieldRef!!.declaredClass!!.descriptor
+            },
+            parameters = listOf(),
+            returnType = "V"
+        )
+    )
+)
+
+/**
+ * The app returns to the foreground. The last call resumes the video if it was playing
+ * when the app went to the background, and the first one after a configuration change.
+ * 21.51+, older versions read the foreground playback flag first.
+ */
+@RequireAppVersion(minVersion = "21.51.000")
+internal object ResumePlayingWhenForegroundedFingerprint : Fingerprint(
+    classFingerprint = RestorePlayingWhenBackgroundedFingerprint,
+    returnType = "V",
+    parameters = listOf("Z"),
+    filters = listOf(
+        methodCall(smali = "Ljava/util/concurrent/Executor;->execute(Ljava/lang/Runnable;)V"),
+        opcode(Opcode.GOTO, location = MatchAfterImmediately()),
+        // If a video is loaded.
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        // NexAlloy: identify the resume task dispatched on this branch.
+        methodCall(opcode = Opcode.INVOKE_DIRECT, name = "<init>"),
+        methodCall(smali = "Ljava/util/concurrent/Executor;->execute(Ljava/lang/Runnable;)V")
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.51.000")
+internal val keepPlayingStateMethod = findMethodDirect {
+    KeepPlayingWhenBackgroundedFingerprint.instructionMatches.first().instruction.methodRef!!
+}
+
+// The resume task consumes and clears the same field that was restored from the bundle.
+@RequireAppVersion(minVersion = "21.51.000")
+internal object ConsumePlayingStateFingerprint : Fingerprint(
+    definingClass = { RestorePlayingWhenBackgroundedFingerprint.instructionMatches.last().instruction.fieldRef!!.declaredClass!!.descriptor },
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_BOOLEAN,
+            reference = { RestorePlayingWhenBackgroundedFingerprint.instructionMatches.last().instruction.fieldRef!! }
+        ),
+        fieldAccess(
+            opcode = Opcode.IPUT_BOOLEAN,
+            reference = { RestorePlayingWhenBackgroundedFingerprint.instructionMatches.last().instruction.fieldRef!! }
+        )
+    )
+)
+
+@RequireAppVersion(minVersion = "21.51.000")
+internal object ResumePlaybackTaskFingerprint : Fingerprint(
+    definingClass = { ResumePlayingWhenForegroundedFingerprint.instructionMatches[3].instruction.methodRef!!.declaredClass!!.descriptor },
+    name = "run",
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(methodCall(reference = { ConsumePlayingStateFingerprint() }))
+)

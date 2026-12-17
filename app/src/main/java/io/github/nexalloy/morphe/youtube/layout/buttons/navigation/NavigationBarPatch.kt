@@ -1,6 +1,7 @@
 package io.github.nexalloy.morphe.youtube.layout.buttons.navigation
 
 import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
@@ -36,9 +37,9 @@ import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCrea
 import io.github.nexalloy.morphe.youtube.misc.contexthook.Endpoint
 import io.github.nexalloy.morphe.youtube.misc.contexthook.addOSNameHook
 import io.github.nexalloy.morphe.youtube.misc.contexthook.clientContextHookPatch
-import io.github.nexalloy.morphe.youtube.misc.fix.padding.SearchResultsListBottomPaddingFingerprint
-import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsListSetPaddingMethod
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsListBottomPaddingFingerprint
+import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsSetPadding
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBottomBarContainerHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHook
@@ -50,6 +51,7 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_20_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_45_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -219,6 +221,19 @@ val NavigationBar = patch(
 
     // Transparent and opaque styles omit the blur, which can crash Android 12 and 13.
     if (Build.VERSION.SDK_INT >= 29) {
+        // 21.45+ can reuse a recording until the layout changes. Refresh it when the bar slides
+        // or, on Android 12 and 13, when the views under the bar change.
+        if (is_21_45_or_greater) {
+            val recorded = ::navigationBarBlurRecordedField.field
+            NavigationBarBlurDrawFingerprint.hookMethod {
+                before {
+                    val blur = it.thisObject as Drawable
+                    if (!NavigationBarPatch.useRecordedNavigationBarBlur(blur, recorded.getBoolean(blur))) {
+                        recorded.setBoolean(blur, false)
+                    }
+                }
+            }
+        }
         val canvases = listOf(
             Canvas::class.java,
             Class.forName("android.graphics.RecordingCanvas")
@@ -281,7 +296,7 @@ val NavigationBar = patch(
     // is refreshed in between, as when coming back from the Shorts player, it's set to clip to
     // its padding again, so the bottom padding is left as an empty band between the feed and
     // the navigation bar. The list is set to draw into its padding again with the padding.
-    SearchResultsListBottomPaddingFingerprint.hookMethod(scopedHook(::searchResultsListSetPaddingMethod.method) {
+    searchResultsListBottomPaddingFingerprint().hookMethod(scopedHook(searchResultsSetPadding().method) {
         after {
             if (innerDepth == 0 && NavigationBarPatch.isTranslucentNavigationBarBackgroundForced()) {
                 (it.thisObject as ViewGroup).clipToPadding = false
@@ -362,8 +377,10 @@ val NavigationBar = patch(
             ))
         }
         if (is_21_23_or_greater) {
-            AutoHideNavigationBarOnDismissMiniplayerFingerprint.hookMethod {
-                before { if (NavigationBarPatch.disableAutoHidingNavigationBar()) it.result = null }
+            ::autoHideNavigationBarOnDismissMiniplayerMethods.dexMethodList.forEach { method ->
+                method.hookMethod {
+                    before { if (NavigationBarPatch.disableAutoHidingNavigationBar()) it.result = null }
+                }
             }
         }
     }
