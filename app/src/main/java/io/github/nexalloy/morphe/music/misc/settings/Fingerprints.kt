@@ -3,7 +3,7 @@ package io.github.nexalloy.morphe.music.misc.settings
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
-import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceFragmentCompatClass
+import io.github.nexalloy.morphe.shared.misc.settings.PreferenceFragmentCompatClass
 import org.luckypray.dexkit.query.enums.StringMatchType
 
 val PreferenceFragmentCompat_setPreferencesFromResource = findMethodDirect {

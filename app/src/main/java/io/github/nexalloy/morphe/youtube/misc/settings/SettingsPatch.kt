@@ -15,6 +15,7 @@ import io.github.nexalloy.R
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.invokeOriginalMethod
 import io.github.nexalloy.morphe.shared.misc.initialization.initializationPatch
+import io.github.nexalloy.morphe.shared.misc.settings.AddPreferencesFromResourceFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
@@ -48,7 +49,7 @@ val SettingsHook = patch(
         initializationPatch()
     )
 
-    ::PreferenceFragmentCompat_addPreferencesFromResource.hookMethod {
+    AddPreferencesFromResourceFingerprint.hookMethod {
         val settings_fragment = ResourceUtils.getXmlIdentifier("settings_fragment")
         val settings_fragment_cairo = ResourceUtils.getXmlIdentifier("settings_fragment_cairo")
         before { param ->
@@ -308,6 +309,7 @@ object PreferenceScreen : BasePreferenceScreen(
         categorySorting = Sorting.BY_TITLE
     )
 
+    val PLAYER_BACKGROUND = PLAYER.Category(key = "morphe_player_background_category")
     val PLAYER_COMPONENTS = PLAYER.Category(key = "morphe_player_components_category")
 
     val FEED_VIDEO_MENU = FEED.Category(key = "morphe_feed_video_menu_category")

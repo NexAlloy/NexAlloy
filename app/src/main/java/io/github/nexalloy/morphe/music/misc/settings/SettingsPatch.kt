@@ -13,19 +13,19 @@ import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.R
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.music.shared.MusicActivityOnCreateFingerprint
+import io.github.nexalloy.morphe.shared.misc.settings.AddPreferencesFromResourceFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.settings.preferences
-import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceFragmentCompat_addPreferencesFromResource
 import io.github.nexalloy.patch
 
 val SettingsHook = patch(
     description = "Adds settings for Morphe to YouTube Music.",
 ) {
-    val addPreferencesFromResource = ::PreferenceFragmentCompat_addPreferencesFromResource.method
+    val addPreferencesFromResource = AddPreferencesFromResourceFingerprint.method
 
     ::PreferenceFragmentCompat_setPreferencesFromResource.hookMethod {
         before {

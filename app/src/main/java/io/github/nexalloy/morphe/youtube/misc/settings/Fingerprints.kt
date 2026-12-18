@@ -15,33 +15,6 @@ import io.github.nexalloy.morphe.string
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.query.enums.StringMatchType
 
-val PreferenceFragmentCompatClass = findClassDirect {
-    findClass {
-        matcher {
-            usingStrings(
-                "Could not create RecyclerView",
-                "Content has view with id attribute 'android.R.id.list_container' that is not a ViewGroup class",
-                "androidx.preference.PreferenceFragmentCompat.PREFERENCE_ROOT"
-            )
-        }
-    }.single()
-}
-
-val PreferenceFragmentCompat_addPreferencesFromResource = findMethodDirect {
-    PreferenceFragmentCompatClass().let { preferenceFragmentCompat ->
-        preferenceFragmentCompat.findMethod {
-            matcher {
-                returnType = "void"
-                paramTypes("int")
-            }
-        }.singleOrNull() ?: preferenceFragmentCompat.findMethod {
-            matcher {
-                name = "addPreferencesFromResource"
-            }
-        }.single()
-    }
-}
-
 val licenseActivityClass = findClassDirect {
     findClass {
         matcher {
