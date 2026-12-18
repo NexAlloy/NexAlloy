@@ -68,7 +68,8 @@
 ### YouTube Music
 - Remove music video ads
 - Remove background playback restrictions
-- Use the in-app or external downloader and show downloaded songs in menus
+- Use the in-app or external downloader, choose download quality, show downloaded songs in menus, and export saved songs and videos
+- Automatically download frequently played songs and manage them with Smart downloads
 - Hide upgrade button
 - Hide 'Get Music Premium' label
 - Enable exclusive audio playback

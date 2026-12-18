@@ -1,7 +1,6 @@
 package io.github.nexalloy.morphe.shared.misc.proto
 
 import io.github.nexalloy.RequireAppVersion
-import io.github.nexalloy.SkipTest
 import io.github.nexalloy.TargetApp
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
@@ -76,7 +75,6 @@ internal object ElementConverterFingerprint : Fingerprint(
     filters = listOf(methodCall(returnType = "[B"), methodCall(reference = { RenderNextEnablementCheckFingerprint() }))
 )
 
-@SkipTest
 internal object ProtobufClassParseByteArrayFingerprint : Fingerprint(
     name = "parseFrom",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),

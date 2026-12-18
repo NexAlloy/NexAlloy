@@ -137,6 +137,7 @@ object PreferenceScreen : BasePreferenceScreen(rootScreenLayout = "@layout/morph
     // Groups and the screens of a group are shown in the order they are declared.
     // If no preferences are added to a screen, the screen will not be added to the settings.
     private val CONTENT = Group("morphe_settings_group_content")
+    private val PLAYBACK = Group("morphe_settings_group_playback")
     private val APP = Group("morphe_settings_group_app")
     val MISCELLANEOUS = Group("morphe_settings_group_miscellaneous", titleKey = "morphe_misc_screen_title")
 
@@ -152,6 +153,11 @@ object PreferenceScreen : BasePreferenceScreen(rootScreenLayout = "@layout/morph
         appIconBold = "@drawable/yt_outline_experimental_download_vd_theme_24",
         sorting = Sorting.UNSORTED,
         group = CONTENT
+    )
+    val PLAYER = rootScreen(
+        key = "morphe_player_screen",
+        icon = "player",
+        group = PLAYBACK
     )
     val GENERAL = rootScreen(
         key = "morphe_general_screen",
