@@ -11,6 +11,7 @@ import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.string
+import io.github.nexalloy.morphe.youtube.shared.LayoutConstructorFingerprint
 import org.luckypray.dexkit.result.FieldUsingType
 
 object PlayerTypeFingerprint : Fingerprint(
@@ -83,3 +84,14 @@ val videoStateParameterField = findFieldDirect {
         }.field
     }
 }
+
+/**
+ * Hands the controls state ([ControlsStateToStringFingerprint]) to the controls overlay,
+ * which passes it on to the play and pause button ([PlayPauseButtonControlsStateFingerprint]).
+ * The button gets it only after the controls are shown for the first time.
+ */
+internal object ControlsOverlayControlsStateFingerprint : Fingerprint(
+    classFingerprint = LayoutConstructorFingerprint,
+    returnType = "V",
+    parameters = { listOf(ControlsStateToStringFingerprint().declaredClass!!.descriptor) }
+)

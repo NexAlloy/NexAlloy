@@ -8,13 +8,16 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
+import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.StringComparisonType
+import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.string
 
 internal const val CLIENT_INFO_CLASS =
@@ -30,6 +33,29 @@ internal object VideoStreamingDataToStringFingerprint : Fingerprint(
     filters = listOf(string("VideoStreamingData(itags="))
 )
 
+internal object ActionBarSearchResultsFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Landroid/view/View;",
+    filters = listOf(
+        resourceLiteral(ResourceType.LAYOUT, "action_bar_search_results_view_mic"),
+        methodCall(smali = "Landroid/view/View;->setLayoutDirection(I)V"),
+        resourceLiteral(ResourceType.ID, "search_query"),
+        checkCast(
+            type = "Landroid/widget/TextView;",
+            location = MatchAfterWithin(5)
+        )
+    )
+)
+
+internal object BackgroundPlaybackManagerShortsFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "Z",
+    parameters = listOf("L"),
+    filters = listOf(
+        literal(151635310),
+        opcode(Opcode.IGET_BOOLEAN, location = MatchAfterWithin(8)),
+    )
+)
 
 internal object BuildClientContextBodyConstructorFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
@@ -93,6 +119,10 @@ internal object SeekbarFingerprint : Fingerprint(
     )
 )
 
+/**
+ * Returns the playback speed menu fragment, which is looked up by its tag.
+ * Other menu fragments have the same method.
+ */
 internal object PlaybackSpeedOnItemClickParentFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "L",
@@ -292,3 +322,14 @@ val playbackStartVideoIdMethod = findMethodDirect {
 val regularVideoPlaybackStartDescriptorGetter = findMethodDirect {
     VideoPlaybackIntentFingerprint.instructionMatches.first().instruction.methodRef!!
 }
+
+internal object LayoutConstructorFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    filters = listOf(
+        literal(159962),
+        resourceLiteral(ResourceType.ID, "player_control_previous_button_touch_area"),
+        resourceLiteral(ResourceType.ID, "player_control_next_button_touch_area"),
+        methodCall(parameters = listOf("Landroid/view/View;", "I"))
+    )
+)

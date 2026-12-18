@@ -32,6 +32,7 @@ val playerOverlayButtonsHook = patch {
 
     initializeButtonList.add(PlayerOverlayButton::initializeButton)
 
-    // TODO Addon
+    // Buttons of add-on patch bundles, which cannot add a button of their own.
+    // TODO: Register the listener when the add-on manager is available.
     // initializeButtonList.add(AddOnApi::initializeButton)
 }

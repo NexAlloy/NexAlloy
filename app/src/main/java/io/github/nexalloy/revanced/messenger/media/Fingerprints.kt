@@ -13,8 +13,6 @@ private const val OP_IGET_BOOLEAN = 0x55
 private const val OP_SGET_OBJECT = 0x62
 private const val OP_INVOKE_VIRTUAL = 0x6e
 private const val OP_INVOKE_STATIC = 0x71
-private const val OP_CONST_WIDE_16 = 0x16
-private const val OP_CMP_LONG = 0x31
 private const val OP_IGET_WIDE = 0x53
 
 private const val STORY_MENU_TAG = "toolbar_click_menu_button"
@@ -115,22 +113,23 @@ val videoTranscodeFingerprint = findMethodDirect {
     }.single { !Modifier.isStatic(it.modifiers) }
 }
 
-val videoSizeFieldFingerprint = findFieldDirect {
-    val code = videoTranscodeFingerprint().instructions
-    val margin = code.indices.single { i ->
-        code[i].opcode == OP_CONST_WIDE_16 && code[i].literal == 8000L &&
-            (i + 1..minOf(i + 8, code.lastIndex)).any { code[it].opcode == OP_CMP_LONG }
-    }
-    val reads = (margin downTo 0).map { code[it] }.filter { it.opcode == OP_IGET_WIDE }.take(2)
-    val size = reads[1].fieldRef!!
-    check(size.declaredClassName == reads[0].fieldRef!!.declaredClassName && size.typeName == "long")
-    size
-}
-
 val videoMetadataReaderFingerprint = findMethodDirect {
-    val meta = videoSizeFieldFingerprint().declaredClassName
     videoTranscodeFingerprint().invokes.single {
-        Modifier.isStatic(it.modifiers) && it.returnTypeName == meta &&
+        Modifier.isStatic(it.modifiers) &&
             it.paramTypeNames == listOf("android.content.Context", "android.net.Uri", "boolean")
     }
+}
+
+val videoSizeFieldFingerprint = findFieldDirect {
+    val meta = videoMetadataReaderFingerprint().returnTypeName
+    val code = findMethod {
+        matcher {
+            declaredClass(meta)
+            returnType = "org.json.JSONObject"
+            usingEqStrings("fileSizeBytes")
+        }
+    }.single().instructions
+    val key = code.indexOfFirst { it.string == "fileSizeBytes" }
+    code.drop(key + 1).first { it.opcode == OP_IGET_WIDE }.fieldRef!!
+        .also { check(it.declaredClassName == meta && it.typeName == "long") }
 }

@@ -136,7 +136,11 @@ private fun PatchExecutor.hookGalleryPhotoViewer() {
                 if (index !in media.indices) return@before
 
                 val source = referrer.newInstance(post, null, null, clientEvent.readOn(item), null)
-                val route = destination.newInstance(media, index, source, null, null, null, false, false, viewerDefaultMask)
+                val route = if (destination.parameterCount == 10) {
+                    destination.newInstance(media, index, source, null, null, null, false, false, null, viewerDefaultMask)
+                } else {
+                    destination.newInstance(media, index, source, null, null, null, false, false, viewerDefaultMask)
+                }
                 navigate.invoke(navigator.get(param.thisObject), route, false)
                 param.result = null
             }

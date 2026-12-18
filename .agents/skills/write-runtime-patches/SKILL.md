@@ -9,7 +9,11 @@ Apply these conventions to local patches under `app/src/main/java/io/github/nexa
 For a Morphe-derived patch bug or release sync, start with
 [merge-upstream-patches](../merge-upstream-patches/SKILL.md). Consult this skill
 after identifying a change that the existing Xposed hook approach cannot
-reproduce. During a sync, use the merge workflow's
+reproduce. If the proposed fix needs a chain of obfuscated fields or methods
+unique to NexAlloy, weigh its maintenance cost against the user-visible benefit.
+Prefer an existing bridge when it covers the behavior. For a deferred feature,
+follow the [TODO and Preference rules](../merge-upstream-patches/references/patch-porting.md#10-sync-upstream-comments-and-preserve-implementation-locations-and-progress-markers).
+Ask the user early when the tradeoff is unclear. During a sync, use the merge workflow's
 [verification scope](../merge-upstream-patches/SKILL.md#4-verify).
 
 Read [DEVELOPMENT.md](../../../DEVELOPMENT.md) for the repository's APIs and
@@ -31,6 +35,18 @@ call, since that can cause re-entry. For a single call site inside an outer meth
 use `scopedHook` and restrict the receiver when the target has other uses in that
 scope. Preserve meaningful null and exception behavior.
 
+- Distinguish hook installation from execution. Put app-triggered work inside
+  `before` or `after`. A scoped hook observes inner calls on the same thread
+  while the outer method runs. Resolve the concrete implementation of an
+  interface call and check for other calls in that scope.
+- Trace the final instruction order when upstream prepends calls. Run callbacks
+  in that order and feed each replacement into the next callback.
+- In `after`, check `hasThrowable()` before casting a result. Preserve nulls and
+  the host's array component type when adapting extension objects.
+- Prefer a private copy of host data. If conversion requires temporarily changing
+  shared storage, check concurrent access and restore the original in `finally`.
+  For fixed-size batches, verify partial batches, early returns and exceptions.
+
 ## Keep matching declarative
 
 - Prefer `Fingerprint`, `methodCall`, `fieldAccess`, and instruction locations over
@@ -38,10 +54,9 @@ scope. Preserve meaningful null and exception behavior.
   and `classRef` from `instructionMatches`.
 - Modify the existing fingerprint directly when a small adaptation is sufficient.
   Mark local deviations with a short `// NexAlloy: ...` comment explaining why.
-- When old and new structures differ substantially, split them into separate
-  fingerprints. Append `Legacy` to the older fingerprint's name and select the
-  branch through the existing `VersionCheck` flags. Declare the patch's dependency
-  on `VersionCheck` before reading those flags.
+- Preserve upstream fingerprint names and explicit version branches. For a
+  local split, use `Legacy` for the older shape when no upstream name exists.
+  Declare the app's version check dependency before reading version flags.
 - Verify the version boundary using APKs immediately below and at or above it.
   Do not infer a cutoff from a gap in available samples. If variants of the same
   version differ, a version flag alone is insufficient; use a focused structural

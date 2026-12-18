@@ -61,6 +61,8 @@ Features marked *(off by default)* can be enabled in the NexAlloy app. Tap an ap
 - Background playback, including for kids videos
 - Hide the navigation bar, labels, or buttons (including the Upgrade button)
 - Play audio without video
+- Download songs in-app or with an external downloader app, with download status
+- Smart downloads: automatically download songs you play often and remove them when you stop playing them (turn on in YouTube Music settings)
 - Remove tracking from shared links
 
 </details>

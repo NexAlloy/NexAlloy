@@ -82,10 +82,13 @@ private fun PatchExecutor.registerPaintUnits() {
     }
 
     // Bounds are relative to the view. 20.26 has none, and before 21.09 they are RectF.
+    val getNodeId = PaintUnitGetNodeIdFingerprint.method
     val draw = PaintUnitDrawFingerprint.method
     val bounds = if (is_20_51_or_greater) PaintUnitGetBoundsFingerprint.method else null
     ElementHostsPatch.PAINT_UNIT.register(draw.declaringClass) { unit ->
         object : PaintUnitInterface {
+            override fun patch_getNodeId() = getNodeId.invoke(unit) as Int
+
             override fun patch_getBounds(): Rect? = when (val rect = bounds?.invoke(unit)) {
                 is RectF -> Rect().also(rect::roundOut)
                 else -> rect as? Rect
@@ -182,6 +185,10 @@ private fun PatchExecutor.registerNodeViews() {
 
     // The native processor knows the element from 21.13. Remember it for root views and styled texts.
     if (!is_21_13_or_greater) return
+    val relayout = NodeTreeProcessorRelayoutNodeFingerprint.method
+    ElementHostsPatch.NODE_TREE_PROCESSOR.register(relayout.declaringClass) { processor ->
+        ElementHostsPatch.NodeTreeProcessorInterface { nodeId -> relayout.invoke(processor, nodeId, null) }
+    }
     val setters = ::setMeasuredElements.dexMethodList.toMutableList()
     // 21.28+ also passes the element without a width. 21.17–21.26 have two measured setters.
     if (is_21_28_or_greater) setters.add(NodeTreeProcessorSetElementFingerprint.dexMethod)
@@ -200,7 +207,12 @@ private fun PatchExecutor.registerNodeViews() {
     }
 }
 
-/** Called once a RenderNext root or node view group has laid out its children. */
+/**
+ * Calls the hook with the RenderNext view group, the root view of an element or a node view group in it,
+ * once it has laid out its children.
+ *
+ * @param hook A method that takes a [android.view.ViewGroup] and returns void.
+ */
 internal fun PatchExecutor.hookRenderNextLayout(hook: (ViewGroup) -> Unit) {
     ::paintUnitOwnerLayouts.dexMethodList.forEach { method ->
         method.hookMethod {
@@ -209,7 +221,13 @@ internal fun PatchExecutor.hookRenderNextLayout(hook: (ViewGroup) -> Unit) {
     }
 }
 
-/** Since 20.51 RenderNext view groups dispatch touches themselves, before their children. */
+/**
+ * Calls the hook with the touches of the RenderNext view groups, before they are given to their children.
+ * The view groups dispatch their touches themselves since 20.51. The patch must depend on [renderNextHookPatch].
+ *
+ * @param hook A method that takes the [android.view.ViewGroup] and the [android.view.MotionEvent],
+ *                         and returns if the touch was handled and must not be given to the children.
+ */
 internal fun PatchExecutor.hookRenderNextTouch(hook: (ViewGroup, MotionEvent) -> Boolean) {
     if (!is_20_51_or_greater) return
     ::paintUnitOwnerTouches.dexMethodList.forEach { method ->
@@ -219,7 +237,12 @@ internal fun PatchExecutor.hookRenderNextTouch(hook: (ViewGroup, MotionEvent) ->
     }
 }
 
-/** The native processor supplies the context of the whole element, only from 21.13. */
+/**
+ * Hooks the texts that RenderNext lays out, like [io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString]
+ * does for Litho. The extension method gets the context of the whole element, see
+ * ElementHostsPatch.getRunningProcessorContext(), and is not called for a text without one.
+ * The patch must depend on [renderNextHookPatch].
+ */
 internal fun PatchExecutor.hookRenderNextSpannableString(hook: (ContextInterface, CharSequence) -> CharSequence) {
     if (!is_21_13_or_greater) return
     ::renderNextStyledTexts.dexMethodList.forEach { method ->

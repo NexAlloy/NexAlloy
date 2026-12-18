@@ -20,6 +20,7 @@ import io.github.nexalloy.patch
 internal val feedVideoCardsHookPatch = patch(
     description = "Hooks the video cards of the feeds and finds their video ids.",
 ) {
+    // What is drawn on a thumbnail is hidden while its video plays in the feed.
     // Reads the texts of the cards, drawn by Litho or RenderNext.
     dependsOn(elementProtoParserHookPatch, PlayerTypeHook, VideoInformationPatch, VideoId, renderNextHookPatch)
 

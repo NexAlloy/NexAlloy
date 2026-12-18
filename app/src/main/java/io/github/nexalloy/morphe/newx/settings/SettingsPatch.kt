@@ -69,7 +69,7 @@ internal val PikoSettings = patch(name = "<PikoSettings>") {
 private fun PatchExecutor.addPikoSettingsEntry() {
     val title = ::SettingsTitleConstructor.constructor.newInstance(ComposeSettingsHook.getSettingsTitleResId())
     val icon = ::SettingsIconConstructor.constructor.newInstance(PikoSettingsIcon.getDrawableId())
-    val item = SettingsItemConstructor.constructor
+    val item = ::SettingsItemConstructor.constructor
     val unitType = classLoader.loadClass("kotlin.Unit")
     val unit = unitType.declaredFields.single { it.type == unitType && Modifier.isStatic(it.modifiers) }
         .apply { isAccessible = true }.get(null)
@@ -91,7 +91,11 @@ private fun PatchExecutor.addPikoSettingsEntry() {
         ComposeSettingsHook.getSettingsClickHandler().invoke()
     }
     val destination = SettingsIntentConstructor.constructor.newInstance(ComposeSettingsHook.getSettingsIntent())
-    val row = item.newInstance(title, null, icon, null, false, onClick, destination, null)
+    val row = if (item.parameterCount == 9) {
+        item.newInstance(title, null, icon, null, false, onClick, destination, null, false)
+    } else {
+        item.newInstance(title, null, icon, null, false, onClick, destination, null)
+    }
     val sectionRows = ::SettingsSectionRows.field
     // Append to the root settings section while preserving the stock Additional resources row.
     SettingsMenu.hookMethod {

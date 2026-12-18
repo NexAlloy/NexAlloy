@@ -45,11 +45,13 @@ internal object BrowseIdFingerprint : Fingerprint(
 val browserIdProtoBuilder = findMethodDirect {
     BrowseIdFingerprint.instructionMatches[1].instruction.methodRef!!
 }
+
+/**
+ * Prepares the request of the guide, the response with the buttons of the top bar and of the
+ * navigation bar. The first instruction reads the flag of the startup milestone that the request
+ * waits for. Older app versions have other numbers for the same flags.
+ */
 internal object GuideRequestFingerprint : Fingerprint(
-    custom = {
-        addAnyOf { addUsingNumber(1074004527L) }
-        addAnyOf { addUsingNumber(268698159L) }
-    },
     returnType = "V",
     parameters = listOf(),
     filters = listOf(
@@ -57,6 +59,7 @@ internal object GuideRequestFingerprint : Fingerprint(
             literal(1074004527L),
             literal(268698159L)
         ),
+        // NexAlloy: resolve the accessor to override its result in this request only.
         methodCall(returnType = "I", parameters = listOf("I"), location = MatchAfterWithin(3)),
         anyInstruction(
             literal(1073880817L),

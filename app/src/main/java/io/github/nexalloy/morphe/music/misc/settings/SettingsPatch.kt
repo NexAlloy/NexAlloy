@@ -1,3 +1,10 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches/pull/5751
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
+ */
+
 package io.github.nexalloy.morphe.music.misc.settings
 
 import android.app.Activity
@@ -11,21 +18,32 @@ import app.morphe.extension.shared.settings.autoexport.AutoExportSettings
 import app.morphe.extension.shared.settings.preference.SettingsGroupCategory
 import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.R
+import io.github.nexalloy.atLast
 import io.github.nexalloy.hookMethod
+import io.github.nexalloy.morphe.music.misc.playservice.versionCheckPatch
 import io.github.nexalloy.morphe.music.shared.MusicActivityOnCreateFingerprint
+import io.github.nexalloy.morphe.shared.misc.initialization.initializationPatch
+import io.github.nexalloy.morphe.shared.misc.settings.AddPreferencesFromResourceFingerprint
+import io.github.nexalloy.morphe.shared.misc.settings.SettingsNameHook
 import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.settings.preferences
-import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceFragmentCompat_addPreferencesFromResource
 import io.github.nexalloy.patch
 
 val SettingsHook = patch(
     description = "Adds settings for Morphe to YouTube Music.",
 ) {
-    val addPreferencesFromResource = ::PreferenceFragmentCompat_addPreferencesFromResource.method
+    dependsOn(
+        versionCheckPatch,
+        initializationPatch()
+    )
+
+    val settingsName = SettingsNameHook(this)
+    val addPreferencesFromResource = AddPreferencesFromResourceFingerprint.method
 
     ::PreferenceFragmentCompat_setPreferencesFromResource.hookMethod {
         before {
@@ -35,9 +53,17 @@ val SettingsHook = patch(
             if (!preferencesName.endsWith("settings_headers")) return@before
             addPreferencesFromResource(it.thisObject, R.xml.yt_morphe_settings_music)
             addPreferencesFromResource(it.thisObject, it.args[0])
+            settingsName.apply(it.thisObject)
             it.result = Unit
         }
     }
+
+    PreferenceScreen.MORPHE_SETTINGS.addPreferences(
+        SwitchPreference("morphe_settings_search_bar", summary = true),
+        SwitchPreference("morphe_settings_search_history"),
+        SwitchPreference("morphe_show_menu_icons"),
+        *morpheSettingsPreferences()
+    )
 
     PreferenceScreen.addAboutPreference(PreferenceScreen.MISCELLANEOUS)
 
@@ -50,13 +76,6 @@ val SettingsHook = patch(
         ),
     )
 
-    PreferenceScreen.MORPHE_SETTINGS.addPreferences(
-        SwitchPreference("morphe_settings_search_bar", summary = true),
-        SwitchPreference("morphe_settings_search_history"),
-        SwitchPreference("morphe_show_menu_icons"),
-        *morpheSettingsPreferences()
-    )
-
     val superOnCreateMethod =
         Activity::class.java.getDeclaredMethod("onCreate", Bundle::class.java)
 
@@ -65,6 +84,8 @@ val SettingsHook = patch(
     ::googleApiActivityFingerprint.hookMethod {
         before { param ->
             val activity = param.thisObject as Activity
+            // Set the style for the Morphe settings to follow the style of the music settings,
+            // namely: action bar height, menu item padding and remove horizontal dividers.
             activity.setTheme(ResourceUtils.getStyleIdentifier("@style/Theme.YouTubeMusic"))
             MusicActivityHook.initialize(activity)
             activity.theme.applyStyle(R.style.ListDividerNull, true)
@@ -98,6 +119,14 @@ val SettingsHook = patch(
         }
     }
 
+    ::boldIconsFlagMethod.hookMethod {
+        after {
+            if (!it.hasThrowable() && it.args.atLast(2) == BOLD_ICONS_FEATURE_FLAG) {
+                it.result = MusicActivityHook.useBoldIcons(it.result as Boolean)
+            }
+        }
+    }
+
     // Sections without titles when the menu icons are off, like the YouTube Music settings.
     SettingsGroupCategory.setHideTitleWithoutIcons(true)
 
@@ -108,6 +137,7 @@ object PreferenceScreen : BasePreferenceScreen(rootScreenLayout = "@layout/morph
     // Groups and the screens of a group are shown in the order they are declared.
     // If no preferences are added to a screen, the screen will not be added to the settings.
     private val CONTENT = Group("morphe_settings_group_content")
+    private val PLAYBACK = Group("morphe_settings_group_playback")
     private val APP = Group("morphe_settings_group_app")
     val MISCELLANEOUS = Group("morphe_settings_group_miscellaneous", titleKey = "morphe_misc_screen_title")
 
@@ -115,6 +145,19 @@ object PreferenceScreen : BasePreferenceScreen(rootScreenLayout = "@layout/morph
         key = "morphe_ads_screen",
         icon = "ads",
         group = CONTENT
+    )
+    val DOWNLOADS = rootScreen(
+        key = "morphe_external_downloader_screen",
+        icon = "general",
+        appIcon = "@drawable/yt_outline_download_vd_theme_24",
+        appIconBold = "@drawable/yt_outline_experimental_download_vd_theme_24",
+        sorting = Sorting.UNSORTED,
+        group = CONTENT
+    )
+    val PLAYER = rootScreen(
+        key = "morphe_player_screen",
+        icon = "player",
+        group = PLAYBACK
     )
     val GENERAL = rootScreen(
         key = "morphe_general_screen",
@@ -127,6 +170,11 @@ object PreferenceScreen : BasePreferenceScreen(rootScreenLayout = "@layout/morph
         icon = "navigation",
         group = APP
     )
+    val PRIVACY = rootScreen(
+        key = "morphe_privacy_screen",
+        icon = "privacy",
+        group = APP
+    )
     val MORPHE_SETTINGS = rootScreen(
         key = "morphe_morphe_settings_screen",
         icon = "morphe",
@@ -137,6 +185,27 @@ object PreferenceScreen : BasePreferenceScreen(rootScreenLayout = "@layout/morph
         icon = "advanced",
         titleKey = "morphe_advanced_screen_title",
         group = MISCELLANEOUS
+    )
+
+    val MINIPLAYER = Screen(
+        key = "morphe_music_miniplayer_screen",
+        titleKey = "morphe_miniplayer_screen_title",
+        sorting = Sorting.UNSORTED,
+        parent = PLAYER
+    )
+
+    val MINIPLAYER_GLASS = MINIPLAYER.Category(
+        key = "morphe_music_miniplayer_glass_category",
+        titleKey = "morphe_glass_category_title"
+    )
+
+    val PLAYER_BUTTONS = PLAYER.Category(
+        key = "morphe_music_player_buttons_category",
+        titleKey = "morphe_buttons_category_title"
+    )
+    val PLAYER_PLAYBACK = PLAYER.Category(
+        key = "morphe_music_player_playback_category",
+        titleKey = "morphe_settings_group_playback_title"
     )
 
     override fun commit(preference: BasePreference) {

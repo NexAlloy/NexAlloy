@@ -22,6 +22,10 @@ import io.github.nexalloy.morphe.string
 internal const val STATE_UPDATE_LOOP_MESSAGE =
     "State update loop during layout detected. Most recent attribution: "
 
+/**
+ * Calculates the layout again after a state update. The state updates dispatched while a layout is calculated
+ * are counted, and the 50th is reported as a loop, but the layouts go on.
+ */
 internal object ComponentTreeUpdateStateFingerprint : Fingerprint(
     definingClass = "Lcom/facebook/litho/ComponentTree;",
     returnType = "V",
@@ -41,10 +45,16 @@ internal val stateUpdateLoopMessageMethod = findMethodDirect {
     ComponentTreeUpdateStateFingerprint.instructionMatches.last().instruction.methodRef!!
 }
 
+/**
+ * RecyclerBinder, which lays out the items of the Litho lists.
+ */
 internal object RecyclerBinderFingerprint : Fingerprint(
     strings = listOf("Too many retries -- RecyclerView is stuck in layout. Batch size: "),
 )
 
+/**
+ * Creates the map of the heights of the list items, which the layout threads and the main thread change.
+ */
 internal object RecyclerBinderConstructorFingerprint : Fingerprint(
     classFingerprint = RecyclerBinderFingerprint,
     name = "<init>",
@@ -64,6 +74,10 @@ internal val recyclerItemHeightsField = findFieldDirect {
     RecyclerBinderConstructorFingerprint.instructionMatches.last().instruction.fieldRef!!
 }
 
+/**
+ * Called when a list item is measured, on a layout thread or the main thread. Puts the height of the item
+ * in the map of the heights of the list items, unless the map already has another height of the item.
+ */
 internal object ItemMeasureListenerFingerprint : Fingerprint(
     returnType = "V",
     filters = listOf(

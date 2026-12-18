@@ -527,3 +527,31 @@ internal val textPaintUnitDraw = findMethodDirect {
         it.name == draw.name && it.parameters == draw.parameters && !Modifier.isAbstract(it.modifiers)
     }
 }
+
+/**
+ * The id of the node that a RenderNext paint unit draws.
+ */
+@AllowAbstract
+internal object PaintUnitGetNodeIdFingerprint : Fingerprint(
+    definingClass = PAINT_UNIT_CLASS,
+    returnType = "I",
+    parameters = listOf()
+)
+
+/**
+ * Measures a RenderNext node again, and resizes its element if the size changed.
+ */
+@RequireAppVersion(minVersion = "21.13.000")
+internal object NodeTreeProcessorRelayoutNodeFingerprint : Fingerprint(
+    definingClass = NODE_TREE_PROCESSOR_CLASS,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("I", "Ljava/lang/Object;"),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            definingClass = "this",
+            name = "jniRelayout"
+        )
+    )
+)

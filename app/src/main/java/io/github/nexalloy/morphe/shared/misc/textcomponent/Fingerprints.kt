@@ -12,13 +12,11 @@ import io.github.nexalloy.morphe.newInstance
 import io.github.nexalloy.morphe.shared.misc.litho.context.ConversionContextToStringFingerprint
 import io.github.nexalloy.morphe.string
 
-@TargetApp("youtube")
 internal object TextComponentConstructorFingerprint : Fingerprint(
     name = "<init>",
     filters = listOf(string("TextComponent"))
 )
 
-@TargetApp("youtube")
 internal object TextComponentLookupFingerprint : Fingerprint(
     classFingerprint = TextComponentConstructorFingerprint,
     accessFlags = listOf(AccessFlags.PROTECTED, AccessFlags.FINAL),
@@ -27,7 +25,6 @@ internal object TextComponentLookupFingerprint : Fingerprint(
     filters = listOf(string("…"))
 )
 
-@TargetApp("youtube")
 internal object TextComponentDataFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
     parameters = listOf("L", "L"),
@@ -66,7 +63,6 @@ val lithoTextConversionContextField = findFieldDirect {
     LithoSpannableStringCreationFingerprint().declaredClass!!.fields.single { it.type == contextClass }
 }
 
-@get:TargetApp("youtube")
 val textComponentTextField = findFieldDirect {
     val match = TextComponentLookupFingerprint.match()
     val dataClass = TextComponentDataFingerprint().declaredClass!!

@@ -50,6 +50,9 @@ internal object MiniAppOpenYtContentCommandEndpointFingerprint : Fingerprint(
     }
 )
 
+/**
+ * The parameter is the app watch descriptor of [AppWatchDescriptorToStringFingerprint].
+ */
 internal object BackButtonFinishActivityOnNewVideoIntentFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",

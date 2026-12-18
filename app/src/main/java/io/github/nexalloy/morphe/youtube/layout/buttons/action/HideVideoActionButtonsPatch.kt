@@ -1,9 +1,15 @@
 package io.github.nexalloy.morphe.youtube.layout.buttons.action
 
+import android.view.View
+import android.view.ViewGroup
+import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
+import app.morphe.extension.shared.settings.preference.SeekBarPreference
+import app.morphe.extension.youtube.patches.QuickActionsMarginPatch
 import app.morphe.extension.youtube.patches.components.QuickActionButtonsFilter
 import app.morphe.extension.youtube.patches.components.VideoActionButtonsFilter
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
+import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -12,6 +18,7 @@ import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
+import io.github.nexalloy.scopedHook
 
 val HideVideoActionButtons = patch(
     name = "Hide video action buttons",
@@ -22,6 +29,17 @@ val HideVideoActionButtons = patch(
         elementProtoParserHookPatch,
         restoreOldVideoActionBarPatch
     )
+
+    // Inject a configurable top margin into the quick actions container view.
+    val quickActions = getIdIdentifier("quick_actions_element_container")
+    val findViewById = View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType)
+    QuickActionsElementSyntheticFingerprint.hookMethod(scopedHook(findViewById) {
+        after {
+            if (innerDepth == 0 && it.args[0] == quickActions) {
+                QuickActionsMarginPatch.setQuickActionsMargin(it.result as? ViewGroup ?: return@after)
+            }
+        }
+    })
 
     PreferenceScreen.PLAYER.addPreferences(
         PreferenceScreenPreference(
@@ -60,10 +78,11 @@ val HideVideoActionButtons = patch(
                 PreferenceCategory(
                     titleKey = "morphe_fullscreen_buttons",
                     preferences = setOf(
-//                        NonInteractivePreference(
-//                            key = "morphe_quick_actions_top_margin",
-//                            tag = "app.morphe.extension.shared.settings.preference.SeekBarPreference"
-//                        ),
+                        NonInteractivePreference(
+                            key = "morphe_quick_actions_top_margin",
+                            tag = SeekBarPreference::class.java,
+                            selectable = true
+                        ),
                         SwitchPreference("morphe_hide_quick_actions", titleKey = "morphe_hide_action_bar_title"),
                         SwitchPreference("morphe_hide_quick_actions_ask_button", titleKey = "morphe_hide_ask_button_title"),
                         SwitchPreference("morphe_hide_quick_actions_comments_button", titleKey = "morphe_hide_comments_button_title"),

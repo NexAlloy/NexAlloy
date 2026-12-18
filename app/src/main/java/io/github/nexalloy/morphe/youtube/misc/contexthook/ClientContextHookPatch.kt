@@ -51,13 +51,13 @@ val clientContextHookPatch = patch(
 
     clientVersionFieldRef = ::clientVersionField.field
     osNameFieldRef = ::osNameField.field
-//    clientFormFactorFieldRef = ::clientFormFactorField.field
 
     Endpoint.entries.forEach { endpoint ->
         endpoint.matchers.forEach { matcher ->
             matcher().forEach { method ->
                 method.hookMethod {
                     after {
+                        if (it.hasThrowable() || endpoint.hooks.isEmpty()) return@after
                         val clientInfo = it.thisObject
                             .let { messageLiteBuilderMethod(it) }
                             .let { messageLiteBuilderField.get(it) }
@@ -76,9 +76,9 @@ val clientContextHookPatch = patch(
 
 lateinit var clientVersionFieldRef: Field
 lateinit var osNameFieldRef: Field
-//lateinit var clientFormFactorFieldRef: Field
 
-// TODO addClientFormFactorHook
+// TODO: Add form factor hooks, including the per-page browse ID, with ChangeFormFactorPatch.
+// TODO: Copy the shared user info before changing its incognito flag for Shorts requests.
 
 fun addClientVersionHook(endPoint: Endpoint, hook: (String?) -> String) {
     endPoint.hooks.add { clientInfo ->

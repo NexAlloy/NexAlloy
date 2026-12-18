@@ -16,6 +16,7 @@ import io.github.nexalloy.morphe.shared.layout.theme.lithoColorHookPatch
 import io.github.nexalloy.morphe.shared.layout.theme.lithoColorOverrideHook
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_21_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -28,11 +29,18 @@ val seekbarColorPatch = patch(
 
     setExtensionIsPatchIncluded(SeekbarColorPatch::class.java)
 
+    // TODO: Override the player, Shorts and clicked seekbar colors when porting the custom theme.
+    lithoColorOverrideHook(SeekbarColorPatch::getLithoColor)
+
+    if (is_21_21_or_greater) {
+        insertLiteralOverride(45787913L, false)
+    }
+
     // Some videos have their own seekbar style, which replaces the handle with an image
     // and ignores the color of the player seekbar. The flag shows the style and draws its image.
     insertLiteralOverride(45681792L, false)
 
-    lithoColorOverrideHook(SeekbarColorPatch::getLithoColor)
+    // TODO: Apply custom colors to both layouts of the seekbar handle.
 
     // If hiding feed seekbar thumbnails, then turn off the gradient of the
     // watch history menu items. They use the same gradient as the player,

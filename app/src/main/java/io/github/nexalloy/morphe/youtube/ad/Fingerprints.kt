@@ -127,6 +127,14 @@ val playerOverlayTimelyShelvesLayout = findFieldDirect {
     PlayerOverlayTimelyShelvesFingerprint.instructionMatches[1].instruction.fieldRef!!
 }
 
+internal object MiniplayerPaidPromotionLabelFingerprint : Fingerprint(
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "modern_miniplayer_subtitle_text"),
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, name = "findViewById", location = MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately())
+    )
+)
+
 internal object LoadVideoAdsFingerprint : Fingerprint(
     strings = listOf(
         "TriggerBundle doesn't have the required metadata specified by the trigger ",

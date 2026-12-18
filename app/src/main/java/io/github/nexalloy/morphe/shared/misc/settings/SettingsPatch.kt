@@ -12,8 +12,9 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractiveP
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 
-/** Shared preferences for the new settings indicator, import and export, and language. */
+/** Shared preferences for the settings name, new settings indicator, import and export, and language. */
 internal fun morpheSettingsPreferences() = arrayOf<BasePreference>(
+    customSettingsNamePreference(),
     noTitleUnsortedPreferenceCategory(
         NonInteractivePreference(
             key = "morphe_settings_new_indicator_days",

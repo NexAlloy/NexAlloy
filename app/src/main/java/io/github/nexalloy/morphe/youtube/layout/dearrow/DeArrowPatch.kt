@@ -1,5 +1,8 @@
 package io.github.nexalloy.morphe.youtube.layout.dearrow
 
+import android.graphics.drawable.Drawable
+import android.text.Layout
+import android.view.MotionEvent
 import android.view.View
 import app.morphe.extension.youtube.patches.dearrow.DeArrowPatch
 import app.morphe.extension.youtube.patches.dearrow.DeArrowTitleIcon
@@ -29,6 +32,8 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScree
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.screenInfoPreferenceCategory
+import io.github.nexalloy.morphe.shared.misc.settings.preference.switchesDialogPreference
+import io.github.nexalloy.morphe.youtube.interaction.posttranslate.postDrawableLayoutField
 import io.github.nexalloy.morphe.youtube.layout.originaltitles.videoTitlesHookPatch
 import io.github.nexalloy.morphe.youtube.misc.imageurlhook.addImageUrlErrorCallbackHook
 import io.github.nexalloy.morphe.youtube.misc.imageurlhook.addImageUrlHook
@@ -75,12 +80,18 @@ val deArrowPatch = patch(
             titleKey = "morphe_dearrow_titles_title",
             sorting = Sorting.UNSORTED,
             preferences = setOf(
-                SwitchPreference("morphe_dearrow_titles_home"),
-                SwitchPreference("morphe_dearrow_titles_subscription"),
-                SwitchPreference("morphe_dearrow_titles_library"),
-                SwitchPreference("morphe_dearrow_titles_player"),
-                SwitchPreference("morphe_dearrow_titles_search"),
+                switchesDialogPreference(
+                    key = "morphe_dearrow_titles_where",
+                    preferences = setOf(
+                        SwitchPreference("morphe_dearrow_titles_home"),
+                        SwitchPreference("morphe_dearrow_titles_subscription"),
+                        SwitchPreference("morphe_dearrow_titles_library"),
+                        SwitchPreference("morphe_dearrow_titles_player"),
+                        SwitchPreference("morphe_dearrow_titles_search"),
+                    )
+                ),
                 SwitchPreference("morphe_dearrow_titles_icon", summary = true),
+                SwitchPreference("morphe_dearrow_clean_up_titles", summary = true),
                 SwitchPreference("morphe_dearrow_vote_button", summary = true,
                     tag = DeArrowVoteButtonSwitchPreference::class.java),
                 SwitchPreference("morphe_dearrow_casual_mode", summary = true),
@@ -183,6 +194,22 @@ val deArrowPatch = patch(
     }
 
     if (is_21_12_or_greater) registerPaintUnitReload()
+
+    // Litho texts handle touches only inside the bounds of the text, so a touch just above or before
+    // the DeArrow icon of a title opens the video. Touches around the icon are moved onto the icon.
+    val layoutField = ::postDrawableLayoutField.field
+    listOf(
+        LithoTextDrawableShouldHandleTouchEventFingerprint,
+        LithoTextDrawableOnTouchEventFingerprint
+    ).forEach { fingerprint ->
+        fingerprint.hookMethod {
+            before {
+                it.args[0] = DeArrowTitleIcon.iconTouchEvent(
+                    it.thisObject as Drawable, it.args[0] as MotionEvent, layoutField.get(it.thisObject) as Layout?
+                )
+            }
+        }
+    }
 
     // RenderNext draws its texts as paint units and handles touches itself,
     // so taps of the DeArrow icon are detected in its view groups instead.
