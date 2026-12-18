@@ -32,6 +32,15 @@ internal object VideoStreamingDataToStringFingerprint : Fingerprint(
     filters = listOf(string("VideoStreamingData(itags="))
 )
 
+internal object BackgroundPlaybackManagerShortsFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "Z",
+    parameters = listOf("L"),
+    filters = listOf(
+        literal(151635310),
+        opcode(Opcode.IGET_BOOLEAN, location = MatchAfterWithin(8)),
+    )
+)
 
 internal object BuildClientContextBodyConstructorFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
