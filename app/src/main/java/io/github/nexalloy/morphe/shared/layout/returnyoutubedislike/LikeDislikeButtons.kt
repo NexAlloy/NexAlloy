@@ -46,22 +46,17 @@ internal fun PatchExecutor.hookVoteRequests(sendVote: (String, String) -> Unit) 
     val presenceField = ::votePayloadPresenceField.field
     LikeEndpointParserFingerprint.hookMethod(scopedHook(::votePayloadUnpackMethod.method) {
         after {
+            if (it.hasThrowable()) return@after
             val payload = it.result ?: return@after
             if (targetField.declaringClass.isInstance(payload) && presenceField.getInt(payload) and 2 != 0) {
-                outerParam.setObjectExtra("rydVoteTarget", targetField.get(payload))
+                val target = targetField.get(payload) ?: return@after
+                sendVote(
+                    endpointField.get(outerParam.thisObject) as String,
+                    videoIdField.get(target) as String
+                )
             }
         }
     })
-    LikeEndpointParserFingerprint.hookMethod {
-        after {
-            if (it.hasThrowable()) return@after
-            val target = it.getObjectExtra("rydVoteTarget") ?: return@after
-            sendVote(
-                endpointField.get(it.thisObject) as String,
-                videoIdField.get(target) as String
-            )
-        }
-    }
 }
 
 /**

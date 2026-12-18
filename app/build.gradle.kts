@@ -418,6 +418,17 @@ abstract class CopyResourcesTask @Inject constructor() : DefaultTask() {
             "speed/drawable" to null,
         )
 
+        // Android resource file names cannot contain dots or hyphens. ResourceUtils falls back
+        // to the sanitized name when loading resources from the Xposed module package.
+        val spoofRawDir = File(baseDir, "spoof/raw")
+        val rawOutputDir = File(outputDir, "raw").apply { mkdirs() }
+        for (source in spoofRawDir.listFiles().orEmpty()) {
+            if (!source.isFile) continue
+            val name = source.nameWithoutExtension.replace('-', '_').replace('.', '_')
+            val extension = source.extension.takeIf { it.isNotEmpty() }?.let { ".$it" }.orEmpty()
+            source.copyTo(File(rawOutputDir, name + extension), overwrite = true)
+        }
+
         for ((resourcePath, excludes) in resourcePaths) {
             val dir = resourcePath.substringAfter('/')
             val sourceDir = File(baseDir, resourcePath)
