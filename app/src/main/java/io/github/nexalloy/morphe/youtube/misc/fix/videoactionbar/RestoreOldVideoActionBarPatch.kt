@@ -5,6 +5,8 @@ import app.morphe.extension.youtube.patches.RestoreOldVideoActionBarPatch
 import app.morphe.extension.youtube.patches.RestoreOldVideoActionBarPatch.ConfigInfoInterface
 import app.morphe.extension.youtube.patches.RestoreOldVideoActionBarPatch.RequestInterface
 import io.github.nexalloy.callMethod
+import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.request.buildRequestPatch
 import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest
@@ -12,8 +14,6 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
-import io.github.nexalloy.morphe.youtube.interaction.downloads.GeneratedRegistryFingerprint
-import io.github.nexalloy.morphe.youtube.interaction.downloads.ProtobufClassParseByteArrayWithRegistryFingerprint
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_39_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch

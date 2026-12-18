@@ -20,7 +20,11 @@ import io.github.nexalloy.callMethod
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.downloads.FormatStreamProxy
+import io.github.nexalloy.morphe.shared.misc.downloads.ResolveCommandFingerprint
 import io.github.nexalloy.morphe.shared.misc.downloads.formatStreamInterfacePatch
+import io.github.nexalloy.morphe.shared.misc.downloads.offlineCommandDefaultInstance
+import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.request.buildRequestPatch
 import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest

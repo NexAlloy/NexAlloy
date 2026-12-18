@@ -3,8 +3,8 @@ package io.github.nexalloy.morphe.youtube.misc.commandrouter
 import android.app.Activity
 import app.morphe.extension.youtube.patches.CommandRouterPatch
 import io.github.nexalloy.createProxy
-import io.github.nexalloy.morphe.youtube.interaction.downloads.GeneratedRegistryFingerprint
-import io.github.nexalloy.morphe.youtube.interaction.downloads.ProtobufClassParseByteArrayWithRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
 import io.github.nexalloy.patch
 
 /**

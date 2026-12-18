@@ -29,6 +29,7 @@ import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.settings.preferences
 import io.github.nexalloy.patch
@@ -142,6 +143,14 @@ object PreferenceScreen : BasePreferenceScreen(rootScreenLayout = "@layout/morph
     val ADS = rootScreen(
         key = "morphe_ads_screen",
         icon = "ads",
+        group = CONTENT
+    )
+    val DOWNLOADS = rootScreen(
+        key = "morphe_external_downloader_screen",
+        icon = "general",
+        appIcon = "@drawable/yt_outline_download_vd_theme_24",
+        appIconBold = "@drawable/yt_outline_experimental_download_vd_theme_24",
+        sorting = Sorting.UNSORTED,
         group = CONTENT
     )
     val GENERAL = rootScreen(

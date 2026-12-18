@@ -2,6 +2,7 @@ package io.github.nexalloy.morphe.music
 
 import io.github.nexalloy.ExtensionResourceHook
 import io.github.nexalloy.morphe.music.ad.hideAdsPatch
+import io.github.nexalloy.morphe.music.interaction.downloads.downloadsPatch
 import io.github.nexalloy.morphe.music.misc.audio.EnableExclusiveAudioPlayback
 import io.github.nexalloy.morphe.music.layout.buttons.navigation.navigationBarPatch
 import io.github.nexalloy.morphe.music.misc.backgroundplayback.BackgroundPlayback
@@ -15,6 +16,7 @@ val YTMusicPatches = arrayOf(
     BackgroundPlayback,
     navigationBarPatch,
     hideAdsPatch,
+    downloadsPatch,
     EnableExclusiveAudioPlayback,
     CheckRecycleBitmapMediaSession,
     EnableDebugging,
