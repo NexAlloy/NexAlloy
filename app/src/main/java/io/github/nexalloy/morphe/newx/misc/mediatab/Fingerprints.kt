@@ -11,6 +11,7 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
@@ -197,15 +198,18 @@ internal val GalleryPostMedia = findMethodDirect {
     PhotoDestinationProducer.instructionMatches.first().instruction.methodRef!!
 }
 
+private val PHOTO_DESTINATION_PARAMETERS = listOf(LIST, "I", NAVIGATION, STRING, STRING, STRING, "Z", "Z")
+
 private object PhotoDestinationProducer : Fingerprint(
     definingClass = "Lcom/x/urt/items/post/",
-    parameters = listOf(MODEL, MODEL, STRING, "Z", "Z"),
     returnType = NAVIGATION,
+    custom = { paramCount(5, 6) },
     filters = listOf(
         methodCall(definingClass = MODEL, parameters = emptyList(), returnType = IMMUTABLE_COLLECTIONS),
-        methodCall(definingClass = NAVIGATION, name = "<init>", parameters = listOf(
-            LIST, "I", NAVIGATION, STRING, STRING, STRING, "Z", "Z", "I",
-        )),
+        anyInstruction(
+            methodCall(definingClass = NAVIGATION, name = "<init>", parameters = PHOTO_DESTINATION_PARAMETERS + "I"),
+            methodCall(definingClass = NAVIGATION, name = "<init>", parameters = PHOTO_DESTINATION_PARAMETERS + MODEL + "I"),
+        ),
     ),
 )
 

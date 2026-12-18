@@ -45,11 +45,24 @@ internal object SettingsMenu : Fingerprint(
     ),
 )
 
-internal object SettingsItemConstructor : Fingerprint(
+private val SETTINGS_ITEM_PARAMETERS =
+    listOf(TEXT, TEXT, ICON, TEXT, "Z", FUNCTION, "Lcom/x/settings/common/", "Lcom/x/settings/common/")
+
+private object SettingsItemFingerprint : Fingerprint(
     definingClass = "Lcom/x/settings/common/",
     name = "<init>",
-    parameters = listOf(TEXT, TEXT, "Lcom/x/icons/", TEXT, "Z", FUNCTION, "Lcom/x/settings/common/", "Lcom/x/settings/common/"),
+    parameters = SETTINGS_ITEM_PARAMETERS,
 )
+
+private object LoadingSettingsItemFingerprint : Fingerprint(
+    definingClass = "Lcom/x/settings/common/",
+    name = "<init>",
+    parameters = SETTINGS_ITEM_PARAMETERS + "Z",
+)
+
+internal val SettingsItemConstructor = findMethodDirect {
+    (LoadingSettingsItemFingerprint.matchOrNull() ?: SettingsItemFingerprint.match()).method
+}
 
 internal object SettingsSectionConstructor : Fingerprint(
     definingClass = "Lcom/x/settings/common/",
