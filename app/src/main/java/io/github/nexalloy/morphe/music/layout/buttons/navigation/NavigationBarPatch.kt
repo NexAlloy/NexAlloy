@@ -1,3 +1,13 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches/pull/4542
+ *
+ * Original hard forked code:
+ * https://github.com/ReVanced/revanced-patches/commit/724e6d61b2ecd868c1a9a37d465a688e83a74799
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to Morphe contributions.
+ */
+
 package io.github.nexalloy.morphe.music.layout.buttons.navigation
 
 import android.view.Menu
@@ -6,8 +16,15 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.morphe.extension.music.patches.NavigationBarPatch
+import app.morphe.extension.music.settings.Settings
 import app.morphe.extension.music.settings.preference.NavigationButtonsOrderPreference
+import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.ResourceUtils
+import app.morphe.extension.shared.innertube.GuideResponseOuterClass.ButtonRenderer
+import io.github.nexalloy.callMethod
+import io.github.nexalloy.morphe.music.misc.playservice.is_9_38_or_greater
+import io.github.nexalloy.morphe.music.misc.playservice.is_9_50_or_greater
+import io.github.nexalloy.morphe.music.misc.playservice.versionCheckPatch
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.music.misc.toolbar.MusicActivityOnCreateOptionsMenuFingerprint
 import io.github.nexalloy.morphe.music.misc.toolbar.ToolbarServerButtonsFingerprint
@@ -20,8 +37,11 @@ import java.lang.reflect.Modifier
 
 val navigationBarPatch = patch(
     name = "Navigation bar",
-    description = "Adds options to hide navigation bar, labels and buttons.",
+    description = "Adds options to hide and change the bottom navigation bar (such as the Upgrade button) "
+            + "and the upper navigation toolbar."
 ) {
+    dependsOn(versionCheckPatch)
+
     PreferenceScreen.NAVIGATION.addPreferences(
         PreferenceScreenPreference(
             key = "morphe_navigation_bar_screen",
@@ -45,20 +65,20 @@ val navigationBarPatch = patch(
                 ),
                 SwitchPreference("morphe_music_hide_navigation_bar_labels", titleKey = "morphe_hide_navigation_button_labels_title"),
                 // TODO: Port the glass navigation bar and its selection indicator hook.
-                // SwitchPreference("morphe_music_navigation_bar_glass", summary = true),
+                // SwitchPreference("morphe_music_navigation_bar_glass", titleKey = "morphe_navigation_bar_glass_title", summary = true),
                 // // Height, width, button spacing, opacity and rim brightness, with a preview.
                 // NonInteractivePreference(
-                // key = "morphe_music_navigation_bar_glass_height",
-                // titleKey = "morphe_music_navigation_bar_glass_size_title",
-                // summaryKey = "morphe_music_navigation_bar_glass_size_summary",
-                // tag = app.morphe.extension.music.settings.preference.MusicGlassNavigationBarPreference::class.java,
-                // selectable = true
+                //     key = "morphe_music_navigation_bar_glass_height",
+                //     titleKey = "morphe_music_navigation_bar_glass_size_title",
+                //     summaryKey = "morphe_music_navigation_bar_glass_size_summary",
+                //     tag = app.morphe.extension.music.settings.preference.MusicGlassNavigationBarPreference::class.java,
+                //     selectable = true
                 // ),
                 // SwitchPreference("morphe_music_navigation_bar_glass_full_width", summary = true),
                 // SwitchPreference("morphe_music_navigation_bar_glass_round", summary = true),
                 // NonInteractivePreference(
-                // key = "morphe_music_navigation_bar_glass_blur",
-                // tag = app.morphe.extension.shared.settings.preference.SeekBarPreference::class.java
+                //     key = "morphe_music_navigation_bar_glass_blur",
+                //     tag = app.morphe.extension.shared.settings.preference.SeekBarPreference::class.java
                 // ),
                 // SwitchPreference("morphe_music_navigation_bar_glass_light", summary = true),
                 // SwitchPreference("morphe_music_navigation_bar_glass_album_tint", summary = true),
@@ -67,58 +87,79 @@ val navigationBarPatch = patch(
         )
     )
 
+    // TODO: Port the glass miniplayer with its album color and playback state hooks.
     // PreferenceScreen.MINIPLAYER.addPreferences(
-    // SwitchPreference("morphe_music_miniplayer_glass", summary = true),
-    // // Corner radius, artwork padding, rim brightness and opacity, with a preview.
-    // NonInteractivePreference(
-    // key = "morphe_music_miniplayer_glass_corner_radius",
-    // titleKey = "morphe_music_miniplayer_glass_style_title",
-    // summaryKey = "morphe_music_miniplayer_glass_style_summary",
-    // tag = app.morphe.extension.music.settings.preference.MusicGlassMiniplayerPreference::class.java,
-    // selectable = true
-    // ),
-    // NonInteractivePreference(
-    // key = "morphe_music_miniplayer_glass_blur",
-    // tag = app.morphe.extension.shared.settings.preference.SeekBarPreference::class.java
-    // ),
-    // SwitchPreference("morphe_music_miniplayer_glass_light", summary = true),
-    // SwitchPreference("morphe_music_miniplayer_glass_album_tint", summary = true),
-    // SwitchPreference("morphe_music_miniplayer_glass_spinning_artwork", summary = true),
-    // SwitchPreference("morphe_music_miniplayer_glass_hide_progress_bar", summary = true),
+    //     SwitchPreference("morphe_music_miniplayer_glass", summary = true),
+    //     SwitchPreference("morphe_music_miniplayer_glass_merge_navigation_bar", summary = true),
+    //     // Corner radius, artwork padding, rim brightness and opacity, with a preview.
+    //     NonInteractivePreference(
+    //         key = "morphe_music_miniplayer_glass_corner_radius",
+    //         titleKey = "morphe_music_miniplayer_glass_style_title",
+    //         summaryKey = "morphe_music_miniplayer_glass_style_summary",
+    //         tag = app.morphe.extension.music.settings.preference.MusicGlassMiniplayerPreference::class.java,
+    //         selectable = true
+    //     ),
+    //     NonInteractivePreference(
+    //         key = "morphe_music_miniplayer_glass_blur",
+    //         titleKey = "morphe_music_navigation_bar_glass_blur_title",
+    //         tag = app.morphe.extension.shared.settings.preference.SeekBarPreference::class.java
+    //     ),
+    //     SwitchPreference(
+    //         "morphe_music_miniplayer_glass_light",
+    //         titleKey = "morphe_music_navigation_bar_glass_light_title",
+    //         summary = true
+    //     ),
+    //     SwitchPreference(
+    //         "morphe_music_miniplayer_glass_album_tint",
+    //         titleKey = "morphe_music_navigation_bar_glass_album_tint_title",
+    //         summary = true
+    //     ),
+    //     SwitchPreference("morphe_music_miniplayer_glass_spinning_artwork", summary = true),
+    //     SwitchPreference("morphe_music_miniplayer_glass_hide_progress_bar", summary = true),
     // )
 
-    PreferenceScreen.NAVIGATION.addPreferences(
-        PreferenceScreenPreference(
-            key = "morphe_toolbar_screen",
-            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
-            preferences = setOf(
-                SwitchPreference(
-                    "morphe_music_show_toolbar_settings_button",
-                    titleKey = "morphe_show_settings_button_title"
-                ),
-                SwitchPreference(
-                    "morphe_music_show_toolbar_settings_button_type",
-                    titleKey = "morphe_show_settings_button_type_title",
-                    summaryKey = "morphe_music_show_navigation_bar_settings_button_type_summary"
-                )
-            )
-        )
-    )
+    // The time bars of the player and of the miniplayer share an obfuscated class. The time bar
+    // of the miniplayer has no id, so the class is marked for the glass miniplayer to find it.
+    // TODO: Resolve the shared time bar at runtime instead of adding the marker interface.
 
-    // NexAlloy: the extension adds the item at runtime after the app sets its icons,
-    // and again when a page replaces the menu with buttons from the server.
-    listOf(MusicActivityOnCreateOptionsMenuFingerprint, ToolbarServerButtonsFingerprint).forEach { menuBuilder ->
-        menuBuilder.hookMethod {
-            after {
-                if (!it.hasThrowable()) NavigationBarPatch.showToolbarSettingsButton(it.args[0] as Menu)
+    // Set navigation enum and hide navigation buttons.
+    val iconTypeLookup = ::navigationEnumMethod.method
+    TabLayoutTextFingerprint.hookMethod(scopedHook(iconTypeLookup) {
+        after { if (!it.hasThrowable()) NavigationBarPatch.setLastAppNavigationEnum(it.result as Enum<*>?) }
+    })
+
+    val tabView = ::navigationTabViewField.field
+    val labelId = ResourceUtils.getIdIdentifier("text1")
+    val iconId = ResourceUtils.getIdIdentifier("icon")
+    TabLayoutTextFingerprint.hookMethod(scopedHook(::navigationAddTabMethod.method) {
+        after {
+            if (it.hasThrowable()) return@after
+            val view = tabView.get(it.args[0]) as? View ?: return@after
+            // Ensure the first ImageView has 'layout_weight' to stay properly sized
+            // when the TextView is hidden.
+            view.findViewById<ImageView>(iconId)?.let { icon ->
+                val params = icon.layoutParams as? LinearLayout.LayoutParams ?: return@let
+                if (params.weight == 0f) {
+                    params.weight = 0.5f
+                    icon.layoutParams = params
+                }
             }
-        }
-    }
 
+            // Hide navigation labels.
+            view.findViewById<TextView>(labelId)?.let(NavigationBarPatch::hideNavigationLabel)
+
+            // Hide navigation buttons.
+            NavigationBarPatch.hideNavigationButton(view)
+            NavigationBarPatch.setNavigationSettingsButton(view)
+            // TODO: Register the tab with the glass navigation bar.
+        }
+    })
+
+    // Region for the Downloads and Settings buttons in the navigation bar.
     // The buttons are created with the factory of the buttons shown before the guide response is loaded.
     val factory = ::navigationButtonFactory.method
-    val iconTypeLookup = ::navigationEnumMethod.method
     check(factory.parameterTypes[2] == iconTypeLookup.returnType)
+    // 9.50+ the factory is a private instance method. Reflection can call it directly.
     val staticFactory = Modifier.isStatic(factory.modifiers)
     val ownerField = ::navigationButtonOwnerField.field
     val buttonList = ::navigationButtonModelListField.field
@@ -130,6 +171,7 @@ val navigationBarPatch = patch(
             val model = it.args[0] ?: return@before
             val buttons = buttonList.get(model) as List<*>?
             val owner = if (staticFactory) null else ownerField.get(it.thisObject)
+            // The fields of the enum constants are obfuscated, so the icon type is found by its value.
             val sorted = NavigationBarPatch.addNavigationButtons({ browseId, label, iconType ->
                 factory(owner, browseId, label, iconTypeLookup(null, iconType))
             }, buttons.orEmpty())
@@ -142,26 +184,146 @@ val navigationBarPatch = patch(
         }
     }
 
-    TabLayoutTextFingerprint.hookMethod(scopedHook(iconTypeLookup) {
-        after { NavigationBarPatch.setLastAppNavigationEnum(it.result as Enum<*>?) }
-    })
+    // The glass navigation bar and miniplayer use the floating miniplayer of the app.
+    // TODO: Override the floating miniplayer flag on 9.39+ when porting the glass views.
 
-    val tabView = ::navigationTabViewField.field
-    val labelId = ResourceUtils.getIdIdentifier("text1")
-    val iconId = ResourceUtils.getIdIdentifier("icon")
-    TabLayoutTextFingerprint.hookMethod(scopedHook(::navigationAddTabMethod.method) {
-        after {
-            val view = tabView.get(it.args[0]) as? View ?: return@after
-            view.findViewById<ImageView>(iconId)?.let { icon ->
-                val params = icon.layoutParams as LinearLayout.LayoutParams
-                if (params.weight == 0f) {
-                    params.weight = 0.5f
-                    icon.layoutParams = params
+    // The glass navigation bar shows the indicator behind the button the app shows as selected.
+    // TODO: Pass the selected state and the icon view to navigationButtonIconSet.
+
+    // The glass navigation bar leaves the room around the capsule clear, so the page is laid out
+    // behind the bar, down to the bottom of the screen.
+    // TODO: Adjust the content height while measuring the watch layout.
+
+    //
+    // Toolbar
+    //
+
+    val toolbarPreferences = setOf(
+        SwitchPreference("morphe_music_hide_activity_button"),
+        SwitchPreference("morphe_music_hide_ask_music_button"),
+        SwitchPreference("morphe_music_hide_cast_button", titleKey = "morphe_hide_cast_button_title"),
+        SwitchPreference("morphe_music_hide_history_button"),
+        SwitchPreference(
+            "morphe_music_hide_samples_button",
+            titleKey = "morphe_music_hide_navigation_bar_samples_button_title"
+        ),
+        SwitchPreference("morphe_music_hide_search_button", titleKey = "morphe_hide_search_button_title"),
+        SwitchPreference("morphe_music_hide_sound_search_button"),
+        SwitchPreference("morphe_music_hide_voice_search_button"),
+        SwitchPreference(
+            "morphe_music_show_toolbar_settings_button",
+            titleKey = "morphe_show_settings_button_title"
+        ),
+        SwitchPreference(
+            "morphe_music_show_toolbar_settings_button_type",
+            titleKey = "morphe_show_settings_button_type_title",
+            summaryKey = "morphe_music_show_navigation_bar_settings_button_type_summary"
+        )
+    )
+
+    PreferenceScreen.NAVIGATION.addPreferences(
+        PreferenceScreenPreference(
+            key = "morphe_toolbar_screen",
+            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
+            preferences = toolbarPreferences
+        )
+    )
+
+    // Settings button in the top bar.
+    // NexAlloy: the extension adds the item at runtime after the app sets its icons,
+    // and again when a page replaces the menu with buttons from the server.
+    listOf(MusicActivityOnCreateOptionsMenuFingerprint, ToolbarServerButtonsFingerprint).forEach { menuBuilder ->
+        menuBuilder.hookMethod {
+            after {
+                if (!it.hasThrowable()) NavigationBarPatch.showToolbarSettingsButton(it.args[0] as Menu)
+            }
+        }
+    }
+
+    // Region for hide history button in the top bar.
+    val historyId = ResourceUtils.getIdIdentifier("history_menu_item")
+    listOf(HistoryMenuItemFingerprint, HistoryMenuItemOfflineTabFingerprint).forEach { fingerprint ->
+        fingerprint.hookMethod {
+            after {
+                if (!it.hasThrowable() && !NavigationBarPatch.hideHistoryButton(true)) {
+                    (it.args[0] as Menu).findItem(historyId)?.isVisible = false
                 }
             }
-            view.findViewById<TextView>(labelId)?.let(NavigationBarPatch::hideNavigationLabel)
-            NavigationBarPatch.hideNavigationButton(view)
-            NavigationBarPatch.setNavigationSettingsButton(view)
         }
-    })
+    }
+
+    // Region for hide cast and search buttons in the top bar.
+    // 9.50+ the player overlay chip was removed.
+    if (!is_9_50_or_greater) {
+        val chipId = ResourceUtils.getIdIdentifier("player_overlay_chip")
+        PlayerOverlayChipFingerprint.hookMethod {
+            after {
+                (it.result as? View)?.findViewById<View>(chipId)?.let(NavigationBarPatch::hideCastButton)
+            }
+        }
+    }
+    SearchActionViewFingerprint.hookMethod {
+        after { (it.result as? View)?.let(NavigationBarPatch::hideSearchButton) }
+    }
+
+    // Region for hide activity button in the top bar.
+    // Every top bar button of a page is built by this one method, for example the search button
+    // on an artist page. Only the activity button is created with a notification count
+    // key (an Optional field of the class), so that tells it apart from the others.
+    val imageId = ResourceUtils.getIdIdentifier("top_bar_menu_item_image_view")
+    val notificationKey = ::topBarNotificationCountKey.field
+    val isPresent = notificationKey.type.getMethod("isPresent")
+    val rendererField = ::topBarButtonRenderer.field
+    TopBarMenuItemImageViewFingerprint.hookMethod {
+        after {
+            val view = (it.result as? View)?.findViewById<View>(imageId) ?: return@after
+            val key = notificationKey.get(it.thisObject)
+            if (key != null && isPresent.invoke(key) == true) NavigationBarPatch.hideActivityButton(view)
+
+            if (Settings.HIDE_ASK_MUSIC_BUTTON.get() || Settings.HIDE_SAMPLES_BUTTON.get()) {
+                val renderer = rendererField.get(it.thisObject) ?: return@after
+                try {
+                    // The host and the module load different copies of MessageLite.
+                    val bytes = renderer.callMethod("toByteArray") as ByteArray
+                    NavigationBarPatch.hideTopBarButton(view, ButtonRenderer.parseFrom(bytes))
+                } catch (e: Exception) {
+                    Logger.printException({ "hideTopBarButton failure" }, e)
+                }
+            }
+        }
+    }
+
+    // Region for hide voice search and sound search buttons in the search bar.
+    val soundId = ResourceUtils.getIdIdentifier("sound_search")
+    val voiceId = ResourceUtils.getIdIdentifier("voice_search")
+    ::searchVoiceButtonMethods.dexMethodList.forEach { method ->
+        method.hookMethod {
+            after {
+                if (it.hasThrowable()) return@after
+                val root = (if (method.isConstructor) it.thisObject else it.result) as? View ?: return@after
+                root.findViewById<View>(soundId)?.let(NavigationBarPatch::hideSoundSearchButton)
+                root.findViewById<View>(voiceId)?.let(NavigationBarPatch::hideVoiceSearchButton)
+            }
+        }
+    }
+
+    // Region for hide cast button in the player.
+    ::mediaRouteButtonSetVisibility.hookMethod {
+        before { it.args[0] = NavigationBarPatch.hideCastButton(it.args[0] as Int) }
+    }
+
+    // Region for hide Ask Music button in the player, miniplayer and fullscreen.
+    // All three take the button renderer from one method. Without a renderer
+    // the app hides the buttons and the space next to them on its own.
+    if (is_9_38_or_greater) {
+        ::playerAskMusicButtonRendererMethod.hookMethod {
+            after {
+                if (!it.hasThrowable()) it.result = NavigationBarPatch.hidePlayerAskMusicButton(it.result)
+            }
+        }
+    }
+
+    // The floating miniplayer, used with the glass navigation bar and miniplayer, gets the same room
+    // on its sides as the pages and the capsule. The attribute is only read by the floating miniplayer.
+    // TODO: Apply the margins to both the regular and deferred watch layouts on 9.39+.
 }

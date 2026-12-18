@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?><!--suppress ALL -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
     <Preference
-        android:key="morphe_settings"
-        android:title="Morphe">
+        android:key="morphe_settings_root"
+        android:title="@string/morphe_settings_title">
         <intent
             android:data="morphe_settings_intent"
             android:targetClass="com.google.android.gms.common.api.GoogleApiActivity"

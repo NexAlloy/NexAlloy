@@ -1,3 +1,10 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches/pull/5751
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
+ */
+
 package io.github.nexalloy.morphe.music.misc.settings
 
 import android.app.Activity
@@ -11,9 +18,11 @@ import app.morphe.extension.shared.settings.autoexport.AutoExportSettings
 import app.morphe.extension.shared.settings.preference.SettingsGroupCategory
 import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.R
+import io.github.nexalloy.atLast
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.music.shared.MusicActivityOnCreateFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.AddPreferencesFromResourceFingerprint
+import io.github.nexalloy.morphe.shared.misc.settings.SettingsNameHook
 import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
@@ -25,6 +34,7 @@ import io.github.nexalloy.patch
 val SettingsHook = patch(
     description = "Adds settings for Morphe to YouTube Music.",
 ) {
+    val settingsName = SettingsNameHook(this)
     val addPreferencesFromResource = AddPreferencesFromResourceFingerprint.method
 
     ::PreferenceFragmentCompat_setPreferencesFromResource.hookMethod {
@@ -35,9 +45,17 @@ val SettingsHook = patch(
             if (!preferencesName.endsWith("settings_headers")) return@before
             addPreferencesFromResource(it.thisObject, R.xml.yt_morphe_settings_music)
             addPreferencesFromResource(it.thisObject, it.args[0])
+            settingsName.apply(it.thisObject)
             it.result = Unit
         }
     }
+
+    PreferenceScreen.MORPHE_SETTINGS.addPreferences(
+        SwitchPreference("morphe_settings_search_bar", summary = true),
+        SwitchPreference("morphe_settings_search_history"),
+        SwitchPreference("morphe_show_menu_icons"),
+        *morpheSettingsPreferences()
+    )
 
     PreferenceScreen.addAboutPreference(PreferenceScreen.MISCELLANEOUS)
 
@@ -50,13 +68,6 @@ val SettingsHook = patch(
         ),
     )
 
-    PreferenceScreen.MORPHE_SETTINGS.addPreferences(
-        SwitchPreference("morphe_settings_search_bar", summary = true),
-        SwitchPreference("morphe_settings_search_history"),
-        SwitchPreference("morphe_show_menu_icons"),
-        *morpheSettingsPreferences()
-    )
-
     val superOnCreateMethod =
         Activity::class.java.getDeclaredMethod("onCreate", Bundle::class.java)
 
@@ -65,6 +76,8 @@ val SettingsHook = patch(
     ::googleApiActivityFingerprint.hookMethod {
         before { param ->
             val activity = param.thisObject as Activity
+            // Set the style for the Morphe settings to follow the style of the music settings,
+            // namely: action bar height, menu item padding and remove horizontal dividers.
             activity.setTheme(ResourceUtils.getStyleIdentifier("@style/Theme.YouTubeMusic"))
             MusicActivityHook.initialize(activity)
             activity.theme.applyStyle(R.style.ListDividerNull, true)
@@ -98,6 +111,14 @@ val SettingsHook = patch(
         }
     }
 
+    ::boldIconsFlagMethod.hookMethod {
+        after {
+            if (!it.hasThrowable() && it.args.atLast(2) == BOLD_ICONS_FEATURE_FLAG) {
+                it.result = MusicActivityHook.useBoldIcons(it.result as Boolean)
+            }
+        }
+    }
+
     // Sections without titles when the menu icons are off, like the YouTube Music settings.
     SettingsGroupCategory.setHideTitleWithoutIcons(true)
 
@@ -125,6 +146,11 @@ object PreferenceScreen : BasePreferenceScreen(rootScreenLayout = "@layout/morph
     val NAVIGATION = rootScreen(
         key = "morphe_navigation_screen",
         icon = "navigation",
+        group = APP
+    )
+    val PRIVACY = rootScreen(
+        key = "morphe_privacy_screen",
+        icon = "privacy",
         group = APP
     )
     val MORPHE_SETTINGS = rootScreen(
