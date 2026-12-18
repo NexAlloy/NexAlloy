@@ -1,6 +1,6 @@
-# YouTube patch porting rules
+# Patch porting rules
 
-This document describes general translation rules and interface mappings from upstream bytecode patches to this repository's runtime hooks.
+Use these rules to translate upstream Morphe bytecode patches into NexAlloy runtime hooks for all supported apps and shared dependencies. Apply app-specific examples only where the corresponding API or version convention exists.
 
 ## 1. Reuse extensions and translate patch execution
 
@@ -21,7 +21,9 @@ First determine whether the upstream injection point uses an argument, a call re
 | Execute `return-void` when a condition holds, otherwise continue the original method | Set `it.result = null` in `before` under the same condition |
 | Replace the entire original method with a constant return or no operation | Use `returnConstant` / replacement APIs |
 
-For instance methods, smali `p0` corresponds to `it.thisObject`; explicit parameters are accessed through `it.args` in parameter order. Do not use DEX register numbers directly as `args` indices. Obtain method call results from `it.result`.
+For instance methods, smali `p0` corresponds to `it.thisObject`. Xposed puts explicit parameters in `it.args` in declaration order. Count each parameter once, including wide values. Obtain method call results from `it.result`.
+
+Derive callback order from the instructions the app executes. Repeated insertions at index zero run in reverse insertion order. In [the player response hook](../../../../app/src/main/java/io/github/nexalloy/morphe/youtube/video/playerresponse/PlayerResponseMethodHookPatch.kt), upstream reverses each group before prepending it. Xposed calls the groups directly, so preserve registration order within each group and pass each transformed value to the next callback.
 
 Use constant return APIs according to upstream's current conditions: if upstream returns early only when a setting is enabled, the local hook must preserve that condition.
 
@@ -34,10 +36,10 @@ When comparing a patched APK, recheck the register contents at the actual inject
 When upstream modifies only one call site but the called method has other uses, use `outerFingerprint.hookMethod(scopedHook(innerMember) { ... })`.
 `scopedHook` restricts the inner callback through thread context while the outer method executes. Inside the inner callback, `it` refers to the inner invocation, while `outerParam` provides the outer invocation information.
 
-When hooking shared methods, filter by call scope, resource ID, or another stable condition, and confirm that the intended calls are reached.
+The `scopedHook` block configures the hook at registration time. Put work triggered by the app inside `before` or `after`. Resolve an interface call to the concrete implementation the app invokes. The same method can run several times inside one scope. Check the key, resource ID or receiver that identifies the intended call. See [first-run initialization](../../../../app/src/main/java/io/github/nexalloy/morphe/shared/misc/initialization/initializationPatch.kt).
 
 Continue reusing existing shared entry points for lifecycle events, Litho, image URLs, proto, and similar behavior.
-Register lifecycle callbacks through `onCreateHook.add(callback)`, filters through `addLithoFilter(filter)`, and image URL callbacks through `addImageUrlHook`, `addImageUrlSuccessCallbackHook`, and `addImageUrlErrorCallbackHook`.
+On YouTube, register playback controller creation callbacks through `onCreateHook(callback)` or `onCreateHookMDX(callback)`. Use `addLithoFilter(filter)` for Litho and `addImageUrlHook`, `addImageUrlSuccessCallbackHook`, and `addImageUrlErrorCallbackHook` for image URLs.
 Look for the corresponding registration entry point before adding new behavior.
 
 ## 4. Preserve fingerprint semantics, then separate the members to hook
@@ -51,7 +53,7 @@ Keep partial descriptors such as `"L"` in the original filters. DexKit derives i
 
 `classFingerprint` uses all parent methods that satisfy the parent fingerprint, including its instruction filters. A child can be unique across multiple parent classes. Check the final chain before changing the parent. If the compatibility layer truly lacks a capability needed by this upstream change, extend the shared implementation and check other consumers.
 
-Preserve upstream `anyInstruction` alternatives. DexKit evaluates the alternatives at the same instruction position.
+Preserve upstream `anyInstruction` alternatives at the same instruction position, including mixtures of strings, opcodes, method calls, and other filters. Keep independent groups of alternatives in the same fingerprint so all valid combinations remain possible. Split a fingerprint only when differences such as enclosing method signatures or instruction sequences cannot be expressed together. In that case, check each branch's enclosing and called methods against upstream and validate the final finder on each branch, even when helpers use `@SkipTest`.
 
 When the target is the fingerprint's matched method itself, use `SomeFingerprint.hookMethod`, `.method`, or `.constructor` directly. When upstream obtains a different target through `instructionMatches`, use the matched instructions' `methodRef`, `fieldRef`, and `classRef` locally, then expose independent finders through `findMethodDirect`, `findFieldDirect`, and `findClassDirect` as needed. Access those members through `::finder.method`, `.field`, `.clazz`, and related properties.
 
@@ -63,15 +65,15 @@ When a caller still reads references through `instructionMatches[n]`, recheck th
 Matching a parent method may only serve to locate a child method that is the actual hook target.
 For multiple targets, use `findMethodListDirect { }` + `Fingerprint.matchAll` + `::finder.dexMethodList` and install hooks individually. For a single target, check uniqueness.
 
-Upstream Morphe's `Fingerprint.method` takes only the first match, whereas this project's `Fingerprint.run` checks uniqueness. This can expose multiple results in ambiguous upstream fingerprints. If such a fingerprint is only an intermediate step in a matching chain and the next step is unaffected (the dependent fingerprint yields the same result for any parent match), use `matchAll().last()` to handle it and add a comment explaining why.
-
-When `anyInstruction` contains conditions beyond the `string()` filter, inspect its branches and consumers, then rewrite it as multiple Fingerprints. Compare each branch's enclosing method signature and called-method signature with upstream independently; copying one branch and leaving both signatures identical silently drops compatibility. Validate the final finder that selects the branches, even when its helper fingerprints use `@SkipTest`.
+Upstream Morphe's `Fingerprint.method` can select the first match. In NexAlloy, `SomeFingerprint()` and `match()` both check uniqueness through `matchOrNull()`, which returns `null` for zero matches and fails on ambiguity. For an intermediate fingerprint with multiple matches, verify that every candidate leads to the same final target before selecting a representative with `matchAll().last()`. Explain that equivalence in a comment. If the final targets differ, resolve the ambiguity using the upstream injection point.
 
 ## 5. Use the shared override interface for feature flags
 
-Upstream `insertLiteralOverride` for client Boolean flags usually maps to `youtube.insertLiteralOverride(flagId, valueOrCallback)`. The shared override entry point hooks flag query methods and passes the original value to the corresponding callback, so there is no need to port injection code separately for every query location.
+On YouTube, upstream `insertLiteralOverride` for client Boolean flags usually maps to `youtube.insertLiteralOverride(flagId, valueOrCallback)`. The shared override entry point hooks flag query methods and passes the original value to the corresponding callback, so there is no need to port injection code separately for every query location.
 
 Preserve the original version conditions and the extension's handling of the original value. First confirm that the constant belongs to this flag query mechanism.
+
+Check for a consumer of the override in each app's patch list. YouTube installs `FeatureOverride`. YouTube Music uses its own hook for the bold icon flag.
 
 ## 6. Maintain runtime version branches and test annotations together
 
@@ -80,7 +82,7 @@ Version adaptation usually involves three parts: adding or updating version comp
 Distinguish explicit upstream version guards from comments describing signature variants. Preserve explicit guards. When upstream accepts multiple structural alternatives without a version guard, retain that acceptance through matching or a fallback finder. Check the available APKs before deriving a hard version boundary from a comment; a signature may already exist in earlier releases. Keep the upstream comments synchronized while basing runtime selection and test applicability on the supported behavior.
 
 `@RequireAppVersion` is read by fingerprint tests and does not automatically guard runtime hooks. The current `UnitTestAnnotations.kt` treats both min and max boundaries as inclusive; check the implementation when specifying test ranges. `@SkipTest` is for helper fingerprints that are not used directly or intentionally match multiple targets and are covered by another finder. The final finder actually used should still be validated.
-If the last version targeted by a fingerprint is `x.y.z`, `@RequireAppVersion` can use `x.y+1.000` as `maxVersion`, because YouTube does not release versions where `z` is zero.
+For YouTube only, if the last version targeted by a fingerprint is `x.y.z`, `@RequireAppVersion` can use `x.y+1.000` as `maxVersion` because YouTube does not release versions where `z` is zero.
 
 ## 7. Port settings keys and structure alongside behavior
 
@@ -90,13 +92,17 @@ Preserve the upstream meaning of `PreferenceScreen.*.addPreferences` and prefere
 
 When upstream moves or renames settings, check removal of old entries, duplicates, and local layout references. The build already generates strings and copies resources; inspect the input scope of those tasks before adding resource handling.
 
+Follow each option from its parent screen and category through the extension to the hook that applies it. Check shared helpers that take a screen as an argument. Use `BasePreferenceScreen.PreferenceContainer` when callers can supply a screen or a category. Remove obsolete sort keys after a move to an explicitly ordered category.
+
+Check the final properties after construction. [NonInteractivePreference](../../../../app/src/main/java/io/github/nexalloy/morphe/shared/misc/settings/preference/NonInteractivePreference.kt) sets `isSelectable` after creating the tagged class. Pass `selectable = true` for a tappable control such as `SeekBarPreference`. Leave static previews non-selectable. Check required strings, arrays, layouts and drawables in the packaged resources, including explicit title overrides and variant XML files.
+
 Reflect setting structure changes in local screen/group construction interfaces and Preference models, including icons, layouts, ordering, dependencies, and new attributes. When multiple features append to the same settings group, reuse a shared registration entry point and insert the group only once. When a custom Preference depends on properties assigned at runtime, preserve the order: build it, assign properties, then attach it.
 
 ## 8. Adapt dependencies and registration to local execution
 
 Local `dependsOn` executes dependency patches first and records their success. Preserve dependencies for initialization and shared hooks actually used. When local build tasks or global entry points handle work performed by upstream dependencies, verify the corresponding implementation before adjusting dependencies.
 
-Keep synchronized patches reachable through `YouTubePatches` or dependencies. An extracted dependency that preserves an existing feature does not need a new user-facing patch entry. Add new patches only when explicitly requested by the user. Build settings after all features have registered their settings; the shared flag hook applies registered overrides. Defining a patch variable alone does not execute it.
+Keep synchronized patches reachable from the target app's patch list (`YouTubePatches`, `YTMusicPatches`, or `RedditPatches`), directly or through dependencies. An extracted dependency that preserves an existing feature does not need a new user-facing patch entry. Add new patches only when explicitly requested by the user. Build settings after all features have registered their settings. On YouTube, the shared flag hook applies registered overrides. Defining a patch variable alone does not execute it.
 
 ## 9. Translate added bytecode members to reflection and adapter interfaces
 
@@ -111,7 +117,7 @@ Preserve upstream nullability, including enum lookups that may return null and a
 
 Sync comments in `*Patch.kt` and `Fingerprints.kt` with upstream. Preserve the original wording of applicable rationale, version notes, KDoc, feature descriptions, and `region` / `endregion` sections. Add a brief local explanation where the runtime hook needs a different approach.
 
-Organize implementations using upstream feature descriptions or regions. For unimplemented features, retain the original description or region at the corresponding location and add a `TODO`. For partial implementations, place the `TODO` at the missing part. This makes coverage visible from the implementation and ties it to the commented-out Preference.
+Organize implementations using upstream feature descriptions or regions. For a gap, place a `TODO` at the missing step and identify the behavior and the mapping or hook still needed. Comment out the complete Preference for an unavailable option. Keep working options enabled when only a separate subfeature is missing. Revisit a TODO when upstream simplifies the implementation or a reusable local hook becomes available.
 
 Once a feature is complete, restore its Preference and remove TODOs for the completed parts, keeping upstream descriptions and sections.
 
