@@ -9,7 +9,7 @@ val SanitizeSharingLinks = patch(
     description = "Removes the tracking query parameters from shared links."
 ) {
     SanitizeSharingLinks(
-        preferenceScreen = PreferenceScreen.MISC,
+        preferenceScreen = PreferenceScreen.PRIVACY,
         replaceLinksWithShortener = true
     )
 }

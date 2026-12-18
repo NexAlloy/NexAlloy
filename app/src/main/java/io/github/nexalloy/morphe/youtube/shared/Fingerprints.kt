@@ -10,6 +10,7 @@ import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
 import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.StringComparisonType
+import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findMethodDirect
@@ -30,6 +31,20 @@ internal object VideoStreamingDataToStringFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Ljava/lang/String;",
     filters = listOf(string("VideoStreamingData(itags="))
+)
+
+internal object ActionBarSearchResultsFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Landroid/view/View;",
+    filters = listOf(
+        resourceLiteral(ResourceType.LAYOUT, "action_bar_search_results_view_mic"),
+        methodCall(smali = "Landroid/view/View;->setLayoutDirection(I)V"),
+        resourceLiteral(ResourceType.ID, "search_query"),
+        checkCast(
+            type = "Landroid/widget/TextView;",
+            location = MatchAfterWithin(5)
+        )
+    )
 )
 
 internal object BackgroundPlaybackManagerShortsFingerprint : Fingerprint(
@@ -104,6 +119,10 @@ internal object SeekbarFingerprint : Fingerprint(
     )
 )
 
+/**
+ * Returns the playback speed menu fragment, which is looked up by its tag.
+ * Other menu fragments have the same method.
+ */
 internal object PlaybackSpeedOnItemClickParentFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "L",

@@ -4,7 +4,6 @@ import android.view.View
 import app.morphe.extension.youtube.patches.FixPagePaddingPatch
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
-import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_26_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_07_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_46_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
@@ -23,13 +22,17 @@ internal val fixPagePaddingPatch = patch(
         insertLiteralOverride(45794752L, false)
     }
 
-    // The keyboard branch reads its insets before constructing the bottom-margin update.
-    // Replace that margin where it is consumed, while leaving the other margins unchanged.
+    // With the edge-to-edge/translucent navigation bar, the keyboard shrinks the layout that holds
+    // the page and the navigation bar to the top of the keyboard, so the navigation bar is moved above
+    // the keyboard. The keyboard height is replaced with no margin (0), so the navigation bar stays
+    // at the bottom behind the keyboard, except while the legacy miniplayer is shown.
     if (is_21_46_or_greater) {
         PageBottomMarginFingerprint.hookMethod(scopedHook(::pageKeyboardHeightMethod.method) {
-            after { it.result = FixPagePaddingPatch.getKeyboardMargin(it.result as Int) }
+            after { if (!it.hasThrowable()) it.result = FixPagePaddingPatch.getKeyboardMargin(it.result as Int) }
         })
     } else {
+        // NexAlloy: the keyboard branch reads its insets before constructing the bottom-margin update.
+        // Replace that margin where it is consumed, while leaving the other margins unchanged.
         PageBottomMarginLegacyFingerprint.hookMethod(scopedHook(::pageKeyboardInsetsMethod.method) {
             before { outerParam.setObjectExtra("navigationKeyboardMargin", true) }
         })
@@ -45,20 +48,18 @@ internal val fixPagePaddingPatch = patch(
     val setPadding = searchResultsSetPadding().method
     // The top padding of a feed list can be set after the list was laid out, such as the height
     // of the filter bar of the subscriptions feed, and then the first row stays under the padding.
-    if (is_20_26_or_greater) {
-        FeedListPaddingFingerprint.hookMethod(scopedHook(setPadding) {
-            before {
-                // The extension calls setPadding itself before scrolling the list.
-                if (innerDepth != 0) return@before
-                val view = it.thisObject as View
-                val bottom = FixPagePaddingPatch.getAdjustedFeedListBottomPadding(view, it.args[3] as Int)
-                FixPagePaddingPatch.setFeedListPadding(
-                    view, it.args[0] as Int, it.args[1] as Int, it.args[2] as Int, bottom
-                )
-                it.result = null
-            }
-        })
-    }
+    FeedListPaddingFingerprint.hookMethod(scopedHook(setPadding) {
+        before {
+            // The extension calls setPadding itself before scrolling the list.
+            if (innerDepth != 0) return@before
+            val view = it.thisObject as View
+            val bottom = FixPagePaddingPatch.getAdjustedFeedListBottomPadding(view, it.args[3] as Int)
+            FixPagePaddingPatch.setFeedListPadding(
+                view, it.args[0] as Int, it.args[1] as Int, it.args[2] as Int, bottom
+            )
+            it.result = null
+        }
+    })
 
     searchResultsListBottomPaddingFingerprint().hookMethod(scopedHook(setPadding) {
         before {

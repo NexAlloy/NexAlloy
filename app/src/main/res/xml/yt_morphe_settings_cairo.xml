@@ -2,6 +2,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
     <PreferenceCategory android:title="@string/morphe_settings_title">
         <Preference
+            android:key="morphe_settings_root"
             android:icon="@drawable/morphe_settings_icon_dynamic"
             android:title="@string/morphe_settings_title">
             <intent

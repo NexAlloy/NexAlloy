@@ -9,6 +9,7 @@ import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.accessFlags
 import io.github.nexalloy.morphe.anyInstruction
+import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findFieldDirect
@@ -20,15 +21,16 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.resourceMappings
-import io.github.nexalloy.morphe.returns
 import io.github.nexalloy.morphe.string
+import org.luckypray.dexkit.result.MethodData
 
 val toolbarContainerId get() = resourceMappings["id", "toolbar_container"]
 
 object ToolbarLayoutFingerprint : Fingerprint(
     name = "<init>",
     filters = listOf(
-        resourceLiteral(ResourceType.ID, "toolbar_container")
+        resourceLiteral(ResourceType.ID, "toolbar_container"),
+        checkCast("Lcom/google/android/apps/youtube/app/ui/actionbar/MainCollapsingToolbarLayout;")
     )
 )
 
@@ -84,20 +86,15 @@ val navigationEnumClass = findClassDirect { NavigationEnumFingerprint().declared
 /**
  * 21.42 and earlier.
  */
-@get:RequireAppVersion(maxVersion = "21.43.000")
-val pivotBarButtonsCreateDrawableViewFingerprint = findMethodDirect {
-    findMethod {
-        matcher {
-            accessFlags(AccessFlags.PUBLIC, AccessFlags.FINAL)
-            returns("Landroid/view/View;")
-            declaredClass {
-                descriptor =
-                    "Lcom/google/android/libraries/youtube/rendering/ui/pivotbar/PivotBar;"
-            }
-        }
-    }.single {
-        it.paramTypes.firstOrNull()?.descriptor == "Landroid/graphics/drawable/Drawable;"
-    }
+@RequireAppVersion(maxVersion = "21.43.000")
+internal object PivotBarButtonsCreateDrawableViewFingerprint : Fingerprint(
+    definingClass = "Lcom/google/android/libraries/youtube/rendering/ui/pivotbar/PivotBar;",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Landroid/view/View;"
+) {
+    // Only one view creation method has a Drawable parameter.
+    override fun matchesMethod(method: MethodData) =
+        method.paramTypes.firstOrNull()?.descriptor == "Landroid/graphics/drawable/Drawable;"
 }
 
 object PivotBarButtonsCreateResourceStyledViewFingerprint : Fingerprint(
@@ -106,6 +103,19 @@ object PivotBarButtonsCreateResourceStyledViewFingerprint : Fingerprint(
     returnType = "Landroid/view/View;",
     parameters = listOf("L", "Z", "I", "L")
 )
+
+/**
+ * 20.21+
+ */
+@RequireAppVersion(minVersion = "20.21.000", maxVersion = "20.28.000")
+internal object PivotBarButtonsCreateResourceIntViewFingerprint : Fingerprint(
+    definingClass = "Lcom/google/android/libraries/youtube/rendering/ui/pivotbar/PivotBar;",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Landroid/view/View;"
+) {
+    // Only one view creation method has an int first parameter.
+    override fun matchesMethod(method: MethodData) = method.paramTypes.firstOrNull()?.descriptor == "I"
+}
 
 internal object PivotBarButtonsViewSetSelectedFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/libraries/youtube/rendering/ui/pivotbar/PivotBar;",
@@ -230,6 +240,7 @@ internal object BrowseFragmentOnCreateViewFingerprint : Fingerprint(
     ),
     filters = listOf(
         string("Browse Fragment was given a navigation endpoint without browse data."),
+        // The endpoint of the page is read before it is checked for browse data.
         fieldAccess(
             opcode = Opcode.IGET_OBJECT,
             definingClass = "this",
@@ -253,6 +264,46 @@ internal object SearchResultsFragmentOnCreateViewFingerprint : Fingerprint(
         string("search_cache_key")
     )
 )
+
+/**
+ * Controller of the tabs of a page with tabs, such as the tabs at the top of Home or the tabs of a channel.
+ */
+@RequireAppVersion(minVersion = "21.35.000")
+internal object TabListControllerFingerprint : Fingerprint(
+    filters = listOf(
+        string("Tab's description cannot be generated due to a formatting error.")
+    )
+)
+
+/**
+ * A tab is selected. Parameters: index of the tab, and two flags of the selection.
+ */
+@RequireAppVersion(minVersion = "21.35.000")
+internal object TabListControllerTabSelectedFingerprint : Fingerprint(
+    classFingerprint = TabListControllerFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("I", "Z", "Z"),
+    filters = listOf(
+        // Tab identifier of the TabRenderer of the selected tab.
+        // Some versions read the TabRenderer from a typed field, and others cast it first.
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            type = "Ljava/lang/String;"
+        ),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            returnType = "V",
+            parameters = listOf("Ljava/lang/String;"),
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.35.000")
+internal val selectedBrowseTabIdentifierMethod = findMethodDirect {
+    TabListControllerTabSelectedFingerprint.instructionMatches[1].instruction.methodRef!!
+}
 
 /**
  * Tabs of the browse response (singleColumnBrowseResultsRenderer).

@@ -16,6 +16,7 @@ import io.github.nexalloy.hookMethod
 import io.github.nexalloy.invokeOriginalMethod
 import io.github.nexalloy.morphe.shared.misc.initialization.initializationPatch
 import io.github.nexalloy.morphe.shared.misc.settings.AddPreferencesFromResourceFingerprint
+import io.github.nexalloy.morphe.shared.misc.settings.SettingsNameHook
 import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
@@ -28,7 +29,9 @@ import io.github.nexalloy.morphe.youtube.misc.commandrouter.commandRouterHookPat
 import io.github.nexalloy.morphe.youtube.misc.fix.accessibility.fixAccessibilityPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.guidecache.fixGuideCachePatch
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
+import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_45_or_greater
 import io.github.nexalloy.morphe.youtube.shared.YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE
@@ -36,19 +39,20 @@ import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 import org.luckypray.dexkit.wrap.DexMethod
 
-@Suppress("UNREACHABLE_CODE")
 val SettingsHook = patch(
     name = "<SettingsHook>"
 ) {
     dependsOn(
         PlayerOverlayButtonsSettings,
         commandRouterHookPatch,
+        VersionCheck,
         fixGuideCachePatch,
         fixAccessibilityPatch,
         fixPagePaddingPatch,
         initializationPatch()
     )
 
+    val settingsName = SettingsNameHook(this)
     AddPreferencesFromResourceFingerprint.hookMethod {
         val settings_fragment = ResourceUtils.getXmlIdentifier("settings_fragment")
         val settings_fragment_cairo = ResourceUtils.getXmlIdentifier("settings_fragment_cairo")
@@ -61,6 +65,7 @@ val SettingsHook = patch(
             }
 
             param.invokeOriginalMethod(arrayOf(xml))
+            settingsName.apply(param.thisObject, cairo = xml == R.xml.yt_morphe_settings_cairo)
         }
     }
 
@@ -93,13 +98,40 @@ val SettingsHook = patch(
         }
     }
 
+    if (!is_21_30_or_greater) {
+        PreferenceScreen.NAVIGATION.addPreferences(
+            SwitchPreference("morphe_restore_old_settings_menus")
+        )
+    }
+
+    PreferenceScreen.MORPHE_SETTINGS.addPreferences(
+        SwitchPreference("morphe_settings_search_bar", summary = true),
+        SwitchPreference("morphe_settings_search_history"),
+        SwitchPreference("morphe_show_menu_icons"),
+        SwitchPreference("morphe_native_snackbar", summary = true),
+        *morpheSettingsPreferences()
+    )
+
+    PreferenceScreen.addAboutPreference(PreferenceScreen.MISCELLANEOUS)
+
     // Update shared dark mode status based on YT theme.
     // This is needed because YT allows forcing light/dark mode
     // which then differs from the system dark mode status.
-    ::setThemeFingerprint.hookMethod {
+    SetThemeFingerprint.hookMethod {
         after { param ->
-            YouTubeActivityHook.updateLightDarkModeStatus(param.result as Enum<*>)
+            if (!param.hasThrowable()) YouTubeActivityHook.updateLightDarkModeStatus(param.result as Enum<*>)
         }
+    }
+
+    // Add setting to force Cairo settings fragment on/off.
+    if (!is_21_30_or_greater) {
+        insertLiteralOverride(45532100L, YouTubeActivityHook::useCairoSettingsFragment)
+    }
+
+    // Bold icon resources are found starting in 20.23, but many YT icons are not bold.
+    // 20.31 is the first version that seems to have all the bold icons.
+    if (is_20_31_or_greater) {
+        insertLiteralOverride(45685201L, YouTubeActivityHook::useBoldIcons)
     }
 
     // Show a line above the titled categories of the Morphe settings, like the YouTube settings.
@@ -123,7 +155,8 @@ val SettingsHook = patch(
         }
     }
 
-    // Show extension messages in the YouTube snackbar using the shared command router.
+    // Show the extension messages in the YouTube snackbar instead of a toast,
+    // by running the command a server response shows a snackbar with.
     DexMethod("$YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE->onCreate(Landroid/os/Bundle;)V").hookMethod {
         before {
             AutoExportSettings.registerIfEnabled()
@@ -131,6 +164,7 @@ val SettingsHook = patch(
         }
     }
 
+    // Show the snackbars right above the navigation bar and the miniplayer.
     BottomUiContainerOnLayoutFingerprint.hookMethod(scopedHook(
         FrameLayout::class.java.getDeclaredMethod("onLayout", Boolean::class.javaPrimitiveType,
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
@@ -143,21 +177,15 @@ val SettingsHook = patch(
         }
     })
 
-    PreferenceScreen.addAboutPreference(PreferenceScreen.MISCELLANEOUS)
-
+    // All players share one media session and one background playback. A player that did not start
+    // the session can stop them, for example the player of the comment replies panel when the panel is closed.
+    // TODO: Track the player at each background-service stop and at media-session stops before 21.42.
+    // TODO: Prepare background playback while the main activity pauses, excluding inline feed videos,
+    // and start the session if the watch player took over playback from the feed.
+    // 21.42+ has an A/B flag that does the same for the session stop only.
     if (is_21_42_or_greater) {
         insertLiteralOverride(45857115L, true)
     }
-    // TODO: Port FixMediaSessionStopPatch's player ownership tracking for background-service stops
-    // and media-session stops before 21.42. This requires resolving the player at each call site.
-
-    PreferenceScreen.MORPHE_SETTINGS.addPreferences(
-        SwitchPreference("morphe_settings_search_bar", summary = true),
-        SwitchPreference("morphe_settings_search_history"),
-        SwitchPreference("morphe_show_menu_icons"),
-        SwitchPreference("morphe_native_snackbar", summary = true),
-        *morpheSettingsPreferences()
-    )
 
     PreferenceScreen.close()
 }
@@ -258,6 +286,12 @@ object PreferenceScreen : BasePreferenceScreen(
         sorting = Sorting.UNSORTED,
         group = INTEGRATIONS
     )
+    val DISCORD_RPC = rootScreen(
+        key = "morphe_discord_rpc_screen",
+        icon = "discord_rpc",
+        sorting = Sorting.UNSORTED,
+        group = INTEGRATIONS
+    )
     val GENERAL = rootScreen(
         key = "morphe_general_screen",
         icon = "general",
@@ -266,9 +300,20 @@ object PreferenceScreen : BasePreferenceScreen(
         titleKey = "morphe_general_title",
         group = APP
     )
+    val APPEARANCE = rootScreen(
+        key = "morphe_appearance_screen",
+        icon = "appearance",
+        titleKey = "morphe_appearance_title",
+        group = APP
+    )
     val NAVIGATION = rootScreen(
         key = "morphe_navigation_screen",
         icon = "navigation",
+        group = APP
+    )
+    val PRIVACY = rootScreen(
+        key = "morphe_privacy_screen",
+        icon = "privacy",
         group = APP
     )
     val MORPHE_SETTINGS = rootScreen(
@@ -279,7 +324,7 @@ object PreferenceScreen : BasePreferenceScreen(
     val MISC = rootScreen(
         key = "morphe_advanced_screen",
         icon = "advanced",
-        titleKey = "morphe_advanced_screen_title",
+        titleKey = "morphe_captions_advanced_title",
         group = MISCELLANEOUS
     )
 
@@ -304,17 +349,34 @@ object PreferenceScreen : BasePreferenceScreen(
         key = "morphe_video_quality_category",
         categorySorting = Sorting.UNSORTED
     )
+    val VIDEO_SPEED = VIDEO.Category(
+        key = "morphe_video_speed_category",
+        categorySorting = Sorting.UNSORTED
+    )
+    val VIDEO_AUDIO = VIDEO.Category(
+        key = "morphe_video_audio_category",
+        categorySorting = Sorting.BY_TITLE
+    )
     val VIDEO_PICTURE = VIDEO.Category(
         key = "morphe_video_picture_category",
         categorySorting = Sorting.BY_TITLE
     )
+    val VIDEO_PLAYBACK = VIDEO.Category(
+        key = "morphe_video_playback_category",
+        titleKey = "morphe_settings_group_playback_title",
+        categorySorting = Sorting.BY_TITLE
+    )
 
+    val PLAYER_FULLSCREEN = PLAYER.Category(key = "morphe_player_fullscreen_category")
+    val PLAYER_AUTOPLAY = PLAYER.Category(key = "morphe_player_autoplay_category")
     val PLAYER_BACKGROUND = PLAYER.Category(key = "morphe_player_background_category")
+    val PLAYER_END_SCREEN = PLAYER.Category(key = "morphe_player_end_screen_category")
     val PLAYER_COMPONENTS = PLAYER.Category(key = "morphe_player_components_category")
 
-    val FEED_VIDEO_MENU = FEED.Category(key = "morphe_feed_video_menu_category")
     val FEED_THUMBNAILS = FEED.Category(key = "morphe_feed_thumbnails_category")
+    val FEED_VIDEO_MENU = FEED.Category(key = "morphe_feed_video_menu_category")
     val FEED_POSTS = FEED.Category(key = "morphe_feed_posts_category")
+    val FEED_PLAYLISTS = FEED.Category(key = "morphe_feed_playlists_category")
 
     override fun commit(preference: BasePreference) {
         preferences += preference

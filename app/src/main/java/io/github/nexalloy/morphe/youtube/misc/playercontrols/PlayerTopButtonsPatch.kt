@@ -14,6 +14,9 @@ private val topButtons = mutableListOf<(View) -> Unit>()
 
 /**
  * Adds a button to the top of the player. The order of the buttons is set by the extension.
+ *
+ * @param button Button to register.
+ * @param initializeTopButton Extension method that adds the button to the controls.
  */
 internal fun addPlayerTopButton(button: PlayerButton, initializeTopButton: (View) -> Unit) {
     button.registered = true

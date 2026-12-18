@@ -528,7 +528,9 @@ internal val textPaintUnitDraw = findMethodDirect {
     }
 }
 
-/** The id of the node that a RenderNext paint unit draws. */
+/**
+ * The id of the node that a RenderNext paint unit draws.
+ */
 @AllowAbstract
 internal object PaintUnitGetNodeIdFingerprint : Fingerprint(
     definingClass = PAINT_UNIT_CLASS,
@@ -536,7 +538,9 @@ internal object PaintUnitGetNodeIdFingerprint : Fingerprint(
     parameters = listOf()
 )
 
-/** Measures a RenderNext node again, and resizes its element if the size changed. */
+/**
+ * Measures a RenderNext node again, and resizes its element if the size changed.
+ */
 @RequireAppVersion(minVersion = "21.13.000")
 internal object NodeTreeProcessorRelayoutNodeFingerprint : Fingerprint(
     definingClass = NODE_TREE_PROCESSOR_CLASS,

@@ -86,7 +86,8 @@ val videoStateParameterField = findFieldDirect {
 }
 
 /**
- * Hands the controls state to the controls overlay, which passes it on to the play and pause button.
+ * Hands the controls state ([ControlsStateToStringFingerprint]) to the controls overlay,
+ * which passes it on to the play and pause button ([PlayPauseButtonControlsStateFingerprint]).
  * The button gets it only after the controls are shown for the first time.
  */
 internal object ControlsOverlayControlsStateFingerprint : Fingerprint(

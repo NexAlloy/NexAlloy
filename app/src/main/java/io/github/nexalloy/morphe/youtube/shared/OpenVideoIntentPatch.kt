@@ -12,6 +12,9 @@ val openVideoIntentPatch = patch(
     description = "Provides hooks into intent components before videos open."
 ) {
     dependsOn(VersionCheck)
+    // TODO: Normalize the immutable watch command, then run interceptors and context hooks
+    // before native descriptor construction when porting NativePlaylistQueue and OpenChannelOfLiveAvatar.
+    // TODO: Expose playback descriptor transforms for PlaybackSessionHook before notifying observers.
     val getVideoId = ::playbackStartVideoIdMethod.method
 
     VideoPlaybackIntentFingerprint.hookMethod(scopedHook(::regularVideoPlaybackStartDescriptorGetter.method) {

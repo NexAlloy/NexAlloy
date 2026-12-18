@@ -12,7 +12,6 @@ import io.github.nexalloy.morphe.youtube.video.speed.remember.RememberPlaybackSp
 import io.github.nexalloy.morphe.youtube.video.speed.settingsMenuVideoSpeedGroup
 import io.github.nexalloy.patch
 
-/* unused */
 val channelWhitelistPatch = patch(
     name = "Channel whitelist",
     description = "Adds options to allow whitelisting specific channels to show ads or override playback speeds."
@@ -28,7 +27,8 @@ val channelWhitelistPatch = patch(
             key = "morphe_ads_channel_whitelist",
             tag = ChannelWhitelistPreference::class.java,
             selectable = true
-        )
+        ),
+        SwitchPreference("morphe_ads_channel_whitelist_flyout_menu", summary = true)
     )
 
     settingsMenuVideoSpeedGroup.add(
@@ -38,9 +38,7 @@ val channelWhitelistPatch = patch(
             selectable = true
         )
     )
-
-    PreferenceScreen.FEED.addPreferences(
-        SwitchPreference("morphe_ads_channel_whitelist_flyout_menu", summary = true),
+    settingsMenuVideoSpeedGroup.add(
         SwitchPreference("morphe_playback_speed_channel_whitelist_flyout_menu", summary = true)
     )
 

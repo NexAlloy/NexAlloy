@@ -7,6 +7,10 @@ import io.github.nexalloy.morphe.youtube.interaction.downloads.GeneratedRegistry
 import io.github.nexalloy.morphe.youtube.interaction.downloads.ProtobufClassParseByteArrayWithRegistryFingerprint
 import io.github.nexalloy.patch
 
+/**
+ * Hooks the command router of each activity, so the extension can run commands
+ * the same as the commands of server responses.
+ */
 internal val commandRouterHookPatch = patch(
     description = "Hooks the command router of each activity so the extension can run commands."
 ) {
@@ -16,6 +20,7 @@ internal val commandRouterHookPatch = patch(
     val registry = GeneratedRegistryFingerprint.method.invoke(null)
     CommandRouterConstructorFingerprint.hookMethod {
         after {
+            if (it.hasThrowable()) return@after
             val adapter = it.thisObject.createProxy { reference ->
                 CommandRouterPatch.CommandRouter { command, context ->
                     reference.get()?.let { router ->
