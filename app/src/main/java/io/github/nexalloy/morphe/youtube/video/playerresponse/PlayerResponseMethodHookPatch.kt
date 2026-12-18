@@ -1,5 +1,7 @@
 package io.github.nexalloy.morphe.youtube.video.playerresponse
 
+import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_46_or_greater
 import io.github.nexalloy.patch
 
 private val hooks = mutableSetOf<Hook<*>>()
@@ -8,40 +10,40 @@ fun addPlayerResponseMethodHook(hook: Hook<*>) {
     hooks += hook
 }
 
+// Xposed omits the receiver from the parameter numbers of the patched method.
+private const val PARAMETER_VIDEO_ID = 0
+private const val PARAMETER_PROTO_BUFFER = 2
+private const val PARAMETER_PLAYLIST_ID = 3
+private const val PARAMETER_IS_SHORT_AND_OPENING_OR_PLAYING = 12
+
 val PlayerResponseMethodHook = patch {
-    val PARAMETER_VIDEO_ID = 0
-    val PARAMETER_PROTO_BUFFER = 2
-    val PARAMETER_PLAYLIST_ID = 3
-    var parameterIsShortAndOpeningOrPlaying = -1
-    ::playerParameterBuilderFingerprint.dexMethod.apply {
-        parameterIsShortAndOpeningOrPlaying =
-            paramTypeNames.zip(paramTypeNames.indices)
-                .indexOfFirst { (type, i) -> i >= 10 && type == "boolean" }
-    }.hookMethod {
+    dependsOn(VersionCheck)
+
+    val fingerprint = if (is_20_46_or_greater) {
+        PlayerParameterBuilderFingerprint
+    } else {
+        PlayerParameterBuilder2026Fingerprint
+    }
+    fingerprint.hookMethod {
         before { param ->
             val videoId = param.args[PARAMETER_VIDEO_ID] as String
             var protobuf = param.args[PARAMETER_PROTO_BUFFER] as String
-            var playlistId = param.args[PARAMETER_PLAYLIST_ID] as String?
+            val playlistId = param.args[PARAMETER_PLAYLIST_ID] as String?
             val isShortAndOpeningOrPlaying =
-                param.args[parameterIsShortAndOpeningOrPlaying] as Boolean
+                param.args[PARAMETER_IS_SHORT_AND_OPENING_OR_PLAYING] as Boolean
 
-            // Reverse the order in order to preserve insertion order of the hooks.
-            val beforeVideoIdHooks =
-                hooks.filterIsInstance<Hook.ProtoBufferParameterBeforeVideoId>().asReversed()
-            val playlistIdHooks = hooks.filterIsInstance<Hook.PlaylistId>().asReversed()
-            val videoIdHooks = hooks.filterIsInstance<Hook.VideoId>().asReversed()
-            val afterVideoIdHooks = hooks.filterIsInstance<Hook.ProtoBufferParameter>().asReversed()
-
-            beforeVideoIdHooks.forEach {
+            // Upstream prepends instructions. Run the resulting groups in execution order,
+            // preserving registration order within each group.
+            hooks.filterIsInstance<Hook.ProtoBufferParameterBeforeVideoId>().forEach {
                 protobuf = it(protobuf, videoId, isShortAndOpeningOrPlaying)
             }
-            playlistIdHooks.forEach {
-                it(playlistId, isShortAndOpeningOrPlaying)
-            }
-            videoIdHooks.forEach {
+            hooks.filterIsInstance<Hook.VideoId>().forEach {
                 it(videoId, isShortAndOpeningOrPlaying)
             }
-            afterVideoIdHooks.forEach {
+            hooks.filterIsInstance<Hook.PlaylistId>().forEach {
+                it(playlistId, isShortAndOpeningOrPlaying)
+            }
+            hooks.filterIsInstance<Hook.ProtoBufferParameter>().forEach {
                 protobuf = it(protobuf, videoId, isShortAndOpeningOrPlaying)
             }
             param.args[PARAMETER_PROTO_BUFFER] = protobuf

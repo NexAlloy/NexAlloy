@@ -72,13 +72,62 @@ val appPatchConfigurations = listOf(
 
 ```
 
+### Porting a Morphe Patch
+
+Start with the [patch porting rules](.agents/skills/merge-upstream-patches/references/patch-porting.md).
+For a release sync, use the diff to identify affected ports, then compare each
+complete patch with the target revision. For a [full audit](.agents/skills/merge-upstream-patches/SKILL.md#audit-existing-ports),
+also check unchanged files, disabled dependencies and partial implementations.
+
+Trace a feature through three places.
+
+1. **Registration.** Follow [AppPatchInfo.kt](app/src/main/java/io/github/nexalloy/AppPatchInfo.kt)
+   to the app's patch array and its `dependsOn` calls. Check where the app consumes
+   registered callbacks and flag overrides. [YouTube](app/src/main/java/io/github/nexalloy/morphe/youtube/YoutubeHook.kt)
+   and [Music](app/src/main/java/io/github/nexalloy/morphe/music/MusicHook.kt) share
+   code but install different hooks.
+2. **Execution.** Map each upstream injection to the value it reads or changes.
+   Preserve the order the patched app executes, including when the patcher
+   repeatedly inserts instructions at index zero. Check the concrete method,
+   receiver and version branch on each relevant APK.
+3. **Settings.** Follow the option from screen and category to its extension
+   callback. Keep upstream order, version guards, comments and resources.
+   Check the final properties after the local preference builder runs.
+   For example, `NonInteractivePreference` needs `selectable = true` for a
+   tappable custom control.
+
+Prefer an existing runtime hook or a small, verifiable adaptation. If a feature
+would require maintaining fragile mappings across releases, document the
+missing step with a `TODO` in its upstream position and comment out the complete
+unsupported Preference. Keep working parts available.
+
+#### Scoped callbacks
+
+The [hook DSL](app/src/main/java/io/github/nexalloy/Helper.kt) runs the outer
+configuration block when the patch installs. Put app-triggered work inside
+`before` or `after`. A scoped callback runs only while the outer method is
+active on the same thread. In [first-run initialization](app/src/main/java/io/github/nexalloy/morphe/shared/misc/initialization/initializationPatch.kt),
+`putLong` is the concrete editor method and the key identifies the relevant write.
+
+```kotlin
+GlobalConfigGroupFingerprint.hookMethod(scopedHook(putLong) {
+    before {
+        if (it.args[0] == COLD_STORED_TIMESTAMP) InitializationPatch.onGlobalConfigUpdated()
+    }
+})
+```
+
+Here `it` describes the inner call and `outerParam` describes the enclosing
+call. In an `after` callback, check `hasThrowable()` before transforming the result.
+
 ### Porting Upstream Fingerprints
 
 Declare reusable fingerprints as named `object`s extending `Fingerprint`. Use the
 constructor arguments for the method signature, class constraints, strings, and
 instruction filters. Inside a patch, `SomeFingerprint.hookMethod(...)` resolves and
-hooks the method. In a DexKit context, `SomeFingerprint()` resolves a unique
-method. See [FingerprintCompat.kt](app/src/main/java/io/github/nexalloy/morphe/FingerprintCompat.kt).
+hooks the method. In a DexKit context, `SomeFingerprint()` is shorthand for
+`SomeFingerprint.match().method`. Both require a unique match.
+See [FingerprintCompat.kt](app/src/main/java/io/github/nexalloy/morphe/FingerprintCompat.kt).
 
 - Use DEX descriptors such as `"Z"` and `"Landroid/view/View;"` for types.
   `parameters = emptyList()` matches a method with no parameters. A descriptor
@@ -112,8 +161,8 @@ Use `methodCall`, `fieldAccess`, and `opcode` to describe instructions. The
 filters match in declaration order and can specify locations such as
 `MatchAfterImmediately()` relative to the previous match.
 
-DexKit matches the instruction sequence natively, so order and distance narrow
-candidates without extra annotations.
+Use `anyInstruction(...)` for alternatives at a single instruction position.
+It accepts different filter types in the same group.
 
 ```kotlin
 internal object MotionEventFingerprint : Fingerprint(
@@ -128,11 +177,20 @@ internal object MotionEventFingerprint : Fingerprint(
 )
 ```
 
-Call `MotionEventFingerprint()` to resolve the method. It returns
-`match().method` and fails when no method or more than one method matches. Use
-`matchOrNull()` for an optional method and `matchAll()` when several are
-expected. The same match supplies `instructionMatches` and `stringMatches` on
-demand.
+Call `MotionEventFingerprint()` to resolve the method. Instruction filters apply
+even to a single candidate. DexKit evaluates supported sequences directly.
+Sequences with unsupported predicates use the Kotlin matcher. Read
+`MotionEventFingerprint.instructionMatches` for captured operands and indices.
+Use `matchOrNull()` for an optional method and `matchAll()` when several are
+expected.
+
+When the hook targets a method or field referenced by an instruction, expose
+that member through `findMethodDirect` or `findFieldDirect` in `Fingerprints.kt`.
+Resolve it in the patch with `::finder.method` or `::finder.field`.
+Keep the runtime version check and the test range aligned. Use
+`@RequireAppVersion` on objects and `@get:RequireAppVersion` on finder properties.
+These annotations control test selection. The patch still needs to choose the
+appropriate branch at runtime.
 
 ### Extension Modules
 
@@ -147,10 +205,19 @@ package name. The fingerprint test runner covers all supported apps listed in
 and [FingerprintsKtTest.kt](app/src/test/java/io/github/nexalloy/FingerprintsKtTest.kt)).
 
 ```sh
-./gradlew :app:testDebugUnitTest --tests io.github.nexalloy.FingerprintsKtTest
+./gradlew :app:assembleDebug :app:testDebugUnitTest --tests io.github.nexalloy.FingerprintsKtTest
 ```
 
-Check the matched descriptors in `app/build/reports/fingerprints/testDebugUnitTest.json`.
+Use the [APK coverage rules](.agents/skills/test-fingerprints/SKILL.md) and
+check `app/build/reports/fingerprints/testDebugUnitTest.json` for the expected
+APKs, packages and final member descriptors. Investigate empty groups, unexpected
+skips and changed targets. The runner discovers packages via `Fingerprints.kt`
+and includes shared packages for YouTube and Music.
+
+Verify the affected feature separately. For a setting, check that the entry
+appears in the right category, responds to input and changes behavior when
+enabled or disabled. Report which of the build, fingerprint and device checks
+you performed.
 
 ## Staying in Sync
 

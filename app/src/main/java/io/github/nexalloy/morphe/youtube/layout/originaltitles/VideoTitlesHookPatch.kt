@@ -48,8 +48,8 @@ internal val videoTitlesHookPatch = patch(
     hookLithoSpannableString(RestoreOriginalTitlesPatch::onLithoTextLoaded)
     hookRenderNextSpannableString(RestoreOriginalTitlesPatch::onLithoTextLoaded)
 
-    // RenderNext lays out a title that is loading with the text it replaces, as the loading text is shorter,
-    // and the loading text is drawn in the bounds of the text. The text hook of RenderNext is used from 21.13.
+    // RenderNext sizes a title that is loading for the loading text, which is drawn as a placeholder
+    // until the title is found. The text hook of RenderNext is used from 21.13.
     if (is_21_13_or_greater) {
         TextPaintUnitSetLayoutFingerprint.hookMethod {
             before {

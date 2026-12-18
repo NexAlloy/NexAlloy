@@ -13,7 +13,6 @@ import app.morphe.extension.youtube.patches.PostTranslatePatch
 import io.github.nexalloy.createProxy
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
-import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
 import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
@@ -21,6 +20,7 @@ import io.github.nexalloy.morphe.youtube.layout.flyout.flyoutPatch
 import io.github.nexalloy.morphe.youtube.misc.feedcards.feedVideoCardsHookPatch
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.youtube.misc.translation.translationLanguageSettingsPatch
 import io.github.nexalloy.patch
 import java.util.WeakHashMap
 
@@ -33,11 +33,11 @@ val postTranslatePatch = patch(
         lithoSpannableStringPatch,
         flyoutPatch,
         feedVideoCardsHookPatch,
+        translationLanguageSettingsPatch,
     )
 
     PreferenceScreen.FEED_POSTS.addPreferences(
         SwitchPreference("morphe_post_translate", summary = true),
-        ListPreference("morphe_post_translate_language"),
     )
 
     setExtensionIsPatchIncluded(PostTranslatePatch::class.java)

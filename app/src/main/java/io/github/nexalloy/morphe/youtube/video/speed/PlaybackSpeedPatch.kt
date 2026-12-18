@@ -15,9 +15,13 @@ import io.github.nexalloy.morphe.youtube.video.speed.shorts.ShortsPlaybackSpeedF
 import io.github.nexalloy.patch
 
 /**
- * Speed menu settings.  Used to organize all speed related settings together.
+ * Speed menu settings. Used to organize all speed related settings together.
  */
 internal val settingsMenuVideoSpeedGroup = mutableSetOf<BasePreference>()
+
+/**
+ * Shorts speed settings. Used to keep the Shorts speed settings together in the Shorts settings.
+ */
 internal val settingsMenuShortsSpeedGroup = mutableSetOf<BasePreference>()
 
 @Suppress("unused")
@@ -35,9 +39,8 @@ val PlaybackSpeed = patch(
 
     setExtensionIsPatchIncluded(VideoInformation::class.java)
 
-    PreferenceScreen.VIDEO.addPreferences(
+    PreferenceScreen.VIDEO_SPEED.addPreferences(
         PreferenceCategory(
-            key = "morphe_zz_video_key", // Dummy key to force the speed settings last.
             titleKey = null,
             sorting = Sorting.UNSORTED,
             tag = NoTitlePreferenceCategory::class.java,

@@ -1,8 +1,10 @@
 package io.github.nexalloy.morphe.youtube.misc.settings
 
 import io.github.nexalloy.RequireAppVersion
+import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findFieldDirect
@@ -10,37 +12,8 @@ import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
-import io.github.nexalloy.morphe.resourceMappings
-import io.github.nexalloy.morphe.string
-import java.lang.reflect.Modifier
+import io.github.nexalloy.morphe.resourceLiteral
 import org.luckypray.dexkit.query.enums.StringMatchType
-
-val PreferenceFragmentCompatClass = findClassDirect {
-    findClass {
-        matcher {
-            usingStrings(
-                "Could not create RecyclerView",
-                "Content has view with id attribute 'android.R.id.list_container' that is not a ViewGroup class",
-                "androidx.preference.PreferenceFragmentCompat.PREFERENCE_ROOT"
-            )
-        }
-    }.single()
-}
-
-val PreferenceFragmentCompat_addPreferencesFromResource = findMethodDirect {
-    PreferenceFragmentCompatClass().let { preferenceFragmentCompat ->
-        preferenceFragmentCompat.findMethod {
-            matcher {
-                returnType = "void"
-                paramTypes("int")
-            }
-        }.singleOrNull() ?: preferenceFragmentCompat.findMethod {
-            matcher {
-                name = "addPreferencesFromResource"
-            }
-        }.single()
-    }
-}
 
 val licenseActivityClass = findClassDirect {
     findClass {
@@ -62,18 +35,26 @@ val licenseActivityNOTonCreate = findMethodListDirect {
     licenseActivityClass().methods.filter { it.name != "onCreate" && it.isMethod }
 }
 
-val appearanceStringId get() = resourceMappings["string", "app_theme_appearance_dark"]
+/** Value of 'android.R.id.title'. A public id of the framework never changes. */
+private const val ANDROID_TITLE_ID = 0x1020016L
 
-val setThemeFingerprint = findMethodDirect {
-    findMethod {
-        matcher {
-            modifiers = Modifier.PUBLIC or Modifier.FINAL
-            paramCount = 0
-            addUsingNumber(appearanceStringId)
-        }
-    }.single { it.returnTypeName != "void" }
-}
+internal const val SETTINGS_SECTION_HEADER_CATEGORY_CLASS =
+    "com.google.android.apps.youtube.app.settings.SettingsSectionHeaderCategory"
 
+internal const val YOUTUBE_TEXT_VIEW_CLASS = "Lcom/google/android/libraries/youtube/common/ui/YouTubeTextView;"
+
+internal object SetThemeFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "L",
+    parameters = listOf(),
+    filters = listOf(
+        resourceLiteral(ResourceType.STRING, "app_theme_appearance_dark"),
+    )
+)
+
+/**
+ * Lays out the snackbars and the other bottom messages, then keeps the top of the shown one.
+ */
 internal object BottomUiContainerOnLayoutFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/apps/youtube/app/common/ui/bottomui/BottomUiContainer;",
     name = "onLayout",
@@ -88,11 +69,11 @@ internal object BottomUiContainerOnLayoutFingerprint : Fingerprint(
  */
 @RequireAppVersion(minVersion = "21.45.000")
 internal object SettingsSectionHeaderCategoryBindFingerprint : Fingerprint(
-    definingClass = "Lcom/google/android/apps/youtube/app/settings/SettingsSectionHeaderCategory;",
+    definingClass = "L${SETTINGS_SECTION_HEADER_CATEGORY_CLASS.replace('.', '/')};",
     returnType = "V",
     parameters = listOf("L"),
     filters = listOf(
-        literal(0x1020016L), // android.R.id.title.
+        literal(ANDROID_TITLE_ID),
         // Sets the font, or is null if the app does not use its own font.
         fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT),
         // Style of the section titles.
@@ -101,7 +82,7 @@ internal object SettingsSectionHeaderCategoryBindFingerprint : Fingerprint(
             returnType = "V",
             parameters = listOf(
                 "L", "Landroid/content/Context;",
-                "Lcom/google/android/libraries/youtube/common/ui/YouTubeTextView;"
+                YOUTUBE_TEXT_VIEW_CLASS
             )
         )
     )

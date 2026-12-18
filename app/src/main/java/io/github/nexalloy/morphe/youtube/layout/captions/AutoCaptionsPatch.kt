@@ -36,16 +36,22 @@ val AutoCaptions = patch(
             sorting = Sorting.UNSORTED,
             preferences = setOf(
                 ListPreference("morphe_auto_captions_style", tag = CaptionVisibilityPreference::class.java),
-                // TODO Known languages require the accepted audio format and playback timeline hooks on 21.30+.
-                // NonInteractivePreference("morphe_caption_known_audio_languages",
-                //     tag = KnownCaptionLanguagesPreference::class.java, selectable = true,
-                //     summaryKey = "morphe_caption_known_audio_languages_summary"),
+                // Known languages use the audio accepted for playback, which is hooked in 21.30+.
+                // if (is_21_30_or_greater) {
+                //     NonInteractivePreference(
+                //         "morphe_caption_known_audio_languages",
+                //         tag = KnownCaptionLanguagesPreference::class.java,
+                //         selectable = true,
+                //         summaryKey = "morphe_caption_known_audio_languages_summary",
+                //     )
+                // },
                 NonInteractivePreference("morphe_caption_reset_cc",
                     tag = CaptionVisibilityResetPreference::class.java, selectable = true)
             )
         )
     )
 
+    // TODO: Hook accepted audio formats and the playback timeline for known languages on 21.30+.
     val playerVisibility = if (is_21_30_or_greater) installCaptionPlayerScope() else null
 
     val reason = ::captionSelectionReasonField.field
@@ -53,7 +59,7 @@ val AutoCaptions = patch(
     val owners = ::forcedCaptionOwnerFields.fieldList
     SubtitleManagerFingerprint.hookMethod {
         before {
-            val owner = owners.fold(it.thisObject as Any?) { value, field -> value?.let(field::get) }
+            val owner = owners.fold(it.thisObject) { value, field -> value?.let(field::get) }
             if (owner != null) {
                 val original = forced.getBoolean(owner)
                 val shown = AutoCaptionsPatch.showForcedCaptions(original)

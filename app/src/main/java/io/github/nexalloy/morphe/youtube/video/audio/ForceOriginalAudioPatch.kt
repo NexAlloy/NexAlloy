@@ -49,8 +49,7 @@ val ForceOriginalAudio = forceOriginalAudioPatch(
             }
         }
     },
-    forcedServerAdaptiveStreaming = { is_21_26_or_greater },
     mainActivityOnCreateFingerprint = YouTubeActivityOnCreateFingerprint,
-    subclassExtensionClassDescriptor = "Lapp/morphe/extension/youtube/patches/ForceOriginalAudioPatch;",
-    preferenceScreen = PreferenceScreen.VIDEO,
+    setEnabled = ForceOriginalAudioPatch::setEnabled,
+    preferenceScreen = PreferenceScreen.VIDEO_AUDIO,
 )

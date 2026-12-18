@@ -6,12 +6,15 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchBeforeImmediately
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
+import io.github.nexalloy.morphe.ResourceType
+import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
-import io.github.nexalloy.morphe.resourceMappings
+import io.github.nexalloy.morphe.resourceLiteral
+import io.github.nexalloy.morphe.youtube.shared.LayoutConstructorFingerprint
 import io.github.nexalloy.morphe.youtube.shared.SeekbarFingerprint
 
 internal object AppendTimeFingerprint : Fingerprint(
@@ -33,6 +36,16 @@ internal object AppendTimeFingerprint : Fingerprint(
     ),
 )
 
+internal object ControlsOverlayFingerprint : Fingerprint(
+    classFingerprint = LayoutConstructorFingerprint,
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "inset_overlay_view_layout"),
+        checkCast("Landroid/widget/FrameLayout;", MatchAfterWithin(20))
+    )
+)
+
 internal object RectangleFieldInvalidatorFingerprint : Fingerprint(
     classFingerprint = SeekbarFingerprint,
     returnType = "V",
@@ -51,18 +64,6 @@ val seekbarOnDrawFingerprint = findMethodDirect {
     SeekbarFingerprint().declaredClass!!.findMethod {
         matcher {
             name = "onDraw"
-        }
-    }.single()
-}
-
-val inset_overlay_view_layout get() = resourceMappings["id", "inset_overlay_view_layout"]
-
-val controlsOverlayFingerprint = findMethodDirect {
-    findMethod {
-        matcher {
-            addUsingNumber(inset_overlay_view_layout)
-            paramCount = 0
-            returnType = "void"
         }
     }.single()
 }

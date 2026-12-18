@@ -1,20 +1,25 @@
 package io.github.nexalloy.morphe.youtube.misc.playercontrols
 
+import android.view.View
+import android.widget.ImageView
 import app.morphe.extension.youtube.patches.LegacyPlayerControlsPatch
 import app.morphe.extension.youtube.patches.spans.MetapanelTextColorFilter
 import io.github.nexalloy.PatchExecutor
+import io.github.nexalloy.morphe.ResourceType
+import io.github.nexalloy.morphe.getResourceId
 import io.github.nexalloy.morphe.shared.layout.theme.lithoColorHookPatch
 import io.github.nexalloy.morphe.shared.layout.theme.lithoDrawableColorHook
 import io.github.nexalloy.morphe.shared.misc.litho.context.ConversionContext
+import io.github.nexalloy.morphe.shared.misc.litho.context.conversionContextPatch
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.spans.addSpanFilter
 import io.github.nexalloy.morphe.shared.misc.spans.inclusiveSpanPatch
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
-import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_49_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_28_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_40_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_04_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_05_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_08_or_greater
@@ -25,6 +30,8 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_36_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_38_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_41_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_47_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_49_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -65,6 +72,7 @@ val LegacyPlayerControls = patch(
         PlayerControlsOverlayVisibility,
         VersionCheck,
         inclusiveSpanPatch,
+        conversionContextPatch,
         lithoColorHookPatch { is_21_30_or_greater },
     )
 
@@ -130,9 +138,10 @@ val LegacyPlayerControls = patch(
 
     // A/B test for a slightly different bottom overlay controls,
     // that uses layout file youtube_video_exploder_controls_bottom_ui_container.xml
-    // The change to support this is simple and only requires adding buttons to both layout files,
-    // but for now force this different layout off since it's still an experimental test.
-    overrideExploderLayout(45643739L)
+    // Force it off until 21.47, which always uses it.
+    if (!is_21_47_or_greater) {
+        overrideExploderLayout(45643739L)
+    }
 
     // Turn off a/b tests of ugly player buttons that don't match the style of custom player buttons.
     if (!is_21_36_or_greater) {
@@ -145,6 +154,23 @@ val LegacyPlayerControls = patch(
 
     if (is_20_30_or_greater) {
         overrideExploderLayout(45713296)
+    }
+
+    if (is_20_40_or_greater) {
+        // Clear bottom gradient.
+        // This may not be needed if the new bold player overlay icons are in use.
+        // TODO: useNullBottomGradient also clears the nullable field on an intermediate controller.
+        // Its write has no separate call to hook. Hide the view when the overlay looks it up.
+        val gradientId = getResourceId(ResourceType.ID, "bottom_gradient_scrim_overlay")
+        val findView = View::class.java.getMethod("findViewById", Int::class.javaPrimitiveType)
+        PlayerBottomGradientScrimFingerprint.hookMethod(scopedHook(findView) {
+            after {
+                if (it.args[0] == gradientId && !it.hasThrowable()) {
+                    // Make the bottom gradient transparent and hide it.
+                    LegacyPlayerControlsPatch.hideBottomGradientScrim(it.result as? ImageView)
+                }
+            }
+        })
     }
 
     if (is_21_05_or_greater) {

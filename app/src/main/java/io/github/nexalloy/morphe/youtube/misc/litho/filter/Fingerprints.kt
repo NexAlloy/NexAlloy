@@ -22,7 +22,10 @@ import io.github.nexalloy.morphe.shared.misc.proto.RenderNextEnablementCheckFing
 import io.github.nexalloy.morphe.string
 import org.luckypray.dexkit.DexKitBridge
 
-/** Spacing above and below a list item, added by the item decoration since 20.30. */
+/**
+ * toString of the spacing above and below a list item, which the lists add with an item decoration.
+ * Not available on 20.29 and older.
+ */
 @RequireAppVersion(minVersion = "20.30.000")
 internal object DividerInfoToStringFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -31,7 +34,9 @@ internal object DividerInfoToStringFingerprint : Fingerprint(
     filters = listOf(string("DividerInfo(topPadding="))
 )
 
-/** Returns the spacing of a list item, or null if the item has no spacing. */
+/**
+ * Returns the spacing of a list item, or null if the item has no spacing.
+ */
 @RequireAppVersion(minVersion = "20.30.000")
 internal object DividerInfoLookupFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),

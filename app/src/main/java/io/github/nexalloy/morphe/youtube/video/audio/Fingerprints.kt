@@ -15,7 +15,22 @@ import io.github.nexalloy.morphe.youtube.shared.YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE
 /**
  * Media3 DefaultAudioSink, where the audio session id of a newly created AudioTrack is read.
  */
+@RequireAppVersion(minVersion = "21.51.000")
 internal object AudioTrackSessionIdFingerprint : Fingerprint(
+    classFingerprint = Fingerprint(
+        filters = listOf(
+            string("Invalid output channel config (isOffload=")
+        )
+    ),
+    filters = listOf(
+        methodCall(smali = "Landroid/media/AudioTrack;->getAudioSessionId()I"),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately())
+    )
+)
+
+/** 21.50 and older. */
+@RequireAppVersion(maxVersion = "21.51.000")
+internal object AudioTrackSessionIdLegacyFingerprint : Fingerprint(
     classFingerprint = Fingerprint(
         filters = listOf(
             string("ExoPlayer:AudioTrackReleaseThread")

@@ -13,8 +13,12 @@ import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 
 /**
- * RenderNext keeps components in native code. Run the filters on the whole element
- * and pass no bytes to the check when Litho must draw and filter the element instead.
+ * Draws the elements that a Litho filter hides with Litho instead of RenderNext.
+ *
+ * RenderNext keeps the components of an element in its native code, so the Litho filters don't see them.
+ * The app checks the bytes of each element of a list, such as the feed, to choose between RenderNext and Litho.
+ * The extension runs the filters on the whole element, and gives the check no bytes if a filter hides it,
+ * so the element is drawn with Litho and the filter hides it as any other element.
  */
 internal val renderNextFilterPatch = patch(
     description = "Draws the elements that a Litho filter hides with Litho instead of RenderNext."

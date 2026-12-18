@@ -22,6 +22,8 @@ val EnableDebugging = enableDebuggingPatch(
     block = {
         dependsOn(VersionCheck, pushNotificationHookPatch, renderNextHookPatch)
         hookRenderNextLayout(RenderNextLoggingPatch::onRenderNextLayout)
+        // NexAlloy: observers run before filters so notifications are saved before
+        // the hooks of other patches can hide them.
         observePushNotification(
             SavePushNotificationsPatch::savePushNotificationBytes
         )

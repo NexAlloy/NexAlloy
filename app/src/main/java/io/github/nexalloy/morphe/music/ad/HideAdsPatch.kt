@@ -1,3 +1,13 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches
+ *
+ * Original hard forked code:
+ * https://github.com/ReVanced/revanced-patches/commit/724e6d61b2ecd868c1a9a37d465a688e83a74799
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to Morphe contributions.
+ */
+
 package io.github.nexalloy.morphe.music.ad
 
 import android.view.View
@@ -49,14 +59,11 @@ val hideAdsPatch = patch(
         }
     }
 
+    // Hide video ads
     ::showVideoAds.hookMethod {
         before { param ->
             param.args[0] = HideAdsPatch.hideVideoAds(param.args[0] as Boolean)
         }
-    }
-
-    FloatingLayoutFingerprint.hookMethod {
-        after { HideAdsPatch.hidePremiumPromotionBottomSheet(it.result as View) }
     }
 
     // Hide the ad overlay drawn over the player while an ad plays on a cast device.
@@ -67,6 +74,10 @@ val hideAdsPatch = patch(
         }
     })
 
-    // Hide Music Premium promotions.
+    // Hide Music Premium promotions
     hookElement(HideAdsPatch::hideMenuItemPremiumPromo)
+
+    FloatingLayoutFingerprint.hookMethod {
+        after { (it.result as? View)?.let(HideAdsPatch::hidePremiumPromotionBottomSheet) }
+    }
 }

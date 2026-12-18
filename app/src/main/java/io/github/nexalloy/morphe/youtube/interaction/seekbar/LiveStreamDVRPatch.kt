@@ -35,10 +35,14 @@ val liveStreamDVRPatch = patch(
     )
 
     VideoStreamingDataAllowSeekingFingerprint.hookMethod {
-        after { it.result = LiveStreamDVRPatch.enableLiveStreamDVR(it.result as Boolean) }
+        after {
+            if (!it.hasThrowable()) it.result = LiveStreamDVRPatch.enableLiveStreamDVR(it.result as Boolean)
+        }
     }
 
     FormatStreamModelMaxDVRDurationFingerprint.hookMethod {
-        after { it.result = LiveStreamDVRPatch.overrideMaxDVRDurationSeconds(it.result as Double) }
+        after {
+            if (!it.hasThrowable()) it.result = LiveStreamDVRPatch.overrideMaxDVRDurationSeconds(it.result as Double)
+        }
     }
 }

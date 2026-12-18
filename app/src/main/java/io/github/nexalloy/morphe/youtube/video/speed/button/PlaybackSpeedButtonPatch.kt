@@ -1,10 +1,10 @@
 package io.github.nexalloy.morphe.youtube.video.speed.button
 
+import app.morphe.extension.youtube.settings.preference.PlaybackSpeedCyclePreference
 import app.morphe.extension.youtube.videoplayer.PlaybackSpeedDialogButton
 import app.morphe.extension.youtube.videoplayer.PlayerButton
-import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
+import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 import io.github.nexalloy.morphe.youtube.layout.buttons.overlay.addPlayerOverlayPreferences
 import io.github.nexalloy.morphe.youtube.layout.player.buttons.addPlayerBottomButton
@@ -28,9 +28,11 @@ val PlaybackSpeedButton = patch(
         noTitleUnsortedPreferenceCategory(
             SwitchPreference("morphe_playback_speed_dialog_button", summary = true),
             SwitchPreference("morphe_playback_speed_button_cycle", summary = true),
-            TextPreference(
+            NonInteractivePreference(
                 "morphe_playback_speed_button_cycle_speeds",
-                inputType = InputType.TEXT_MULTI_LINE
+                summaryKey = null,
+                tag = PlaybackSpeedCyclePreference::class.java,
+                selectable = true,
             )
         ),
     )

@@ -1,6 +1,7 @@
 package io.github.nexalloy.morphe.youtube.layout.buttons.navigation
 
 import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
@@ -24,21 +25,23 @@ import io.github.nexalloy.callMethod
 import io.github.nexalloy.createProxy
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
+import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
-import io.github.nexalloy.morphe.youtube.interaction.downloads.GeneratedRegistryFingerprint
-import io.github.nexalloy.morphe.youtube.interaction.downloads.ProtobufClassParseByteArrayWithRegistryFingerprint
 import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCreatedFingerprint
 import io.github.nexalloy.morphe.youtube.misc.contexthook.Endpoint
 import io.github.nexalloy.morphe.youtube.misc.contexthook.addOSNameHook
 import io.github.nexalloy.morphe.youtube.misc.contexthook.clientContextHookPatch
-import io.github.nexalloy.morphe.youtube.misc.fix.padding.SearchResultsListBottomPaddingFingerprint
-import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsListSetPaddingMethod
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsListBottomPaddingFingerprint
+import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsSetPadding
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBottomBarContainerHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHook
@@ -50,7 +53,10 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_20_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_45_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.youtube.misc.toolbar.hookToolBar
+import io.github.nexalloy.morphe.youtube.misc.toolbar.toolBarHookPatch
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 import java.lang.reflect.Field
@@ -96,97 +102,100 @@ val NavigationBar = patch(
         NavigationBarHook,
         VersionCheck,
         clientContextHookPatch,
+        toolBarHookPatch,
     )
 
-    val navPreferences = mutableSetOf(
+    val buttonPreferences = setOf(
         SwitchPreference("morphe_hide_home_button"),
         SwitchPreference("morphe_hide_shorts_button"),
         SwitchPreference("morphe_hide_create_button"),
         SwitchPreference("morphe_hide_subscriptions_button"),
         SwitchPreference("morphe_hide_notifications_button"),
         // TODO: Provide another settings entry before allowing users to hide the You tab.
-//        SwitchPreference("morphe_hide_you_button"),
-//        SwitchPreference("morphe_show_search_button"),
-//        SwitchPreference("morphe_show_watch_later_button"),
-//        SwitchPreference("morphe_show_settings_button"),
-//        SwitchPreference("morphe_show_settings_button_type", summary = true),
-        // TODO Custom buttons: item factory, selected Watch later icon and ordering adapters.
-//        NonInteractivePreference(
-//            "morphe_navigation_buttons_order",
-//            tag = NavigationButtonsOrderPreference::class.java,
-//            selectable = true
-//        ),
-        SwitchPreference("morphe_swap_create_with_notifications_button", summary = true),
-//        SwitchPreference("morphe_hide_navigation_bar"),
-//        SwitchPreference("morphe_narrow_navigation_buttons", summary = true),
-        SwitchPreference("morphe_hide_navigation_button_labels"),
+        // SwitchPreference("morphe_hide_you_button"),
+        SwitchPreference("morphe_hide_account_picture", summary = true),
+        SwitchPreference("morphe_hide_account_picture_as_library", summary = true),
+        // TODO: Port the custom button factory, selected Watch later icon and ordering adapters.
+        // SwitchPreference("morphe_show_search_button"),
+        // SwitchPreference("morphe_show_watch_later_button"),
+        // SwitchPreference("morphe_show_settings_button"),
+        // SwitchPreference("morphe_show_settings_button_type", summary = true),
+        // SwitchPreference("morphe_you_button_account_switcher", summary = true),
+        // NonInteractivePreference(
+        //     "morphe_navigation_buttons_order",
+        //     tag = NavigationButtonsOrderPreference::class.java,
+        //     selectable = true
+        // ),
+        SwitchPreference("morphe_swap_create_with_notifications_button", summary = true)
     )
 
+    val appearancePreferences = mutableSetOf<BasePreference>(
+        // SwitchPreference("morphe_hide_navigation_bar"),
+        SwitchPreference("morphe_narrow_navigation_buttons", summary = true),
+        SwitchPreference("morphe_hide_navigation_button_labels")
+    )
     if (is_21_35_or_greater) {
-        navPreferences += SwitchPreference("morphe_disable_toolbar_navigation_tabs", summary = true)
+        appearancePreferences += SwitchPreference("morphe_disable_toolbar_navigation_tabs", summary = true)
     }
-
-    navPreferences += setOf(
+    appearancePreferences += listOf(
         SwitchPreference("morphe_hide_navigation_new_content_dot"),
         SwitchPreference("morphe_navigation_bar_animations", summary = true),
-        // TODO Glass style: measurement, translation, padding and tint bridges.
-//        ListPreference("morphe_navigation_bar_style"),
-//        SwitchPreference("morphe_navigation_bar_glass", summary = true),
-//        NonInteractivePreference(
-//            key = "morphe_navigation_bar_glass_opacity",
-//            tag = SeekBarPreference::class.java
-//        ),
-//        SwitchPreference("morphe_navigation_bar_glass_round", summary = true),
-//        NonInteractivePreference(
-//            key = "morphe_navigation_bar_glass_height",
-//            titleKey = "morphe_navigation_bar_glass_size_title",
-//            summaryKey = "morphe_navigation_bar_glass_size_summary",
-//            tag = YouTubeGlassNavigationBarPreference::class.java,
-//            selectable = true
-//        )
+        // ListPreference("morphe_navigation_bar_style")
     )
-
     if (is_20_31_or_greater) {
-        navPreferences += SwitchPreference("morphe_disable_auto_hide_navigation_bar", summary = true)
+        appearancePreferences += SwitchPreference("morphe_disable_auto_hide_navigation_bar", summary = true)
     }
+
+    // TODO: Port the glass style measurement, translation, padding and tint bridges.
+    // val glassPreferences = setOf(
+    //     SwitchPreference("morphe_navigation_bar_glass", summary = true),
+    //     NonInteractivePreference(
+    //         key = "morphe_navigation_bar_glass_opacity",
+    //         titleKey = "morphe_glass_opacity_title",
+    //         tag = SeekBarPreference::class.java
+    //     ),
+    //     SwitchPreference("morphe_navigation_bar_glass_round", summary = true),
+    //     SwitchPreference("morphe_navigation_bar_glass_edge", summary = true),
+    //     NonInteractivePreference(
+    //         key = "morphe_navigation_bar_glass_bottom_margin",
+    //         tag = SeekBarPreference::class.java
+    //     ),
+    //     // Height, width and button spacing, with a preview.
+    //     NonInteractivePreference(
+    //         key = "morphe_navigation_bar_glass_height",
+    //         titleKey = "morphe_navigation_bar_glass_size_title",
+    //         summaryKey = "morphe_navigation_bar_glass_size_summary",
+    //         tag = YouTubeGlassNavigationBarPreference::class.java,
+    //         selectable = true
+    //     )
+    // )
 
     PreferenceScreen.NAVIGATION.addPreferences(
         PreferenceScreenPreference(
             key = "morphe_navigation_bar_screen",
             sorting = Sorting.UNSORTED,
-            preferences = navPreferences
+            preferences = setOf(
+                PreferenceCategory(
+                    key = "morphe_navigation_bar_buttons_category",
+                    titleKey = "morphe_buttons_category_title",
+                    sorting = Sorting.UNSORTED,
+                    preferences = buttonPreferences
+                ),
+                PreferenceCategory(
+                    key = "morphe_navigation_bar_appearance_category",
+                    titleKey = "morphe_appearance_title",
+                    sorting = Sorting.UNSORTED,
+                    preferences = appearancePreferences
+                ),
+                // PreferenceCategory(
+                //     key = "morphe_navigation_bar_glass_category",
+                //     titleKey = "morphe_glass_category_title",
+                //     sorting = Sorting.UNSORTED,
+                //     preferences = glassPreferences
+                // )
+            )
         )
     )
-
-    // Some pages have their own toolbar, whose buttons are created with their renderer.
-    // NexAlloy: the extension receives module protos. Keep host extensions as unknown fields
-    // here; the host registry is applied when converting the result back below.
-    NavigationBarPatch::class.java.getDeclaredMethod(
-        "parseWithRegistry", MessageLite::class.java, ByteArray::class.java, ExtensionRegistryLite::class.java
-    ).hookMethod {
-        before {
-            it.result = (it.args[0] as MessageLite).parserForType.parseFrom(it.args[1] as ByteArray)
-        }
-    }
-    val parseFrom = ProtobufClassParseByteArrayWithRegistryFingerprint.method
-    val registry = GeneratedRegistryFingerprint.method.invoke(null)
-    val toolbarConstructor = ::toolbarButtonConstructor.constructor
-    val countIdsIndex = toolbarConstructor.parameterTypes.indexOfFirst { it == List::class.java }
-    check(countIdsIndex > 0)
-    val rendererIndex = countIdsIndex - 1
-    toolbarConstructor.hookMethod {
-        before {
-            val renderer = it.args[rendererIndex] ?: return@before
-            val moduleRenderer = ButtonRenderer.parseFrom(renderer.callMethod("toByteArray") as ByteArray)
-            val updated = NavigationBarPatch.getToolbarButtonRenderer(moduleRenderer)
-            if (updated !== moduleRenderer) {
-                it.args[rendererIndex] = parseFrom.invoke(null, renderer, updated.toByteArray(), registry)
-            }
-            @Suppress("UNCHECKED_CAST")
-            val countIds = it.args[countIdsIndex] as List<String>
-            it.args[countIdsIndex] = NavigationBarPatch.getToolbarButtonCountIds(updated, countIds)
-        }
-    }
 
     // Swap create with notifications button.
     addOSNameHook(
@@ -219,6 +228,19 @@ val NavigationBar = patch(
 
     // Transparent and opaque styles omit the blur, which can crash Android 12 and 13.
     if (Build.VERSION.SDK_INT >= 29) {
+        // 21.45+ can reuse a recording until the layout changes. Refresh it when the bar slides
+        // or, on Android 12 and 13, when the views under the bar change.
+        if (is_21_45_or_greater) {
+            val recorded = ::navigationBarBlurRecordedField.field
+            NavigationBarBlurDrawFingerprint.hookMethod {
+                before {
+                    val blur = it.thisObject as Drawable
+                    if (!NavigationBarPatch.useRecordedNavigationBarBlur(blur, recorded.getBoolean(blur))) {
+                        recorded.setBoolean(blur, false)
+                    }
+                }
+            }
+        }
         val canvases = listOf(
             Canvas::class.java,
             Class.forName("android.graphics.RecordingCanvas")
@@ -281,7 +303,7 @@ val NavigationBar = patch(
     // is refreshed in between, as when coming back from the Shorts player, it's set to clip to
     // its padding again, so the bottom padding is left as an empty band between the feed and
     // the navigation bar. The list is set to draw into its padding again with the padding.
-    SearchResultsListBottomPaddingFingerprint.hookMethod(scopedHook(::searchResultsListSetPaddingMethod.method) {
+    searchResultsListBottomPaddingFingerprint().hookMethod(scopedHook(searchResultsSetPadding().method) {
         after {
             if (innerDepth == 0 && NavigationBarPatch.isTranslucentNavigationBarBackgroundForced()) {
                 (it.thisObject as ViewGroup).clipToPadding = false
@@ -324,7 +346,19 @@ val NavigationBar = patch(
     // Animated navigation tabs.
     insertLiteralOverride(45680008L, NavigationBarPatch::useAnimatedNavigationButtons)
 
-    // TODO Narrow navigation buttons
+    // Narrow navigation buttons.
+    listOf(
+        PivotBarChangedFingerprint to ::pivotBarChangedNarrowButtonMethod.method,
+        PivotBarStyleFingerprint to ::pivotBarStyleNarrowButtonMethod.method
+    ).forEach { (fingerprint, target) ->
+        fingerprint.hookMethod(scopedHook(target) {
+            after {
+                if (innerDepth == 0 && !it.hasThrowable()) {
+                    it.result = NavigationBarPatch.enableNarrowNavigationButton(it.result as Boolean)
+                }
+            }
+        })
+    }
 
     if (is_20_31_or_greater) {
         AutoHideNavigationBarOnFeedScrollingFingerprint.hookMethod(scopedHook(::feedScrollBehaviorMethod.method) {
@@ -345,7 +379,7 @@ val NavigationBar = patch(
                     it.thisObject.createProxy { reference ->
                         NavigationBarPatch.BottomUiHeightsAccess { view, height ->
                             reference.get()?.let { host ->
-                                XposedBridge.invokeOriginalMethod(setHeight, host, arrayOf(view, height))
+                                XposedBridge.invokeOriginalMethod(setHeight, host, arrayOf<Any>(view, height))
                             }
                         }
                     }
@@ -362,8 +396,10 @@ val NavigationBar = patch(
             ))
         }
         if (is_21_23_or_greater) {
-            AutoHideNavigationBarOnDismissMiniplayerFingerprint.hookMethod {
-                before { if (NavigationBarPatch.disableAutoHidingNavigationBar()) it.result = null }
+            ::autoHideNavigationBarOnDismissMiniplayerMethods.dexMethodList.forEach { method ->
+                method.hookMethod {
+                    before { if (NavigationBarPatch.disableAutoHidingNavigationBar()) it.result = null }
+                }
             }
         }
     }
@@ -415,6 +451,8 @@ val NavigationBar = patch(
     }
 
     // Disable the A/B layout with navigation buttons without labels.
+    val parseFrom = ProtobufClassParseByteArrayWithRegistryFingerprint.method
+    val registry = GeneratedRegistryFingerprint.method.invoke(null)
     val itemDefault = ::pivotBarItemDefaultInstance.field.get(null)
     PivotBarRendererFingerprint.hookMethod {
         before {
@@ -425,27 +463,83 @@ val NavigationBar = patch(
         }
     }
 
-//    val toolbarPreferences = mutableSetOf(
-//        SwitchPreference("morphe_hide_toolbar_chat_button"),
-//        SwitchPreference("morphe_hide_toolbar_create_button", titleKey = "morphe_hide_create_button_title"),
+    //
+    // Toolbar
+    //
+
+    val toolbarPreferences = mutableSetOf(
+//        SwitchPreference("morphe_hide_toolbar_cast_button", titleKey = "morphe_hide_cast_button_title"),
+        SwitchPreference("morphe_hide_toolbar_chat_button"),
+//        SwitchPreference("morphe_hide_toolbar_companion_button"),
+        SwitchPreference("morphe_hide_toolbar_create_button", titleKey = "morphe_hide_create_button_title"),
 //        SwitchPreference("morphe_hide_toolbar_microphone_button"),
-//        SwitchPreference("morphe_hide_toolbar_notification_button", titleKey = "morphe_hide_notifications_button_title"),
-//        SwitchPreference("morphe_hide_toolbar_search_button"),
+        SwitchPreference("morphe_hide_toolbar_notification_button", titleKey = "morphe_hide_notifications_button_title"),
+//        SwitchPreference("morphe_hide_toolbar_search_button", titleKey = "morphe_hide_search_button_title"),
 //        SwitchPreference("morphe_show_toolbar_settings_button", titleKey = "morphe_show_settings_button_title"),
-//        SwitchPreference("morphe_show_toolbar_settings_button_type", titleKey = "morphe_show_settings_button_type_title", summary = true),
+//        SwitchPreference(
+//            "morphe_show_toolbar_settings_button_type",
+//            titleKey = "morphe_show_settings_button_type_title",
+//            summaryKey = "morphe_show_settings_button_type_summary"
+//        ),
 //        NonInteractivePreference(
 //            "morphe_toolbar_buttons_order",
 //            tag = NavigationButtonsOrderPreference::class.java,
 //            selectable = true
 //        )
-//    )
-//
-//    PreferenceScreen.NAVIGATION.addPreferences(
-//        PreferenceScreenPreference(
-//            key = "morphe_toolbar_screen",
-//            sorting = Sorting.UNSORTED,
-//            preferences = toolbarPreferences
-//        )
-//    )
-    // TODO upper navigation toolbar
+    )
+
+    PreferenceScreen.NAVIGATION.addPreferences(
+        PreferenceScreenPreference(
+            key = "morphe_toolbar_screen",
+            sorting = Sorting.UNSORTED,
+            preferences = toolbarPreferences
+        )
+    )
+
+    // Some pages have their own toolbar, whose buttons are created with their renderer.
+    // NexAlloy: the extension receives module protos. Keep host extensions as unknown fields
+    // here; the host registry is applied when converting the result back below.
+    NavigationBarPatch::class.java.getDeclaredMethod(
+        "parseWithRegistry", MessageLite::class.java, ByteArray::class.java, ExtensionRegistryLite::class.java
+    ).hookMethod {
+        before {
+            it.result = (it.args[0] as MessageLite).parserForType.parseFrom(it.args[1] as ByteArray)
+        }
+    }
+    val toolbarConstructor = ::toolbarButtonConstructor.constructor
+    val countIdsIndex = toolbarConstructor.parameterTypes.indexOfFirst { it == List::class.java }
+    check(countIdsIndex > 0)
+    val rendererIndex = countIdsIndex - 1
+    toolbarConstructor.hookMethod {
+        before {
+            val renderer = it.args[rendererIndex] ?: return@before
+            val moduleRenderer = ButtonRenderer.parseFrom(renderer.callMethod("toByteArray") as ByteArray)
+            val updated = NavigationBarPatch.getToolbarButtonRenderer(moduleRenderer)
+            if (updated !== moduleRenderer) {
+                it.args[rendererIndex] = parseFrom.invoke(null, renderer, updated.toByteArray(), registry)
+            }
+            @Suppress("UNCHECKED_CAST")
+            val countIds = it.args[countIdsIndex] as List<String>
+            it.args[countIdsIndex] = NavigationBarPatch.getToolbarButtonCountIds(updated, countIds)
+        }
+    }
+
+    // TODO: Apply custom toolbar button ordering to the guide and per-page toolbar renderers.
+
+    hookToolBar(NavigationBarPatch::hideChatButton)
+    hookToolBar(NavigationBarPatch::hideCreateButton)
+    hookToolBar(NavigationBarPatch::hideNotificationButton)
+    hookToolBar(NavigationBarPatch::hideSearchButton)
+
+    // Toolbar Cast button
+    // TODO: Track the cast menu item, companion button and media route button visibility.
+
+    // Hide old search button
+    // TODO: Intercept the legacy MenuItem.setShowAsAction call before exposing the search setting.
+
+    // Hide microphone button in the search bar while typing and in search results.
+    // TODO: Identify the microphone separately from the clear and lens buttons.
+
+    // Show settings button
+    // TODO: Adapt the settings controller and toolbar item factory for the host protobuf types.
 }

@@ -27,6 +27,7 @@ internal val fixImageGradientEdgesPatch = patch(
     val holderField = ::imageGradientHolderField.field
     val gradientField = ::imageGradientField.field
 
+    // The gradient is drawn with the image, so each shape skips its own drawing of the gradient.
     // NexAlloy: hide the holder for the rest of this draw so all four shapes skip the
     // second pass. Restore it even if drawing throws, as the drawable is reused.
     val drawScope = ScopedHook { draw ->

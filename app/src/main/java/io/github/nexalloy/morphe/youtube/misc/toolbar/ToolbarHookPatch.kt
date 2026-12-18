@@ -18,6 +18,10 @@ val toolBarHookPatch = patch(
         "Landroid/content/res/Resources;->getDrawable(I)Landroid/graphics/drawable/Drawable;"
     ).toMethod()
 
+    // Capture each value at the instruction where its type is known. YouTube reuses
+    // the enum register before the ImageView load, and free locals can be live on
+    // another verifier path in newer builds, so do not carry either through a temp.
+    // NexAlloy: keep the enum name on the outer invocation until getDrawable.
     val enumHook: HookDsl<IScopedHookCallback>.() -> Unit = {
         after {
             outerParam.setObjectExtra("toolbarIconEnum", (it.result as? Enum<*>)?.name)

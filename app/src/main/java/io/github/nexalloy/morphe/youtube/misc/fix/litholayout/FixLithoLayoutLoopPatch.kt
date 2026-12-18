@@ -18,8 +18,10 @@ import io.github.nexalloy.scopedHook
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A/B tests can move a layout between threads or measure list items again in a loop.
- * Keep those experiments off and keep the layout and item-release fixes on.
+ * Some A/B tests of the Litho configuration make the layouts run on the wrong thread, move between threads,
+ * or calculate the layouts of list items again in a loop. A loop keeps a layout thread and the main thread busy
+ * until the app is closed, also while the app is in the background, which uses much battery.
+ * The tests are kept off, as for the users who are not in them.
  */
 internal val fixLithoLayoutLoopPatch = patch(
     description = "Fixes the high CPU usage of Litho layouts that are calculated again in a loop.",
@@ -29,19 +31,28 @@ internal val fixLithoLayoutLoopPatch = patch(
     insertLiteralOverride(45532131L) // Layouts on the main thread.
     insertLiteralOverride(45650902L) // Interruptible layouts.
     if (is_21_28_or_greater) insertLiteralOverride(45807884L) // Measure after each layout.
+    // The fixes of these A/B tests are always on, as the server can turn them off.
     if (is_21_23_or_greater) insertLiteralOverride(45795775L, true) // Remove released item heights.
     if (is_20_51_or_greater) insertLiteralOverride(45708674L, true) // Detach only the view's own tree.
     // When available, the host flag enables both a concurrent map and a null-safe height lookup.
     insertLiteralOverride(45866719L, true)
 
+    // A component that dispatches a state update each time it's laid out, such as from its render,
+    // makes the layouts loop. Litho reports the 50th state update of a layout as a loop, which is an
+    // exception only in its debug builds, and the layouts go on. The report is only logged,
+    // as a component tree whose later state updates are not laid out can keep showing an old layout.
     ComponentTreeUpdateStateFingerprint.hookMethod(scopedHook(::stateUpdateLoopMessageMethod.method) {
         before {
             if (it.args[1] == STATE_UPDATE_LOOP_MESSAGE) {
-                FixLithoLayoutLoopPatch.onStateUpdateLoop(it.args[0] as String?)
+                FixLithoLayoutLoopPatch.onStateUpdateLoop(outerParam.args[1] as String?)
             }
         }
     })
 
+    // The measure listeners of the list items change the map of the item heights on the layout threads,
+    // and the list changes it on the main thread, partly without a lock. A hash map changed by two threads
+    // at the same time can break, and a read or a change of a broken map can loop forever on a layout thread.
+    // Newer versions create a concurrent map only for the users of an A/B test, so it's always created.
     val heightsField = ::recyclerItemHeightsField.field
     RecyclerBinderConstructorFingerprint.hookMethod {
         after {
@@ -52,6 +63,10 @@ internal val fixLithoLayoutLoopPatch = patch(
         }
     }
 
+    // The measure listener of a list item checks if the map has the height of the item, and then gets it.
+    // The main thread can remove the height in between without a lock, such as when the item is released,
+    // and the listener does not check for null. An item whose height was removed meanwhile is handled
+    // the same as an item without a height. The A/B test of the concurrent map checks for null instead.
     // Keep the same lookup result if the main thread removes the height between containsKey and get.
     ItemMeasureListenerFingerprint.hookMethod {
         before {
