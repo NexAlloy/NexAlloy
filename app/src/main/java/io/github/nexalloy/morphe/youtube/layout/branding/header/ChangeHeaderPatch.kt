@@ -4,6 +4,7 @@ import android.util.TypedValue
 import android.view.ViewGroup
 import app.morphe.extension.shared.ResourceUtils
 import app.morphe.extension.shared.Utils
+import app.morphe.extension.shared.settings.preference.HeaderLogoListPreference
 import app.morphe.extension.youtube.patches.ChangeHeaderPatch
 import app.morphe.extension.youtube.patches.ChangeHeaderPatch.HeaderLogo
 import app.morphe.extension.youtube.settings.Settings
@@ -16,7 +17,9 @@ val changeHeaderPatch = patch(
     name = "Change header",
     description = "Adds an option to change the header logo in the top left corner of the app."
 ) {
-    PreferenceScreen.APPEARANCE.addPreferences(ListPreference("morphe_header_logo"))
+    PreferenceScreen.APPEARANCE.addPreferences(
+        ListPreference("morphe_header_logo", tag = HeaderLogoListPreference::class.java)
+    )
 
     val regularHeader = ResourceUtils.getAttrIdentifier("ytWordmarkHeader")
     val premiumHeader = ResourceUtils.getAttrIdentifier("ytPremiumWordmarkHeader")

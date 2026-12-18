@@ -15,6 +15,7 @@ import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
 import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.switchesDialogPreference
 import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
 import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
 import io.github.nexalloy.morphe.youtube.layout.buttons.navigation.NavigationBar
@@ -65,11 +66,8 @@ val HideShortsComponents = patch(
         )
     )
 
-    PreferenceScreen.SHORTS_PLAYER.addPreferences(
-        // Shorts player components.
-        // Ideally each group should be ordered similar to how they appear in the UI
-
-        // Vertical row of buttons on right side of the screen.
+    // Each category is ordered like the player shows its components.
+    PreferenceScreen.SHORTS_PLAYER_BUTTONS.addPreferences(
         // Like fountain may no longer be used by YT anymore.
         //SwitchPreference("morphe_hide_shorts_like_fountain"),
         SwitchPreference("morphe_disable_shorts_double_tap_to_like"),
@@ -79,15 +77,16 @@ val HideShortsComponents = patch(
         SwitchPreference("morphe_hide_shorts_save_button", titleKey = "morphe_hide_save_button_title"),
         SwitchPreference("morphe_hide_shorts_share_button", titleKey = "morphe_hide_share_button_title"),
         SwitchPreference("morphe_hide_shorts_remix_button", titleKey = "morphe_hide_remix_button_title"),
-        SwitchPreference("morphe_hide_shorts_sound_button"),
+        SwitchPreference("morphe_hide_shorts_sound_button")
+    )
 
-        // Upper and middle area of the player.
-        SwitchPreference("morphe_hide_shorts_join_button", titleKey = "morphe_hide_join_button_title"),
-        SwitchPreference("morphe_hide_shorts_subscribe_button", titleKey = "morphe_hide_subscribe_button_title"),
+    PreferenceScreen.SHORTS_PLAYER_OVERLAY.addPreferences(
         SwitchPreference("morphe_hide_shorts_gesture_hints"),
         SwitchPreference("morphe_hide_shorts_paused_overlay_buttons"),
+        // SwitchPreference("morphe_hide_shorts_navigation_bar", titleKey = "morphe_hide_navigation_bar_title")
+    )
 
-        // Suggested actions.
+    PreferenceScreen.SHORTS_PLAYER_SUGGESTED_ACTIONS.addPreferences(
         SwitchPreference("morphe_hide_shorts_preview_comment", titleKey = "morphe_hide_comments_preview_comment_title"),
         SwitchPreference("morphe_hide_shorts_save_sound_button"),
         SwitchPreference("morphe_hide_shorts_use_sound_button"),
@@ -100,9 +99,12 @@ val HideShortsComponents = patch(
         SwitchPreference("morphe_hide_shorts_shop_button", titleKey = "morphe_hide_shop_button_title"),
         SwitchPreference("morphe_hide_shorts_tagged_products"),
         SwitchPreference("morphe_hide_shorts_search_suggestions"),
-        SwitchPreference("morphe_hide_shorts_super_thanks_button"),
+        SwitchPreference("morphe_hide_shorts_super_thanks_button")
+    )
 
-        // Bottom of the screen.
+    PreferenceScreen.SHORTS_PLAYER_VIDEO_DETAILS.addPreferences(
+        SwitchPreference("morphe_hide_shorts_join_button", titleKey = "morphe_hide_join_button_title"),
+        SwitchPreference("morphe_hide_shorts_subscribe_button", titleKey = "morphe_hide_subscribe_button_title"),
         SwitchPreference("morphe_hide_shorts_ai_button"),
         SwitchPreference("morphe_hide_shorts_auto_dubbed_label"),
         SwitchPreference("morphe_hide_shorts_location_label"),
@@ -110,12 +112,12 @@ val HideShortsComponents = patch(
         SwitchPreference("morphe_hide_shorts_info_panel"),
         SwitchPreference("morphe_hide_shorts_full_video_link_label"),
         SwitchPreference("morphe_hide_shorts_video_title", titleKey = "morphe_hide_video_title_title"),
-        SwitchPreference("morphe_hide_shorts_sound_metadata_label"),
-//        SwitchPreference("morphe_hide_shorts_navigation_bar", titleKey = "morphe_hide_navigation_bar_title")
+        SwitchPreference("morphe_hide_shorts_sound_metadata_label")
     )
 
     PreferenceScreen.SHORTS.addPreferences(
-        PreferenceCategory(
+        switchesDialogPreference(
+            key = "morphe_hide_shorts_where",
             titleKey = "morphe_hide_shorts_category_title",
             preferences = setOf(
                 SwitchPreference("morphe_hide_shorts_channel", titleKey = "morphe_hide_in_channel_page_title"),

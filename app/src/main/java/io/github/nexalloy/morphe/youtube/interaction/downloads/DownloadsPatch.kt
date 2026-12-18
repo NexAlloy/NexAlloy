@@ -30,6 +30,8 @@ import io.github.nexalloy.morphe.shared.misc.request.buildRequestPatch
 import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
 import io.github.nexalloy.morphe.shared.misc.spoof.plainStreamRequestsPatch
@@ -43,6 +45,7 @@ import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
+import java.lang.reflect.Method
 
 val Downloads = patch(
     name = "Downloads",
@@ -64,8 +67,6 @@ val Downloads = patch(
 
     PreferenceScreen.DOWNLOADS.addPreferences(
         ListPreference("morphe_download_mode"),
-        SwitchPreference("morphe_shorts_download_flyout_button", summary = true),
-        SwitchPreference("morphe_feed_download_flyout_button", summary = true),
         // SwitchPreference("morphe_download_force_4k", summary = true),
         ListPreference(
             "morphe_download_audio_language",
@@ -81,13 +82,22 @@ val Downloads = patch(
             tag = ExportFolderPreference::class.java,
             selectable = true
         ),
-        SwitchPreference("morphe_external_downloader_overlay_button", summary = true),
         TextPreference(
             "morphe_external_downloader_name",
             tag = ExternalDownloaderPreference::class.java
         ),
         SwitchPreference("morphe_external_downloader_quick_menu", summary = true),
         SwitchPreference("morphe_external_downloader_mark_watched", summary = true),
+        PreferenceCategory(
+            key = "morphe_external_downloader_buttons_category",
+            titleKey = "morphe_buttons_category_title",
+            sorting = Sorting.UNSORTED,
+            preferences = setOf(
+                SwitchPreference("morphe_external_downloader_overlay_button", summary = true),
+                SwitchPreference("morphe_feed_download_flyout_button", summary = true),
+                SwitchPreference("morphe_shorts_download_flyout_button", summary = true)
+            )
+        )
     )
 
     addPlayerTopButton(PlayerButton.EXTERNAL_DOWNLOAD, ExternalDownloadButton::initializeTopButton)
@@ -198,15 +208,22 @@ val Downloads = patch(
         }
     }
 
-    // Unlock the qualities of the video, and save the video instead of showing the Premium upsell.
-    val offlineabilityDefault = ::offlineabilityDefaultInstance.field.get(null)!!
-    ::saveOfflineVideoMethod.hookMethod {
-        before {
-            InAppDownloadsPatch.unlockOfflineability(it.args[1])?.let { bytes ->
-                it.args[1] = parse(offlineabilityDefault, bytes)
+    // The renderer is the second parameter, after the video or playlist ID.
+    fun Method.unlockOfflineabilityParameter(defaultInstance: Any) {
+        hookMethod {
+            before {
+                InAppDownloadsPatch.unlockOfflineability(it.args[1])?.let { bytes ->
+                    it.args[1] = parse(defaultInstance, bytes)
+                }
             }
         }
     }
+
+    // Unlock the qualities of the playlist, so the quality picker offers the same qualities as a video download.
+    ::saveOfflinePlaylistMethod.method.unlockOfflineabilityParameter(::playlistOfflineabilityDefaultInstance.field.get(null)!!)
+
+    // Unlock the qualities of the video, and save the video instead of showing the Premium upsell.
+    ::saveOfflineVideoMethod.method.unlockOfflineabilityParameter(::offlineabilityDefaultInstance.field.get(null)!!)
 
     // Save the video instead of showing the Premium upsell of the offline upsell endpoint.
     val commandField = ::offlineUpsellCommandField.field

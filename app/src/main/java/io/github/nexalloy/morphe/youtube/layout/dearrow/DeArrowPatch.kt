@@ -32,6 +32,7 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScree
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.screenInfoPreferenceCategory
+import io.github.nexalloy.morphe.shared.misc.settings.preference.switchesDialogPreference
 import io.github.nexalloy.morphe.youtube.interaction.posttranslate.postDrawableLayoutField
 import io.github.nexalloy.morphe.youtube.layout.originaltitles.videoTitlesHookPatch
 import io.github.nexalloy.morphe.youtube.misc.imageurlhook.addImageUrlErrorCallbackHook
@@ -79,11 +80,16 @@ val deArrowPatch = patch(
             titleKey = "morphe_dearrow_titles_title",
             sorting = Sorting.UNSORTED,
             preferences = setOf(
-                SwitchPreference("morphe_dearrow_titles_home"),
-                SwitchPreference("morphe_dearrow_titles_subscription"),
-                SwitchPreference("morphe_dearrow_titles_library"),
-                SwitchPreference("morphe_dearrow_titles_player"),
-                SwitchPreference("morphe_dearrow_titles_search"),
+                switchesDialogPreference(
+                    key = "morphe_dearrow_titles_where",
+                    preferences = setOf(
+                        SwitchPreference("morphe_dearrow_titles_home"),
+                        SwitchPreference("morphe_dearrow_titles_subscription"),
+                        SwitchPreference("morphe_dearrow_titles_library"),
+                        SwitchPreference("morphe_dearrow_titles_player"),
+                        SwitchPreference("morphe_dearrow_titles_search"),
+                    )
+                ),
                 SwitchPreference("morphe_dearrow_titles_icon", summary = true),
                 SwitchPreference("morphe_dearrow_clean_up_titles", summary = true),
                 SwitchPreference("morphe_dearrow_vote_button", summary = true,

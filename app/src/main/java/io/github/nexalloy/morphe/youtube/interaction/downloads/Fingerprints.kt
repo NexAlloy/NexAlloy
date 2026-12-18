@@ -209,6 +209,41 @@ internal object OfflinePlaylistEndpointFingerprint : Fingerprint(
 )
 
 /**
+ * Matches the offline playlist endpoint method, to find the call that saves a playlist with its offlineability
+ * renderer. The quality picker of the playlist is shown by the called method.
+ */
+internal object SaveOfflinePlaylistCallFingerprint : Fingerprint(
+    classFingerprint = OfflinePlaylistEndpointFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf(
+        "L",
+        "Ljava/util/Map;",
+        "Ljava/lang/String;",
+        "L",
+    ),
+    filters = listOf(
+        methodCall(
+            parameters = listOf(
+                "Ljava/lang/String;", // Playlist ID
+                "L", // Offlineability renderer
+                "L",
+                "L"
+            ),
+            returnType = "V"
+        )
+    )
+)
+
+internal val saveOfflinePlaylistMethod = findMethodDirect {
+    SaveOfflinePlaylistCallFingerprint.instructionMatches.first().instruction.methodRef!!
+}
+
+internal val playlistOfflineabilityDefaultInstance = findFieldDirect {
+    defaultInstance(saveOfflinePlaylistMethod().paramTypes[1])
+}
+
+/**
  * Updates the offline state of a saved video with the state of the 'player/refresh' response.
  * Matches two methods, one for each of the two ways the app refreshes saved videos.
  */

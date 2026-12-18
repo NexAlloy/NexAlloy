@@ -27,8 +27,10 @@ import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
 import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -103,71 +105,95 @@ val NavigationBar = patch(
         toolBarHookPatch,
     )
 
-    val navPreferences = mutableSetOf(
+    val buttonPreferences = setOf(
         SwitchPreference("morphe_hide_home_button"),
         SwitchPreference("morphe_hide_shorts_button"),
         SwitchPreference("morphe_hide_create_button"),
         SwitchPreference("morphe_hide_subscriptions_button"),
         SwitchPreference("morphe_hide_notifications_button"),
         // TODO: Provide another settings entry before allowing users to hide the You tab.
-//        SwitchPreference("morphe_hide_you_button"),
-//        SwitchPreference("morphe_show_search_button"),
-//        SwitchPreference("morphe_show_watch_later_button"),
-//        SwitchPreference("morphe_show_settings_button"),
-//        SwitchPreference("morphe_show_settings_button_type", summary = true),
-//        SwitchPreference("morphe_you_button_account_switcher", summary = true),
-        // TODO Custom buttons: item factory, selected Watch later icon and ordering adapters.
-//        NonInteractivePreference(
-//            "morphe_navigation_buttons_order",
-//            tag = NavigationButtonsOrderPreference::class.java,
-//            selectable = true
-//        ),
-        SwitchPreference("morphe_swap_create_with_notifications_button", summary = true),
-//        SwitchPreference("morphe_hide_navigation_bar"),
-        SwitchPreference("morphe_narrow_navigation_buttons", summary = true),
-        SwitchPreference("morphe_hide_navigation_button_labels"),
+        // SwitchPreference("morphe_hide_you_button"),
+        SwitchPreference("morphe_hide_account_picture", summary = true),
+        SwitchPreference("morphe_hide_account_picture_as_library", summary = true),
+        // TODO: Port the custom button factory, selected Watch later icon and ordering adapters.
+        // SwitchPreference("morphe_show_search_button"),
+        // SwitchPreference("morphe_show_watch_later_button"),
+        // SwitchPreference("morphe_show_settings_button"),
+        // SwitchPreference("morphe_show_settings_button_type", summary = true),
+        // SwitchPreference("morphe_you_button_account_switcher", summary = true),
+        // NonInteractivePreference(
+        //     "morphe_navigation_buttons_order",
+        //     tag = NavigationButtonsOrderPreference::class.java,
+        //     selectable = true
+        // ),
+        SwitchPreference("morphe_swap_create_with_notifications_button", summary = true)
     )
 
+    val appearancePreferences = mutableSetOf<BasePreference>(
+        // SwitchPreference("morphe_hide_navigation_bar"),
+        SwitchPreference("morphe_narrow_navigation_buttons", summary = true),
+        SwitchPreference("morphe_hide_navigation_button_labels")
+    )
     if (is_21_35_or_greater) {
-        navPreferences += SwitchPreference("morphe_disable_toolbar_navigation_tabs", summary = true)
+        appearancePreferences += SwitchPreference("morphe_disable_toolbar_navigation_tabs", summary = true)
     }
-
-    navPreferences += listOf(
+    appearancePreferences += listOf(
         SwitchPreference("morphe_hide_navigation_new_content_dot"),
         SwitchPreference("morphe_navigation_bar_animations", summary = true),
-        // TODO Glass style: measurement, translation, padding and tint bridges.
-//        ListPreference("morphe_navigation_bar_style"),
-//        SwitchPreference("morphe_navigation_bar_glass", summary = true),
-//        NonInteractivePreference(
-//            key = "morphe_navigation_bar_glass_opacity",
-//            titleKey = "morphe_glass_opacity_title",
-//            tag = SeekBarPreference::class.java
-//        ),
-//        SwitchPreference("morphe_navigation_bar_glass_round", summary = true),
-//        SwitchPreference("morphe_navigation_bar_glass_edge", summary = true),
-//        NonInteractivePreference(
-//            key = "morphe_navigation_bar_glass_bottom_margin",
-//            tag = SeekBarPreference::class.java
-//        ),
-//        // Height, width and button spacing, with a preview.
-//        NonInteractivePreference(
-//            key = "morphe_navigation_bar_glass_height",
-//            titleKey = "morphe_navigation_bar_glass_size_title",
-//            summaryKey = "morphe_navigation_bar_glass_size_summary",
-//            tag = YouTubeGlassNavigationBarPreference::class.java,
-//            selectable = true
-//        )
+        // ListPreference("morphe_navigation_bar_style")
     )
-
     if (is_20_31_or_greater) {
-        navPreferences += SwitchPreference("morphe_disable_auto_hide_navigation_bar", summary = true)
+        appearancePreferences += SwitchPreference("morphe_disable_auto_hide_navigation_bar", summary = true)
     }
+
+    // TODO: Port the glass style measurement, translation, padding and tint bridges.
+    // val glassPreferences = setOf(
+    //     SwitchPreference("morphe_navigation_bar_glass", summary = true),
+    //     NonInteractivePreference(
+    //         key = "morphe_navigation_bar_glass_opacity",
+    //         titleKey = "morphe_glass_opacity_title",
+    //         tag = SeekBarPreference::class.java
+    //     ),
+    //     SwitchPreference("morphe_navigation_bar_glass_round", summary = true),
+    //     SwitchPreference("morphe_navigation_bar_glass_edge", summary = true),
+    //     NonInteractivePreference(
+    //         key = "morphe_navigation_bar_glass_bottom_margin",
+    //         tag = SeekBarPreference::class.java
+    //     ),
+    //     // Height, width and button spacing, with a preview.
+    //     NonInteractivePreference(
+    //         key = "morphe_navigation_bar_glass_height",
+    //         titleKey = "morphe_navigation_bar_glass_size_title",
+    //         summaryKey = "morphe_navigation_bar_glass_size_summary",
+    //         tag = YouTubeGlassNavigationBarPreference::class.java,
+    //         selectable = true
+    //     )
+    // )
 
     PreferenceScreen.NAVIGATION.addPreferences(
         PreferenceScreenPreference(
             key = "morphe_navigation_bar_screen",
             sorting = Sorting.UNSORTED,
-            preferences = navPreferences
+            preferences = setOf(
+                PreferenceCategory(
+                    key = "morphe_navigation_bar_buttons_category",
+                    titleKey = "morphe_buttons_category_title",
+                    sorting = Sorting.UNSORTED,
+                    preferences = buttonPreferences
+                ),
+                PreferenceCategory(
+                    key = "morphe_navigation_bar_appearance_category",
+                    titleKey = "morphe_appearance_title",
+                    sorting = Sorting.UNSORTED,
+                    preferences = appearancePreferences
+                ),
+                // PreferenceCategory(
+                //     key = "morphe_navigation_bar_glass_category",
+                //     titleKey = "morphe_glass_category_title",
+                //     sorting = Sorting.UNSORTED,
+                //     preferences = glassPreferences
+                // )
+            )
         )
     )
 

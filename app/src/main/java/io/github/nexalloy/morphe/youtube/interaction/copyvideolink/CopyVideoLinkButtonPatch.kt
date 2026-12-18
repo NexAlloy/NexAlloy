@@ -30,7 +30,7 @@ val CopyVideoLinkButtonPatch = patch(
             SwitchPreference("morphe_copy_video_link_with_timestamp_button", summary = true)
         )
     )
-    PreferenceScreen.SHORTS.addPreferences(
+    PreferenceScreen.SHORTS_MENU.addPreferences(
         SwitchPreference("morphe_shorts_copy_link_flyout_button", summary = true)
     )
     addPlayerBottomButton(PlayerButton.COPY_VIDEO_LINK, CopyVideoLinkButton::initializeButton)

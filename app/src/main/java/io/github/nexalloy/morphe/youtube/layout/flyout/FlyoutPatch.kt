@@ -4,10 +4,13 @@ import android.app.Dialog
 import android.widget.PopupWindow
 import android.widget.TextView
 import app.morphe.extension.shared.ResourceUtils
+import app.morphe.extension.youtube.patches.components.PlayerFlyoutMenuComponentsFilter
 import app.morphe.extension.youtube.patches.utils.FlyoutUtils
 import io.github.nexalloy.hookMethod
+import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.youtube.layout.hide.general.ContextualMenuItemBuilderFingerprint
 import io.github.nexalloy.morphe.youtube.layout.hide.general.contextualMenuItemTextViewField
+import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.shared.startVideoInformerPatch
@@ -31,7 +34,11 @@ val flyoutPatch = patch(
         VideoInformationPatch,
         elementProtoParserHookPatch,
         renderNextHookPatch,
+        LithoFilter,
     )
+
+    // FlyoutUtils needs the quality or speed row to distinguish the player menu from its submenus.
+    addLithoFilter(PlayerFlyoutMenuComponentsFilter())
 
     protocolBufferField = ::ProtocolBufferField.field
     protocolBufferFieldClass = ::ProtocolBufferFieldClass.clazz

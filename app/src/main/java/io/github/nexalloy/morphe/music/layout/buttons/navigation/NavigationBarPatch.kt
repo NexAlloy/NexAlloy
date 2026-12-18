@@ -29,7 +29,9 @@ import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.music.misc.toolbar.MusicActivityOnCreateOptionsMenuFingerprint
 import io.github.nexalloy.morphe.music.misc.toolbar.ToolbarServerButtonsFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -45,50 +47,71 @@ val navigationBarPatch = patch(
     PreferenceScreen.NAVIGATION.addPreferences(
         PreferenceScreenPreference(
             key = "morphe_navigation_bar_screen",
-            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
+            sorting = Sorting.UNSORTED,
             preferences = setOf(
-                SwitchPreference("morphe_music_hide_navigation_bar_home_button"),
-                SwitchPreference("morphe_music_hide_navigation_bar_samples_button"),
-                SwitchPreference("morphe_music_hide_navigation_bar_explore_button"),
-                SwitchPreference("morphe_music_hide_navigation_bar_library_button"),
-                SwitchPreference("morphe_music_hide_navigation_bar_upgrade_button"),
-                SwitchPreference("morphe_music_show_navigation_bar_downloads_button"),
-                SwitchPreference("morphe_music_show_navigation_bar_settings_button", titleKey = "morphe_show_settings_button_title"),
-                SwitchPreference("morphe_music_show_navigation_bar_settings_button_type", titleKey = "morphe_show_settings_button_type_title", summary = true),
-                SwitchPreference("morphe_music_hide_navigation_bar", titleKey = "morphe_hide_navigation_bar_title"),
-                NonInteractivePreference(
-                    "morphe_music_navigation_buttons_order",
-                    titleKey = "morphe_navigation_buttons_order_title",
-                    summaryKey = "morphe_navigation_buttons_order_summary",
-                    tag = NavigationButtonsOrderPreference::class.java,
-                    selectable = true
+                PreferenceCategory(
+                    key = "morphe_music_navigation_bar_buttons_category",
+                    titleKey = "morphe_buttons_category_title",
+                    sorting = Sorting.UNSORTED,
+                    preferences = setOf(
+                        SwitchPreference("morphe_music_hide_navigation_bar_home_button"),
+                        SwitchPreference("morphe_music_hide_navigation_bar_samples_button"),
+                        SwitchPreference("morphe_music_hide_navigation_bar_explore_button"),
+                        SwitchPreference("morphe_music_hide_navigation_bar_library_button"),
+                        SwitchPreference("morphe_music_hide_navigation_bar_upgrade_button"),
+                        SwitchPreference("morphe_music_show_navigation_bar_downloads_button"),
+                        SwitchPreference("morphe_music_show_navigation_bar_settings_button", titleKey = "morphe_show_settings_button_title"),
+                        SwitchPreference("morphe_music_show_navigation_bar_settings_button_type", titleKey = "morphe_show_settings_button_type_title", summary = true),
+                        NonInteractivePreference(
+                            "morphe_music_navigation_buttons_order",
+                            titleKey = "morphe_navigation_buttons_order_title",
+                            summaryKey = "morphe_navigation_buttons_order_summary",
+                            tag = NavigationButtonsOrderPreference::class.java,
+                            selectable = true
+                        )
+                    )
                 ),
-                SwitchPreference("morphe_music_hide_navigation_bar_labels", titleKey = "morphe_hide_navigation_button_labels_title"),
+                PreferenceCategory(
+                    key = "morphe_music_navigation_bar_appearance_category",
+                    titleKey = "morphe_appearance_title",
+                    sorting = Sorting.UNSORTED,
+                    preferences = setOf(
+                        SwitchPreference("morphe_music_hide_navigation_bar", titleKey = "morphe_hide_navigation_bar_title"),
+                        SwitchPreference("morphe_music_hide_navigation_bar_labels", titleKey = "morphe_hide_navigation_button_labels_title")
+                    )
+                ),
                 // TODO: Port the glass navigation bar and its selection indicator hook.
-                // SwitchPreference("morphe_music_navigation_bar_glass", titleKey = "morphe_navigation_bar_glass_title", summary = true),
-                // // Height, width, button spacing, opacity and rim brightness, with a preview.
-                // NonInteractivePreference(
-                //     key = "morphe_music_navigation_bar_glass_height",
-                //     titleKey = "morphe_music_navigation_bar_glass_size_title",
-                //     summaryKey = "morphe_music_navigation_bar_glass_size_summary",
-                //     tag = app.morphe.extension.music.settings.preference.MusicGlassNavigationBarPreference::class.java,
-                //     selectable = true
-                // ),
-                // SwitchPreference("morphe_music_navigation_bar_glass_full_width", summary = true),
-                // SwitchPreference("morphe_music_navigation_bar_glass_round", summary = true),
-                // NonInteractivePreference(
-                //     key = "morphe_music_navigation_bar_glass_blur",
-                //     tag = app.morphe.extension.shared.settings.preference.SeekBarPreference::class.java
-                // ),
-                // SwitchPreference("morphe_music_navigation_bar_glass_light", summary = true),
-                // SwitchPreference("morphe_music_navigation_bar_glass_album_tint", summary = true),
-                // SwitchPreference("morphe_music_navigation_bar_glass_hide_indicator", summary = true),
+                // PreferenceCategory(
+                //     key = "morphe_music_navigation_bar_glass_category",
+                //     titleKey = "morphe_glass_category_title",
+                //     sorting = Sorting.UNSORTED,
+                //     preferences = setOf(
+                //         SwitchPreference("morphe_music_navigation_bar_glass", titleKey = "morphe_navigation_bar_glass_title", summary = true),
+                //         // Height, width, button spacing, opacity and rim brightness, with a preview.
+                //         NonInteractivePreference(
+                //             key = "morphe_music_navigation_bar_glass_height",
+                //             titleKey = "morphe_music_navigation_bar_glass_size_title",
+                //             summaryKey = "morphe_music_navigation_bar_glass_size_summary",
+                //             tag = MusicGlassNavigationBarPreference::class.java,
+                //             selectable = true
+                //         ),
+                //         SwitchPreference("morphe_music_navigation_bar_glass_full_width", summary = true),
+                //         SwitchPreference("morphe_music_navigation_bar_glass_round", summary = true),
+                //         NonInteractivePreference(
+                //             key = "morphe_music_navigation_bar_glass_blur",
+                //             tag = SeekBarPreference::class.java
+                //         ),
+                //         SwitchPreference("morphe_music_navigation_bar_glass_light", summary = true),
+                //         SwitchPreference("morphe_music_navigation_bar_glass_album_tint", summary = true),
+                //         SwitchPreference("morphe_music_navigation_bar_glass_hide_indicator", summary = true)
+                //     )
+                // )
             )
         )
     )
 
     // TODO: Port the glass miniplayer with its album color and playback state hooks.
-    // PreferenceScreen.MINIPLAYER.addPreferences(
+    // PreferenceScreen.MINIPLAYER_GLASS.addPreferences(
     //     SwitchPreference("morphe_music_miniplayer_glass", summary = true),
     //     SwitchPreference("morphe_music_miniplayer_glass_merge_navigation_bar", summary = true),
     //     // Corner radius, artwork padding, rim brightness and opacity, with a preview.
@@ -224,7 +247,7 @@ val navigationBarPatch = patch(
     PreferenceScreen.NAVIGATION.addPreferences(
         PreferenceScreenPreference(
             key = "morphe_toolbar_screen",
-            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
+            sorting = Sorting.UNSORTED,
             preferences = toolbarPreferences
         )
     )

@@ -61,6 +61,25 @@ public fun categoryPreference(settingKey: String): BasePreference =
         SegmentCategoryPreference::class.java
     ) {}
 
+private val overlayCallbacks = mutableListOf<(ViewGroup) -> Unit>()
+
+internal fun onControlsOverlayCreated(callback: (ViewGroup) -> Unit) {
+    overlayCallbacks += callback
+}
+
+internal val controlsOverlayHookPatch = patch {
+    val layoutId = ResourceUtils.getLayoutIdentifier("size_adjustable_youtube_controls_overlay")
+    val overlayId = ResourceUtils.getIdIdentifier("inset_overlay_view_layout")
+    val inflate = DexMethod("Landroid/view/LayoutInflater;->inflate(ILandroid/view/ViewGroup;)Landroid/view/View;")
+    ControlsOverlayFingerprint.hookMethod(scopedHook(inflate.toMethod()) {
+        after {
+            if (it.hasThrowable() || it.args[0] != layoutId) return@after
+            val overlay = (it.result as View).findViewById<ViewGroup>(overlayId) ?: return@after
+            overlayCallbacks.forEach { callback -> callback(overlay) }
+        }
+    })
+}
+
 val SponsorBlock = patch(
     name = "SponsorBlock",
     description = "Adds options to enable and configure SponsorBlock, which can skip undesired video segments such as sponsored content.",
@@ -70,6 +89,7 @@ val SponsorBlock = patch(
         VideoId,
         PlayerTypeHook,
         playerTopButtonsPatch,
+        controlsOverlayHookPatch,
         VersionCheck
     )
 
@@ -249,17 +269,7 @@ val SponsorBlock = patch(
     onCreateHook(YouTubeSponsorBlockConfig::initialize)
 
     // Initialize the SponsorBlock view.
-    val controls_overlay_layout =
-        ResourceUtils.getLayoutIdentifier("size_adjustable_youtube_controls_overlay")
-    ::controlsOverlayFingerprint.hookMethod(scopedHook(DexMethod("Landroid/view/LayoutInflater;->inflate(ILandroid/view/ViewGroup;)Landroid/view/View;").toMember()) {
-        val insetOverlayViewLayout = inset_overlay_view_layout
-        after { param ->
-            if (param.args[0] != controls_overlay_layout) return@after
-            val layout = param.result as ViewGroup
-            val overlay_view = layout.findViewById<ViewGroup>(insetOverlayViewLayout)
-            SponsorBlockViewController.initialize(overlay_view)
-        }
-    })
+    onControlsOverlayCreated(SponsorBlockViewController::initialize)
 
     AdProgressTextViewVisibilityFingerprint.hookMethod {
         val adProgressTextField = ::AdProgressTextField.field

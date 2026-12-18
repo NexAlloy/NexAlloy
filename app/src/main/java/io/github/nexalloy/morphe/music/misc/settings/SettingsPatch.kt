@@ -187,6 +187,27 @@ object PreferenceScreen : BasePreferenceScreen(rootScreenLayout = "@layout/morph
         group = MISCELLANEOUS
     )
 
+    val MINIPLAYER = Screen(
+        key = "morphe_music_miniplayer_screen",
+        titleKey = "morphe_miniplayer_screen_title",
+        sorting = Sorting.UNSORTED,
+        parent = PLAYER
+    )
+
+    val MINIPLAYER_GLASS = MINIPLAYER.Category(
+        key = "morphe_music_miniplayer_glass_category",
+        titleKey = "morphe_glass_category_title"
+    )
+
+    val PLAYER_BUTTONS = PLAYER.Category(
+        key = "morphe_music_player_buttons_category",
+        titleKey = "morphe_buttons_category_title"
+    )
+    val PLAYER_PLAYBACK = PLAYER.Category(
+        key = "morphe_music_player_playback_category",
+        titleKey = "morphe_settings_group_playback_title"
+    )
+
     override fun commit(preference: BasePreference) {
         preferences += preference
     }

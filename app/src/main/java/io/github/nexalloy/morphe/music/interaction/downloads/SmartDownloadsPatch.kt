@@ -25,6 +25,7 @@ import io.github.nexalloy.morphe.shared.misc.downloads.ResolveCommandFingerprint
 import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -46,34 +47,40 @@ internal val smartDownloadsPatch = patch(
             sorting = Sorting.UNSORTED,
             preferences = setOf(
                 SwitchPreference("morphe_music_smart_downloads", summary = true),
-                ListPreference("morphe_music_smart_downloads_play_threshold"),
-                NonInteractivePreference(
-                    key = "morphe_music_smart_downloads_max_songs",
-                    tag = SeekBarPreference::class.java,
-                    selectable = true
-                ),
-                NonInteractivePreference(
-                    key = "morphe_music_smart_downloads_max_storage",
-                    tag = SeekBarPreference::class.java,
-                    selectable = true
-                ),
-                ListPreference("morphe_music_smart_downloads_storage_mode"),
-                ListPreference("morphe_music_smart_downloads_cleanup_mode"),
-                ListPreference("morphe_music_smart_downloads_inactivity_days"),
-                ListPreference("morphe_music_smart_downloads_reset_days"),
-                SwitchPreference("morphe_music_smart_downloads_wifi_only", summary = true),
-                SwitchPreference("morphe_music_smart_downloads_like_boost", summary = true),
-                SwitchPreference("morphe_music_smart_downloads_battery_guard", summary = true),
                 NonInteractivePreference(
                     key = "morphe_music_smart_downloads_status",
                     tag = SmartDownloadsStatusPreference::class.java,
                     selectable = true
                 ),
-                NonInteractivePreference(
-                    key = "morphe_music_smart_downloads_cleanup",
-                    tag = SmartDownloadsCleanupPreference::class.java,
-                    selectable = true
-                ),
+                ListPreference("morphe_music_smart_downloads_play_threshold"),
+                SwitchPreference("morphe_music_smart_downloads_wifi_only", summary = true),
+                SwitchPreference("morphe_music_smart_downloads_like_boost", summary = true),
+                SwitchPreference("morphe_music_smart_downloads_battery_guard", summary = true),
+                PreferenceCategory(
+                    key = "morphe_music_smart_downloads_storage_category",
+                    sorting = Sorting.UNSORTED,
+                    preferences = setOf(
+                        NonInteractivePreference(
+                            key = "morphe_music_smart_downloads_max_songs",
+                            tag = SeekBarPreference::class.java,
+                            selectable = true
+                        ),
+                        NonInteractivePreference(
+                            key = "morphe_music_smart_downloads_max_storage",
+                            tag = SeekBarPreference::class.java,
+                            selectable = true
+                        ),
+                        ListPreference("morphe_music_smart_downloads_storage_mode"),
+                        ListPreference("morphe_music_smart_downloads_cleanup_mode"),
+                        ListPreference("morphe_music_smart_downloads_inactivity_days"),
+                        ListPreference("morphe_music_smart_downloads_reset_days"),
+                        NonInteractivePreference(
+                            key = "morphe_music_smart_downloads_cleanup",
+                            tag = SmartDownloadsCleanupPreference::class.java,
+                            selectable = true
+                        )
+                    )
+                )
             )
         )
     )

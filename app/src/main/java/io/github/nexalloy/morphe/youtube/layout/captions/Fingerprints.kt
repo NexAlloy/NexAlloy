@@ -8,6 +8,7 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.accessFlags
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
@@ -17,8 +18,10 @@ import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.parameters
+import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeFingerprint
+import io.github.nexalloy.morphe.youtube.shared.SeekbarFingerprint
 import io.github.nexalloy.morphe.youtube.video.information.PlayerInitFingerprint
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
@@ -559,3 +562,28 @@ internal val captionPlayback = findFieldDirect {
         )
     ).match().instructionMatches.first().instruction.fieldRef!!
 }
+
+internal object EngagementPanelHeaderFingerprint : Fingerprint(
+    isStatic = true,
+    returnType = "V",
+    parameters = listOf("Landroid/view/ViewGroup;", "L"),
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "panel_header"),
+        resourceLiteral(ResourceType.ID, "close_button"),
+        resourceLiteral(ResourceType.ID, "panel_subheader"),
+    )
+)
+
+internal object SeekbarOnLayoutFingerprint : Fingerprint(
+    classFingerprint = SeekbarFingerprint,
+    name = "onLayout",
+    returnType = "V",
+    parameters = listOf("Z", "I", "I", "I", "I"),
+)
+
+internal object SeekbarOnTouchEventFingerprint : Fingerprint(
+    classFingerprint = SeekbarFingerprint,
+    name = "onTouchEvent",
+    returnType = "Z",
+    parameters = listOf("Landroid/view/MotionEvent;"),
+)
