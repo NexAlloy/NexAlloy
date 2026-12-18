@@ -33,6 +33,7 @@ val CopyVideoLinkButtonPatch = patch(
     PreferenceScreen.SHORTS.addPreferences(
         SwitchPreference("morphe_shorts_copy_link_flyout_button", summary = true)
     )
-    setExtensionIsPatchIncluded(CopyVideoLinkButton::class.java)
     addPlayerBottomButton(PlayerButton.COPY_VIDEO_LINK, CopyVideoLinkButton::initializeButton)
+
+    setExtensionIsPatchIncluded(CopyVideoLinkButton::class.java)
 }

@@ -23,15 +23,23 @@ import io.github.nexalloy.patch
 
 val copyTextPatch = patch(
     name = "Copy text",
-    description = "Adds options to copy the video title and comments by tapping and holding them."
+    description = "Adds options to copy the video title and comments, and to select text of video descriptions " +
+            "and posts, by tapping and holding them."
 ) {
-    // Reads the texts drawn by the touched views.
-    dependsOn(lithoSpannableStringPatch, VideoInformationPatch, renderNextHookPatch)
+    dependsOn(
+        lithoSpannableStringPatch,
+        // Reads the texts drawn by the touched views.
+        renderNextHookPatch,
+        VideoInformationPatch
+    )
 
     PreferenceScreen.GENERAL.addPreferences(
         SwitchPreference("morphe_copy_video_title", summary = true),
-        SwitchPreference("morphe_copy_comments", summary = true),
         SwitchPreference("morphe_copy_select_text", summary = true)
+    )
+
+    PreferenceScreen.COMMENTS.addPreferences(
+        SwitchPreference("morphe_copy_comments", summary = true)
     )
 
     // The shown texts are recognized by the path of their component,
@@ -46,7 +54,8 @@ val copyTextPatch = patch(
         }
     }
 
-    // RenderNext dispatches touches itself since 20.51 and handles a long press without a
-    // long click listener, so the extension detects it and takes the rest of the touch.
+    // RenderNext draws the texts as paint units of its view groups, which dispatch their touches
+    // themselves since 20.51 and handle a long press without a long click listener,
+    // so the extension detects the long press, and then takes the rest of the touch.
     hookRenderNextTouch(CopyTextPatch::onRenderNextTouch)
 }

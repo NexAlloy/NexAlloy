@@ -93,7 +93,7 @@ val HideAds = patch(
 
     hookElement(AdsFilter::hideStatementBanner)
 
-    // TODO: Hide end screen store banner
+    // TODO Hide the end screen store banner at the second List.add call without filtering unrelated entries.
 
     // Hide get premium
     // 21.49+ does not have the view.
@@ -171,12 +171,21 @@ val HideAds = patch(
             override fun afterHookedMethod(param: MethodHookParam) {
                 if (param.args[0] == adAttributionId) {
                     Logger.printDebug { "Hide Ad Attribution View" }
-                    AdsFilter.hideAdAttributionView(param.result as View)
+                    AdsFilter.hideAdAttributionView(param.result as? View ?: return)
                 }
             }
         })
 
-    // TODO Hide paid promotion label in miniplayer
+    // Hide paid promotion label in miniplayer
+    val subtitleId = ResourceUtils.getIdIdentifier("modern_miniplayer_subtitle_text")
+    val findViewById = View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType)
+    MiniplayerPaidPromotionLabelFingerprint.hookMethod(scopedHook(findViewById) {
+        after {
+            if (it.args[0] == subtitleId) {
+                AdsFilter.hideMiniplayerPaidPromotionLabelView(it.result as? View ?: return@after)
+            }
+        }
+    })
 
     setOf(
         Endpoint.BROWSE,
