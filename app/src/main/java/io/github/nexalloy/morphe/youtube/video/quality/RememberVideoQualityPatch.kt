@@ -107,6 +107,12 @@ val RememberVideoQuality = patch {
         }
     }
 
+    // The quality menu of regular videos shows a check mark on the quality selected,
+    // which is the quality of the last quality event. When the video loads, the event is
+    // the video quality setting without a quality, so the default quality is not checked.
+    // With the 'Advanced' setting, the quality playing is used as the quality selected.
+    // TODO Override only the advanced quality event resolution before the menu filters the list.
+
     // The server chooses the quality of SABR streams from the client ABR state sent with each request.
     // The first request of a video sends the initial video quality as the sticky resolution,
     // but the requests sent while the video plays have none, so the server can switch to another quality.
@@ -306,4 +312,11 @@ val RememberVideoQuality = patch {
             }
         })
     }
+
+    // When a video loaded online has an offline copy, the player plays only the streams of the copy,
+    // so the quality menu has only its quality and the default quality is not used.
+    // The offline copies that YouTube saved by itself, without the user downloading the video,
+    // are not used for the videos loaded online, such as some Shorts on some accounts.
+    // The method returns the player response loaded online when there is no offline copy.
+    // TODO Apply ignoreOfflineVideo only to the offline lookup in the online response loader.
 }

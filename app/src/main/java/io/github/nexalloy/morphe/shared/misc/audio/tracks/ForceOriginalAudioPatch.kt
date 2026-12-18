@@ -16,10 +16,9 @@ internal fun forceOriginalAudioPatch(
     block: PatchExecutor.() -> Unit = {},
     executeBlock: PatchExecutor.() -> Unit = {},
     fixUseLocalizedAudioTrackFlag: PatchExecutor.() -> Boolean,
-    forcedServerAdaptiveStreaming: PatchExecutor.() -> Boolean,
     mainActivityOnCreateFingerprint: Fingerprint,
-    subclassExtensionClassDescriptor: String,
-    preferenceScreen: BasePreferenceScreen.Screen
+    setEnabled: () -> Unit,
+    preferenceScreen: BasePreferenceScreen.PreferenceContainer
 ) = patch(
     name = "Force original audio",
     description = "Adds an option to always use the original audio track.",
@@ -42,12 +41,17 @@ internal fun forceOriginalAudioPatch(
         val getAudioTrackIdMethod = getAudioTrackIdFingerprint.toMethod()
         val getAudioTrackDisplayNameMethod = getAudioTrackDisplayNameFingerprint.toMethod()
         after {
+            if (it.hasThrowable()) return@after
             it.result = ForceOriginalAudioPatch.isDefaultAudioStream(
                 it.result as Boolean,
                 getAudioTrackIdMethod(it.thisObject) as String?,
                 getAudioTrackDisplayNameMethod(it.thisObject) as String?
             )
         }
+    }
+
+    mainActivityOnCreateFingerprint.hookMethod {
+        before { setEnabled() }
     }
 
     // Disable feature flag that ignores the default track flag
@@ -65,7 +69,7 @@ internal fun forceOriginalAudioPatch(
     // Since mapping the proto field and finding the appropriate hooking point is very difficult,
     // 'Default audio track' patches has been implemented (like 'Default video quality' patches).
 
-    // TODO
+    // TODO Select the default SABR track through the audio track records and the player controller.
 
     executeBlock()
 }

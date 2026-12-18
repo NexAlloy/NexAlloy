@@ -10,7 +10,10 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_40_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 
-val settingsMenuVideoQualityGroup = mutableSetOf<BasePreference>()
+/**
+ * Video quality settings. Used to organize all speed related settings together.
+ */
+internal val settingsMenuVideoQualityGroup = mutableSetOf<BasePreference>()
 
 val VideoQuality = patch(
     name = "Video quality",
@@ -18,7 +21,11 @@ val VideoQuality = patch(
 ) {
     dependsOn(
         RememberVideoQuality,
+        hidePremiumVideoQualityPatch,
         AdvancedVideoQualityMenu,
+        // TODO Filter adaptive formats before YouTube builds its stream models.
+        // prioritizeVideoQualityPatch,
+        // SwitchPreference("morphe_prioritize_video_quality", summary = true)
         VideoQualityDialogButtonPatch,
         VersionCheck
     )
@@ -26,7 +33,6 @@ val VideoQuality = patch(
     PreferenceScreen.VIDEO_QUALITY.addPreferences(
         // Keep the preferences organized together.
         PreferenceCategory(
-            key = "morphe_01_video_key", // Dummy key to force the quality preferences first.
             titleKey = null,
             sorting = PreferenceScreenPreference.Sorting.UNSORTED,
             tag = NoTitlePreferenceCategory::class.java,
@@ -34,8 +40,8 @@ val VideoQuality = patch(
         )
     )
 
-    // Flag breaks opening advanced quality menu for 20.40+.
     if (is_20_40_or_greater) {
+        // Keep the player menu whose quality item is known to open the advanced quality menu.
         insertLiteralOverride(45712556)
     }
 }
