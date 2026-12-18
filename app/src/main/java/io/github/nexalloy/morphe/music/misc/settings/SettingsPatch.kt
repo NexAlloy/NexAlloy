@@ -20,7 +20,9 @@ import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.R
 import io.github.nexalloy.atLast
 import io.github.nexalloy.hookMethod
+import io.github.nexalloy.morphe.music.misc.playservice.versionCheckPatch
 import io.github.nexalloy.morphe.music.shared.MusicActivityOnCreateFingerprint
+import io.github.nexalloy.morphe.shared.misc.initialization.initializationPatch
 import io.github.nexalloy.morphe.shared.misc.settings.AddPreferencesFromResourceFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.SettingsNameHook
 import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
@@ -34,6 +36,11 @@ import io.github.nexalloy.patch
 val SettingsHook = patch(
     description = "Adds settings for Morphe to YouTube Music.",
 ) {
+    dependsOn(
+        versionCheckPatch,
+        initializationPatch()
+    )
+
     val settingsName = SettingsNameHook(this)
     val addPreferencesFromResource = AddPreferencesFromResourceFingerprint.method
 
