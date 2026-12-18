@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.youtube.layout.hide.shorts
 
+import android.content.res.Resources
 import android.view.View
 import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
 import app.morphe.extension.youtube.patches.ShortsActionButtonsPatch
@@ -22,6 +23,7 @@ import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.litho.observer.LayoutReloadObserver
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_51_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_05_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
@@ -45,17 +47,23 @@ val HideShortsComponents = patch(
         pushNotificationHookPatch
     )
 
-    setExtensionIsPatchIncluded(ShortsFilter::class.java)
-    filterPushNotification(ShortsFilter::hideShortsNotificationBytes)
-    if (is_20_51_or_greater) {
-        val actionBar = resourceMappings["id", "reel_bottom_action_bar_container"]
-        View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType).hookMethod {
-            after {
-                if (it.args[0] == actionBar) ShortsFilter.hideEmptyBottomActionBar(it.result as? View)
+    PreferenceScreen.SHORTS.addPreferences(
+        PreferenceCategory(
+            titleKey = "morphe_shorts_feed_category_title",
+            preferences = buildSet {
+                // 20.26 has no horizontal carousels of Shorts.
+                if (is_20_51_or_greater) {
+                    add(SwitchPreference("morphe_disable_shorts_horizontal_swiping"))
+                }
+                add(SwitchPreference("morphe_disable_shorts_vertical_swiping"))
+                add(SwitchPreference("morphe_hide_shorts_live_streams", titleKey = "morphe_hide_live_streams_title"))
+                // 20.26 receives no content type, so posts cannot be found.
+                if (is_20_51_or_greater) {
+                    add(SwitchPreference("morphe_hide_shorts_posts"))
+                }
             }
-        }
-    }
-    // TODO: Restore navigation mode at each ReelWatchConfig field read when a channel Short's comment bar is hidden.
+        )
+    )
 
     PreferenceScreen.SHORTS_PLAYER.addPreferences(
         // Shorts player components.
@@ -71,7 +79,7 @@ val HideShortsComponents = patch(
         SwitchPreference("morphe_hide_shorts_save_button", titleKey = "morphe_hide_save_button_title"),
         SwitchPreference("morphe_hide_shorts_share_button", titleKey = "morphe_hide_share_button_title"),
         SwitchPreference("morphe_hide_shorts_remix_button", titleKey = "morphe_hide_remix_button_title"),
-//                SwitchPreference("morphe_hide_shorts_sound_button"),
+        SwitchPreference("morphe_hide_shorts_sound_button"),
 
         // Upper and middle area of the player.
         SwitchPreference("morphe_hide_shorts_join_button", titleKey = "morphe_hide_join_button_title"),
@@ -103,23 +111,10 @@ val HideShortsComponents = patch(
         SwitchPreference("morphe_hide_shorts_full_video_link_label"),
         SwitchPreference("morphe_hide_shorts_video_title", titleKey = "morphe_hide_video_title_title"),
         SwitchPreference("morphe_hide_shorts_sound_metadata_label"),
-//                SwitchPreference("morphe_hide_shorts_navigation_bar"),
+//        SwitchPreference("morphe_hide_shorts_navigation_bar", titleKey = "morphe_hide_navigation_bar_title")
     )
 
     PreferenceScreen.SHORTS.addPreferences(
-        PreferenceCategory(
-            titleKey = "morphe_shorts_feed_category_title",
-            preferences = buildSet {
-                if (is_20_51_or_greater) {
-                    add(SwitchPreference("morphe_disable_shorts_horizontal_swiping"))
-                }
-                add(SwitchPreference("morphe_disable_shorts_vertical_swiping"))
-                add(SwitchPreference("morphe_hide_shorts_live_streams", titleKey = "morphe_hide_live_streams_title"))
-                if (is_20_51_or_greater) {
-                    add(SwitchPreference("morphe_hide_shorts_posts"))
-                }
-            }
-        ),
         PreferenceCategory(
             titleKey = "morphe_hide_shorts_category_title",
             preferences = setOf(
@@ -131,19 +126,60 @@ val HideShortsComponents = patch(
                 SwitchPreference("morphe_hide_shorts_video_description"),
                 SwitchPreference("morphe_hide_shorts_history", titleKey = "morphe_hide_in_watch_history_title")
             )
-        )
+        ),
+
     )
 
     addLithoFilter(ShortsFilter())
+    setExtensionIsPatchIncluded(ShortsFilter::class.java)
+
+    // region Hide the empty bar below a Short.
+
+    // The container of the bar below a Short keeps its height when the filter hides the bar,
+    // such as the comment bar, so the Short is shown above an empty black bar.
+    if (is_20_51_or_greater) {
+        val actionBar = resourceMappings["id", "reel_bottom_action_bar_container"]
+        View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType).hookMethod {
+            after {
+                if (it.args[0] == actionBar) ShortsFilter.hideEmptyBottomActionBar(it.result as? View)
+            }
+        }
+    }
+
+    // endregion
+
+    // region Show the navigation bar below the Shorts that show the comment bar instead of it.
+
+    // TODO: Restore navigation mode at each ReelWatchConfig field read when a channel Short's comment bar is hidden.
+
+    // endregion
+
+    // region Hide sound button.
+
+    if (!is_21_05_or_greater) {
+        val pivotSize = resourceMappings["dimen", "reel_player_right_pivot_v2_size"]
+        Resources::class.java.getDeclaredMethod("getDimensionPixelSize", Int::class.javaPrimitiveType).hookMethod {
+            after {
+                if (it.args[0] == pivotSize && !it.hasThrowable()) {
+                    it.result = ShortsFilter.getSoundButtonSize(it.result as Int)
+                }
+            }
+        }
+    }
+
+    // endregion
+
+    // region Hide the navigation bar.
+
+    // TODO: Set the bottom container and pivot views, then hide the pivot and override the container height.
+
+    // endregion
+
+    filterPushNotification(ShortsFilter::hideShortsNotificationBytes)
     hookLithoSpannableString(ShortsFilter::onLithoTextLoaded)
     ShortsPlayerViewCreatedFingerprint.hookMethod {
         before { ShortsActionButtonsPatch.onShortsViewCreated(it.args[0] as View) }
     }
-
-    // TODO Hide sound button.
-
-    // Hide the bottom bar container of the Shorts player.
-    // TODO Hide the navigation bar.
 
     // region Disable experimental Shorts flags.
 

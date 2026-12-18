@@ -33,20 +33,23 @@ val addToQueuePatch = patch(
 
     PreferenceScreen.FEED_VIDEO_MENU.addPreferences(
         noTitleUnsortedPreferenceCategory(
-            // TODO: Port the native playlist queue before exposing its queue type.
-            // ListPreference("morphe_queue_type"),
+            // The native queue requires 21.16+.
+            // if (is_21_15_or_greater) {
+            //     ListPreference("morphe_queue_type")
+            // } else {
             ListPreference(
                 key = "morphe_queue_type",
                 entriesKey = "morphe_queue_type_legacy_entries",
                 entryValuesKey = "morphe_queue_type_legacy_entry_values"
             ),
-            // TODO Native playlist queue paging requires its unported queue engine.
+            // }
             // SwitchPreference("morphe_native_queue_fetch_on_scroll", summary = true),
             // SwitchPreference("morphe_native_queue_thumbnail_button", summary = true),
             // SwitchPreference("morphe_native_queue_thumbnail_swap_actions", summary = true)
         )
     )
 
+    // TODO: Port the native playlist queue engine and paging before exposing its options.
     val runnableField = ::feedFlyoutButtonRunnableField.field
     FeedFlyoutButtonsInitializerFingerprint.hookMethod(scopedHook(::feedFlyoutMenuItemOptionalMethod.method) {
         before {

@@ -53,6 +53,8 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_45_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.youtube.misc.toolbar.hookToolBar
+import io.github.nexalloy.morphe.youtube.misc.toolbar.toolBarHookPatch
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 import java.lang.reflect.Field
@@ -98,6 +100,7 @@ val NavigationBar = patch(
         NavigationBarHook,
         VersionCheck,
         clientContextHookPatch,
+        toolBarHookPatch,
     )
 
     val navPreferences = mutableSetOf(
@@ -112,6 +115,7 @@ val NavigationBar = patch(
 //        SwitchPreference("morphe_show_watch_later_button"),
 //        SwitchPreference("morphe_show_settings_button"),
 //        SwitchPreference("morphe_show_settings_button_type", summary = true),
+//        SwitchPreference("morphe_you_button_account_switcher", summary = true),
         // TODO Custom buttons: item factory, selected Watch later icon and ordering adapters.
 //        NonInteractivePreference(
 //            "morphe_navigation_buttons_order",
@@ -120,7 +124,7 @@ val NavigationBar = patch(
 //        ),
         SwitchPreference("morphe_swap_create_with_notifications_button", summary = true),
 //        SwitchPreference("morphe_hide_navigation_bar"),
-//        SwitchPreference("morphe_narrow_navigation_buttons", summary = true),
+        SwitchPreference("morphe_narrow_navigation_buttons", summary = true),
         SwitchPreference("morphe_hide_navigation_button_labels"),
     )
 
@@ -128,7 +132,7 @@ val NavigationBar = patch(
         navPreferences += SwitchPreference("morphe_disable_toolbar_navigation_tabs", summary = true)
     }
 
-    navPreferences += setOf(
+    navPreferences += listOf(
         SwitchPreference("morphe_hide_navigation_new_content_dot"),
         SwitchPreference("morphe_navigation_bar_animations", summary = true),
         // TODO Glass style: measurement, translation, padding and tint bridges.
@@ -136,9 +140,16 @@ val NavigationBar = patch(
 //        SwitchPreference("morphe_navigation_bar_glass", summary = true),
 //        NonInteractivePreference(
 //            key = "morphe_navigation_bar_glass_opacity",
+//            titleKey = "morphe_glass_opacity_title",
 //            tag = SeekBarPreference::class.java
 //        ),
 //        SwitchPreference("morphe_navigation_bar_glass_round", summary = true),
+//        SwitchPreference("morphe_navigation_bar_glass_edge", summary = true),
+//        NonInteractivePreference(
+//            key = "morphe_navigation_bar_glass_bottom_margin",
+//            tag = SeekBarPreference::class.java
+//        ),
+//        // Height, width and button spacing, with a preview.
 //        NonInteractivePreference(
 //            key = "morphe_navigation_bar_glass_height",
 //            titleKey = "morphe_navigation_bar_glass_size_title",
@@ -159,36 +170,6 @@ val NavigationBar = patch(
             preferences = navPreferences
         )
     )
-
-    // Some pages have their own toolbar, whose buttons are created with their renderer.
-    // NexAlloy: the extension receives module protos. Keep host extensions as unknown fields
-    // here; the host registry is applied when converting the result back below.
-    NavigationBarPatch::class.java.getDeclaredMethod(
-        "parseWithRegistry", MessageLite::class.java, ByteArray::class.java, ExtensionRegistryLite::class.java
-    ).hookMethod {
-        before {
-            it.result = (it.args[0] as MessageLite).parserForType.parseFrom(it.args[1] as ByteArray)
-        }
-    }
-    val parseFrom = ProtobufClassParseByteArrayWithRegistryFingerprint.method
-    val registry = GeneratedRegistryFingerprint.method.invoke(null)
-    val toolbarConstructor = ::toolbarButtonConstructor.constructor
-    val countIdsIndex = toolbarConstructor.parameterTypes.indexOfFirst { it == List::class.java }
-    check(countIdsIndex > 0)
-    val rendererIndex = countIdsIndex - 1
-    toolbarConstructor.hookMethod {
-        before {
-            val renderer = it.args[rendererIndex] ?: return@before
-            val moduleRenderer = ButtonRenderer.parseFrom(renderer.callMethod("toByteArray") as ByteArray)
-            val updated = NavigationBarPatch.getToolbarButtonRenderer(moduleRenderer)
-            if (updated !== moduleRenderer) {
-                it.args[rendererIndex] = parseFrom.invoke(null, renderer, updated.toByteArray(), registry)
-            }
-            @Suppress("UNCHECKED_CAST")
-            val countIds = it.args[countIdsIndex] as List<String>
-            it.args[countIdsIndex] = NavigationBarPatch.getToolbarButtonCountIds(updated, countIds)
-        }
-    }
 
     // Swap create with notifications button.
     addOSNameHook(
@@ -339,7 +320,19 @@ val NavigationBar = patch(
     // Animated navigation tabs.
     insertLiteralOverride(45680008L, NavigationBarPatch::useAnimatedNavigationButtons)
 
-    // TODO Narrow navigation buttons
+    // Narrow navigation buttons.
+    listOf(
+        PivotBarChangedFingerprint to ::pivotBarChangedNarrowButtonMethod.method,
+        PivotBarStyleFingerprint to ::pivotBarStyleNarrowButtonMethod.method
+    ).forEach { (fingerprint, target) ->
+        fingerprint.hookMethod(scopedHook(target) {
+            after {
+                if (innerDepth == 0 && !it.hasThrowable()) {
+                    it.result = NavigationBarPatch.enableNarrowNavigationButton(it.result as Boolean)
+                }
+            }
+        })
+    }
 
     if (is_20_31_or_greater) {
         AutoHideNavigationBarOnFeedScrollingFingerprint.hookMethod(scopedHook(::feedScrollBehaviorMethod.method) {
@@ -360,7 +353,7 @@ val NavigationBar = patch(
                     it.thisObject.createProxy { reference ->
                         NavigationBarPatch.BottomUiHeightsAccess { view, height ->
                             reference.get()?.let { host ->
-                                XposedBridge.invokeOriginalMethod(setHeight, host, arrayOf(view, height))
+                                XposedBridge.invokeOriginalMethod(setHeight, host, arrayOf<Any>(view, height))
                             }
                         }
                     }
@@ -432,6 +425,8 @@ val NavigationBar = patch(
     }
 
     // Disable the A/B layout with navigation buttons without labels.
+    val parseFrom = ProtobufClassParseByteArrayWithRegistryFingerprint.method
+    val registry = GeneratedRegistryFingerprint.method.invoke(null)
     val itemDefault = ::pivotBarItemDefaultInstance.field.get(null)
     PivotBarRendererFingerprint.hookMethod {
         before {
@@ -442,27 +437,83 @@ val NavigationBar = patch(
         }
     }
 
-//    val toolbarPreferences = mutableSetOf(
-//        SwitchPreference("morphe_hide_toolbar_chat_button"),
-//        SwitchPreference("morphe_hide_toolbar_create_button", titleKey = "morphe_hide_create_button_title"),
+    //
+    // Toolbar
+    //
+
+    val toolbarPreferences = mutableSetOf(
+//        SwitchPreference("morphe_hide_toolbar_cast_button", titleKey = "morphe_hide_cast_button_title"),
+        SwitchPreference("morphe_hide_toolbar_chat_button"),
+//        SwitchPreference("morphe_hide_toolbar_companion_button"),
+        SwitchPreference("morphe_hide_toolbar_create_button", titleKey = "morphe_hide_create_button_title"),
 //        SwitchPreference("morphe_hide_toolbar_microphone_button"),
-//        SwitchPreference("morphe_hide_toolbar_notification_button", titleKey = "morphe_hide_notifications_button_title"),
-//        SwitchPreference("morphe_hide_toolbar_search_button"),
+        SwitchPreference("morphe_hide_toolbar_notification_button", titleKey = "morphe_hide_notifications_button_title"),
+//        SwitchPreference("morphe_hide_toolbar_search_button", titleKey = "morphe_hide_search_button_title"),
 //        SwitchPreference("morphe_show_toolbar_settings_button", titleKey = "morphe_show_settings_button_title"),
-//        SwitchPreference("morphe_show_toolbar_settings_button_type", titleKey = "morphe_show_settings_button_type_title", summary = true),
+//        SwitchPreference(
+//            "morphe_show_toolbar_settings_button_type",
+//            titleKey = "morphe_show_settings_button_type_title",
+//            summaryKey = "morphe_show_settings_button_type_summary"
+//        ),
 //        NonInteractivePreference(
 //            "morphe_toolbar_buttons_order",
 //            tag = NavigationButtonsOrderPreference::class.java,
 //            selectable = true
 //        )
-//    )
-//
-//    PreferenceScreen.NAVIGATION.addPreferences(
-//        PreferenceScreenPreference(
-//            key = "morphe_toolbar_screen",
-//            sorting = Sorting.UNSORTED,
-//            preferences = toolbarPreferences
-//        )
-//    )
-    // TODO upper navigation toolbar
+    )
+
+    PreferenceScreen.NAVIGATION.addPreferences(
+        PreferenceScreenPreference(
+            key = "morphe_toolbar_screen",
+            sorting = Sorting.UNSORTED,
+            preferences = toolbarPreferences
+        )
+    )
+
+    // Some pages have their own toolbar, whose buttons are created with their renderer.
+    // NexAlloy: the extension receives module protos. Keep host extensions as unknown fields
+    // here; the host registry is applied when converting the result back below.
+    NavigationBarPatch::class.java.getDeclaredMethod(
+        "parseWithRegistry", MessageLite::class.java, ByteArray::class.java, ExtensionRegistryLite::class.java
+    ).hookMethod {
+        before {
+            it.result = (it.args[0] as MessageLite).parserForType.parseFrom(it.args[1] as ByteArray)
+        }
+    }
+    val toolbarConstructor = ::toolbarButtonConstructor.constructor
+    val countIdsIndex = toolbarConstructor.parameterTypes.indexOfFirst { it == List::class.java }
+    check(countIdsIndex > 0)
+    val rendererIndex = countIdsIndex - 1
+    toolbarConstructor.hookMethod {
+        before {
+            val renderer = it.args[rendererIndex] ?: return@before
+            val moduleRenderer = ButtonRenderer.parseFrom(renderer.callMethod("toByteArray") as ByteArray)
+            val updated = NavigationBarPatch.getToolbarButtonRenderer(moduleRenderer)
+            if (updated !== moduleRenderer) {
+                it.args[rendererIndex] = parseFrom.invoke(null, renderer, updated.toByteArray(), registry)
+            }
+            @Suppress("UNCHECKED_CAST")
+            val countIds = it.args[countIdsIndex] as List<String>
+            it.args[countIdsIndex] = NavigationBarPatch.getToolbarButtonCountIds(updated, countIds)
+        }
+    }
+
+    // TODO: Apply custom toolbar button ordering to the guide and per-page toolbar renderers.
+
+    hookToolBar(NavigationBarPatch::hideChatButton)
+    hookToolBar(NavigationBarPatch::hideCreateButton)
+    hookToolBar(NavigationBarPatch::hideNotificationButton)
+    hookToolBar(NavigationBarPatch::hideSearchButton)
+
+    // Toolbar Cast button
+    // TODO: Track the cast menu item, companion button and media route button visibility.
+
+    // Hide old search button
+    // TODO: Intercept the legacy MenuItem.setShowAsAction call before exposing the search setting.
+
+    // Hide microphone button in the search bar while typing and in search results.
+    // TODO: Identify the microphone separately from the clear and lens buttons.
+
+    // Show settings button
+    // TODO: Adapt the settings controller and toolbar item factory for the host protobuf types.
 }

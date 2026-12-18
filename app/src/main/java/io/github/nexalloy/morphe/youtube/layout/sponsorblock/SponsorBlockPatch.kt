@@ -10,6 +10,7 @@ import app.morphe.extension.shared.ResourceUtils
 import app.morphe.extension.shared.sponsorblock.objects.SegmentCategoryPreference
 import app.morphe.extension.shared.sponsorblock.ui.SponsorBlockAboutPreference
 import app.morphe.extension.youtube.settings.preference.ChannelWhitelistPreference
+import app.morphe.extension.youtube.sponsorblock.SponsorBlockUtils
 import app.morphe.extension.youtube.sponsorblock.YouTubeSponsorBlockConfig
 import app.morphe.extension.youtube.sponsorblock.preferences.SponsorBlockApiUrlPreference
 import app.morphe.extension.youtube.sponsorblock.preferences.SponsorBlockGuidelinesPreference
@@ -38,10 +39,12 @@ import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_36_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.youtube.video.information.SeekFingerprint
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
 import io.github.nexalloy.morphe.youtube.video.information.onCreateHook
 import io.github.nexalloy.morphe.youtube.video.information.videoTimeHook
 import io.github.nexalloy.morphe.youtube.video.videoid.VideoId
+import io.github.nexalloy.morphe.youtube.video.videoid.hookBackgroundPlayVideoId
 import io.github.nexalloy.morphe.youtube.video.videoid.hookVideoId
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -79,7 +82,6 @@ val SponsorBlock = patch(
             titleKey = "morphe_appearance_title",
             sorting = PreferenceScreenPreference.Sorting.UNSORTED,
             preferences = setOf(
-                // TODO: Port SponsorBlock chapters and their playback hooks.
                 // ListPreference("morphe_sb_chapters"),
                 SwitchPreference(
                     key = "morphe_sb_player_button",
@@ -185,6 +187,15 @@ val SponsorBlock = patch(
 
     // Hook the video time methods.
     videoTimeHook(YouTubeSponsorBlockConfig::setVideoTime)
+
+    // A seek to the start of a video lands on its first frame, which some formats have after the start,
+    // so the start of a new segment is found by the seeks to the start.
+    SeekFingerprint.hookMethod {
+        before { SponsorBlockUtils.onVideoSeek(it.args[0] as Long) }
+    }
+
+    hookBackgroundPlayVideoId(YouTubeSponsorBlockConfig::setCurrentVideoId)
+    // Some app versions do not reach the background play hook for regular playback.
     hookVideoId(YouTubeSponsorBlockConfig::setCurrentVideoId)
 
     // Seekbar drawing
@@ -258,9 +269,19 @@ val SponsorBlock = patch(
         }
     }
 
+    // Save and remove the segments of downloaded videos.
     OfflineVideoEndpointFingerprint.hookMethod {
         before { YouTubeSponsorBlockConfig.offlineVideoAction(it.args[2] as String, it.args[3] as Enum<*>) }
     }
+
+    // Show SponsorBlock chapters in the seekbar.
+    // TODO: Bridge the host timeline marker store and its update and clear callbacks.
+
+    // Show the chapter title of SponsorBlock chapters as a button.
+    // TODO: Supply the empty chapter-list command and intercept the title click.
+
+    // Keep the thumbnails of the original chapters, to show them in the chapter list of combined chapters.
+    // TODO: Read the original chapter list when it is constructed.
 
     // FIXME: Skip buttons do not show in new player controls layout.
     //        Skip buttons may need to be added at runtime like other overlay buttons.

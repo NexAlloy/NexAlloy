@@ -10,13 +10,50 @@ package io.github.nexalloy.morphe.youtube.layout.dearrow
 import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
+import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.shared.misc.glide.GlideRequestBuilderIntoFingerprint
+import io.github.nexalloy.morphe.shared.misc.litho.relayout.LithoTextDrawableGetTextItemsFingerprint
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.result.MethodData
+
+/**
+ * Checks if the Litho text drawable handles a touch event, which is only if the event is inside
+ * the bounds of the text: if a clickable span can be tapped, or a long clickable span is pressed.
+ */
+internal object LithoTextDrawableShouldHandleTouchEventFingerprint : Fingerprint(
+    classFingerprint = LithoTextDrawableGetTextItemsFingerprint,
+    returnType = "Z",
+    parameters = listOf("Landroid/view/MotionEvent;"),
+    filters = listOf(
+        methodCall(
+            definingClass = "this",
+            parameters = listOf("Landroid/view/MotionEvent;"),
+            returnType = "Z"
+        ),
+        methodCall(
+            definingClass = "this",
+            parameters = listOf("Landroid/view/MotionEvent;"),
+            returnType = "Z",
+            location = MatchAfterWithin(5)
+        )
+    )
+)
+
+/**
+ * Handles a touch event of the Litho text drawable, and taps the clickable span at the event.
+ */
+internal object LithoTextDrawableOnTouchEventFingerprint : Fingerprint(
+    classFingerprint = LithoTextDrawableGetTextItemsFingerprint,
+    returnType = "Z",
+    parameters = listOf("Landroid/view/MotionEvent;", "Landroid/view/View;"),
+    filters = listOf(
+        methodCall(smali = "Landroid/text/style/ClickableSpan;->onClick(Landroid/view/View;)V")
+    )
+)
 
 /**
  * Loads an image source of a RenderNext image paint unit, in the background. From 21.38 the last parameter

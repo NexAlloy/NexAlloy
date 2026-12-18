@@ -21,24 +21,29 @@ val DisableShortsResumingOnStartup = patch(
         SwitchPreference("morphe_disable_shorts_resuming_on_startup"),
     )
 
+    val override = DisableShortsResumingOnStartupPatch::disableShortsResumingOnStartup
     if (is_21_03_or_greater) {
-        (if (is_21_41_or_greater) UserWasInShortsEvaluateFingerprint
-        else if (is_21_30_or_greater) UserWasInShortsEvaluateLegacy2130Fingerprint
-        else UserWasInShortsEvaluateLegacy2103Fingerprint).hookMethod(
-            scopedHook(
-                UserWasInShortsEvaluateAnchorFingerprint.method
-            ) {
-                after {
-                    it.result =
-                        DisableShortsResumingOnStartupPatch.disableShortsResumingOnStartup(it.result as Boolean)
-                }
-            })
+        val fingerprint = if (is_21_41_or_greater) UserWasInShortsEvaluateFingerprint
+            else if (is_21_30_or_greater) UserWasInShortsEvaluateLegacy2130Fingerprint
+            else UserWasInShortsEvaluateLegacy2103Fingerprint
+        // NexAlloy: override the producer of the constructor's first boolean argument.
+        fingerprint.hookMethod(scopedHook(UserWasInShortsEvaluateAnchorFingerprint.method) {
+            after {
+                if (!it.hasThrowable()) it.result = override(it.result as Boolean)
+            }
+        })
     } else {
-        // TODO
+        val receiver = ::shortsListenerReceiverField.field
+        val shortsReceiver = ::shortsListenerReceiverClass.clazz
+        UserWasInShortsListenerFingerprint.hookMethod {
+            before {
+                if (it.args[0] is Boolean && shortsReceiver.isInstance(receiver.get(it.thisObject))) {
+                    it.args[0] = override(it.args[0] as Boolean)
+                }
+            }
+        }
     }
 
-    insertLiteralOverride(
-        45358360L,
-        DisableShortsResumingOnStartupPatch::disableShortsResumingOnStartup
-    )
+    // 21.30+ inlines the flag lookup and must patch ~2 places.
+    insertLiteralOverride(45358360L, override)
 }

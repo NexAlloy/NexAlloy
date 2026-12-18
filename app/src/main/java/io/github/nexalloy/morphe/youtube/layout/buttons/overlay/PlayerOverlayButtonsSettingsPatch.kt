@@ -7,15 +7,15 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScree
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 
-// Use initially null field so an exception is thrown if this patch was not included.
-private var playerOverlayPreferences : MutableSet<BasePreference>? = mutableSetOf()
+// The settings hook runs after the contributors and registers their shared screen once.
+private val playerOverlayPreferences = mutableSetOf<BasePreference>()
 
 internal fun addPlayerOverlayPreferences(vararg preference: BasePreference) {
-    playerOverlayPreferences!!.addAll(preference)
+    playerOverlayPreferences.addAll(preference)
 }
 
 val PlayerOverlayButtonsSettings = patch {
-    if (playerOverlayPreferences!!.isNotEmpty()) {
+    if (playerOverlayPreferences.isNotEmpty()) {
         addPlayerOverlayPreferences(
             NonInteractivePreference(
                 "morphe_player_buttons_layout",
@@ -26,7 +26,7 @@ val PlayerOverlayButtonsSettings = patch {
         PreferenceScreen.PLAYER.addPreferences(
             PreferenceScreenPreference(
                 key = "morphe_overlay_buttons_screen",
-                preferences = playerOverlayPreferences!!
+                preferences = playerOverlayPreferences
             )
         )
     }

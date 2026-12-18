@@ -413,6 +413,7 @@ abstract class CopyResourcesTask @Inject constructor() : DefaultTask() {
             "dearrowbutton/drawable" to null,
             "speedbutton/drawable" to null,
             "navigationbar/drawable" to null,
+            "unwatchedvideos/drawable" to null,
             "speed/drawable" to null,
         )
 

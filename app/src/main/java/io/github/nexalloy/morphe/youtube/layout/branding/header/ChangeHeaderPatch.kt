@@ -16,7 +16,7 @@ val changeHeaderPatch = patch(
     name = "Change header",
     description = "Adds an option to change the header logo in the top left corner of the app."
 ) {
-    PreferenceScreen.GENERAL.addPreferences(ListPreference("morphe_header_logo"))
+    PreferenceScreen.APPEARANCE.addPreferences(ListPreference("morphe_header_logo"))
 
     val regularHeader = ResourceUtils.getAttrIdentifier("ytWordmarkHeader")
     val premiumHeader = ResourceUtils.getAttrIdentifier("ytPremiumWordmarkHeader")
