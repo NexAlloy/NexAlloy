@@ -16,7 +16,7 @@ import io.github.nexalloy.scopedHook
 
 /** Resolve both viewer entry points before injecting either. A partial pair can forget explicit CC OFF. */
 internal fun PatchExecutor.installViewerCaptionCommands(
-    shortsPlayer: (manager: Any, event: Any?, viewerCommand: Boolean) -> Boolean?
+    playerScope: (manager: Any, event: Any?) -> CaptionPlayer?
 ) {
     val button = CaptionButtonSelectionFingerprint.method
     val menu = CaptionMenuSelectionFingerprint.method
@@ -52,14 +52,13 @@ internal fun PatchExecutor.installViewerCaptionCommands(
         }
     }
 
-    fun viewerChoice(source: String) = scopedHook(select) {
+    fun viewerChoice() = scopedHook(select) {
         before {
             if (innerDepth != 0) return@before
             val manager = managerField.get(it.thisObject) ?: return@before
-            if (catalog.get(manager) == null) return@before
             val track = it.args[0]
             val enabled = choice(track) ?: return@before
-            val shorts = shortsPlayer(manager, null, true) ?: return@before
+            val player = playerScope(manager, null) ?: return@before
             // Before 21.30 only the selected track identifies the foreground video on CC OFF.
             if (url != null) {
                 val current = if (enabled) track else selected?.get(manager)
@@ -67,27 +66,25 @@ internal fun PatchExecutor.installViewerCaptionCommands(
                     !AutoCaptionsPatch.isCurrentCaptionTrack(url.get(current) as String?)
                 ) return@before
             }
-            AutoCaptionsPatch.rememberManualChoice(enabled, source, shorts)
+            player.remember(manager, enabled)
         }
     }
-    menu.hookMethod(viewerChoice("track-menu"))
-    button.hookMethod(viewerChoice("player-button"))
+    menu.hookMethod(viewerChoice())
+    button.hookMethod(viewerChoice())
 
-    // Restore the remembered caption visibility when a video loads. Both the default
-    // and manifest paths ask the same question for the manager's current playback.
+    // Apply the player mode and any current playback override when tracks load.
+    // NexAlloy: both the default and manifest gates call the same method for the current playback.
     val playback = ::captionPlayback.field
     SubtitleManagerDefaultTrackGateFingerprint.hookMethod(scopedHook(::captionEnabled.method) {
         after {
-            if (innerDepth != 0 || it.hasThrowable() || it.result == true) return@after
+            if (innerDepth != 0 || it.hasThrowable()) return@after
             val manager = outerParam.thisObject
             val current = playback.get(manager) ?: return@after
             if (current !== outerParam.args[0]) return@after
-            val shorts = shortsPlayer(manager, null, false) ?: return@after
-            it.result = if (is_21_30_or_greater) {
-                AutoCaptionsPatch.enableRememberedCaptions(false, shorts)
-            } else {
-                AutoCaptionsPatch.isRememberedOn(shorts)
-            }
+            val player = playerScope(manager, null) ?: return@after
+            it.result = AutoCaptionsPatch.enableCaptionsOnLoad(
+                it.result as Boolean, player.shorts, player.visibility(manager)
+            )
         }
     })
 
@@ -104,10 +101,12 @@ internal fun PatchExecutor.installViewerCaptionCommands(
         before {
             val event = it.args[0]
             val selectionReason = reason.getInt(event)
-            if (selectionReason != 2) return@before // Tracks loaded, never a clear or a manual selection.
             val manager = it.thisObject
-            val shorts = shortsPlayer(manager, event, false) ?: return@before
-            if (!AutoCaptionsPatch.isRememberedOn(shorts) || choice(track.get(event)) == true) return@before
+            val player = playerScope(manager, event) ?: return@before
+            player.observeSelection(manager)
+            if (selectionReason != 2) return@before // Tracks loaded, never a clear or a manual selection.
+            if (choice(track.get(event)) == true) return@before
+            if (!AutoCaptionsPatch.enableCaptionsOnLoad(false, player.shorts, player.visibility(manager))) return@before
             val tracks = catalog.get(manager) ?: return@before
             val fallback = defaultSource.invoke(tracks)?.takeIf { choice(it) == true }
                 ?: (directTracks.invoke(tracks) as? List<*>)?.firstOrNull { choice(it) == true }

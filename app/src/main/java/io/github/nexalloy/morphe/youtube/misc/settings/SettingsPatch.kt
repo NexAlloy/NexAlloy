@@ -27,6 +27,7 @@ import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.layout.buttons.overlay.PlayerOverlayButtonsSettings
 import io.github.nexalloy.morphe.youtube.misc.commandrouter.commandRouterHookPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.accessibility.fixAccessibilityPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.darktheme.fixDarkThemeSwitchPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.guidecache.fixGuideCachePatch
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
@@ -49,6 +50,7 @@ val SettingsHook = patch(
         fixGuideCachePatch,
         fixAccessibilityPatch,
         fixPagePaddingPatch,
+        fixDarkThemeSwitchPatch,
         initializationPatch()
     )
 

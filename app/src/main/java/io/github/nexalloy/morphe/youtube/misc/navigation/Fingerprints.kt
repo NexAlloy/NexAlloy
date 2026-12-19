@@ -330,3 +330,77 @@ internal object BrowseResponseTabsFingerprint : Fingerprint(
 internal val browseResponseTabsStreamMethod = findMethodDirect {
     BrowseResponseTabsFingerprint.instructionMatches[1].instruction.methodRef!!
 }
+
+/**
+ * Taps the navigation button under a touch, found from the raw coordinates of the touch.
+ */
+internal object PivotBarGestureSingleTapUpFingerprint : Fingerprint(
+    name = "onSingleTapUp",
+    returnType = "Z",
+    parameters = listOf("Landroid/view/MotionEvent;"),
+    filters = listOf(
+        fieldAccess(type = "Lcom/google/android/libraries/youtube/rendering/ui/pivotbar/PivotBar;"),
+        methodCall(smali = "Landroid/view/MotionEvent;->getRawX()F"),
+        methodCall(smali = "Landroid/view/MotionEvent;->getRawY()F"),
+        methodCall(smali = "Landroid/view/View;->performClick()Z")
+    )
+)
+
+/**
+ * Presses the navigation button under a touch, found from the raw coordinates of the touch.
+ */
+internal object PivotBarGestureShowPressFingerprint : Fingerprint(
+    name = "onShowPress",
+    returnType = "V",
+    parameters = listOf("Landroid/view/MotionEvent;"),
+    filters = listOf(
+        methodCall(smali = "Landroid/view/MotionEvent;->getRawX()F"),
+        methodCall(smali = "Landroid/view/MotionEvent;->getRawY()F"),
+        fieldAccess(type = "Lcom/google/android/libraries/youtube/rendering/ui/pivotbar/PivotBar;"),
+        methodCall(smali = "Landroid/view/View;->setPressed(Z)V")
+    )
+)
+
+/**
+ * Long presses the navigation button under a touch, found from the raw coordinates of the touch.
+ */
+internal object PivotBarLongPressButtonFingerprint : Fingerprint(
+    definingClass = "Lcom/google/android/libraries/youtube/rendering/ui/pivotbar/PivotBar;",
+    returnType = "V",
+    parameters = listOf("Landroid/view/MotionEvent;"),
+    filters = listOf(
+        methodCall(smali = "Landroid/view/MotionEvent;->getRawX()F"),
+        methodCall(smali = "Landroid/view/MotionEvent;->getRawY()F"),
+        methodCall(smali = "Landroid/view/View;->performLongClick()Z")
+    )
+)
+
+/**
+ * Passes a scroll on the navigation bar to the view above it, at the raw coordinates of the touch.
+ */
+internal object PivotBarDispatchScrollFingerprint : Fingerprint(
+    definingClass = "Lcom/google/android/libraries/youtube/rendering/ui/pivotbar/PivotBar;",
+    returnType = "V",
+    parameters = listOf("Landroid/view/MotionEvent;"),
+    filters = listOf(
+        methodCall(smali = "Landroid/view/MotionEvent;->getRawY()F"),
+        methodCall(smali = "Landroid/view/MotionEvent;->getRawX()F"),
+        methodCall(smali = "Landroid/view/View;->dispatchTouchEvent(Landroid/view/MotionEvent;)Z")
+    )
+)
+
+/**
+ * The search page, where the query is typed and the suggestions are shown.
+ */
+internal object SearchFragmentOnCreateViewFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Landroid/view/View;",
+    parameters = listOf(
+        "Landroid/view/LayoutInflater;",
+        "Landroid/view/ViewGroup;",
+        "Landroid/os/Bundle;"
+    ),
+    filters = listOf(
+        string("search-lens-button")
+    )
+)

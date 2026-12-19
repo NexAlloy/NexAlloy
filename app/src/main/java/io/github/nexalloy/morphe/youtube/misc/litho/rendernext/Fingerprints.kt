@@ -334,12 +334,18 @@ private const val ELEMENTS_RETAINED_STATE_CLASS =
 /**
  * Passes an element to a RenderNext node tree processor, which draws it in its root view.
  */
-@RequireAppVersion(minVersion = "21.28.000")
-internal object NodeTreeProcessorSetElementFingerprint : Fingerprint(
+private object NodeTreeProcessorSetElementFingerprint : Fingerprint(
     definingClass = NODE_TREE_PROCESSOR_CLASS,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("[B", ELEMENTS_RETAINED_STATE_CLASS)
+)
+
+// NexAlloy: 21.41.525 inlines the setter and passes the processor and bytes to a Runnable.
+private object SetElementTaskConstructorFingerprint : Fingerprint(
+    interfaces = listOf("Ljava/lang/Runnable;"),
+    name = "<init>",
+    parameters = listOf(NODE_TREE_PROCESSOR_CLASS, "[B", ELEMENTS_RETAINED_STATE_CLASS, "I")
 )
 
 /**
@@ -442,16 +448,22 @@ internal val paintUnitOwnerTouches = findMethodListDirect {
 internal val nodeViewLayouts = findMethodListDirect {
     val keyPath = NodeViewGetKeyPathFingerprint()
     NodeViewOnLayoutFingerprint.matchAll().map { it.method }.filterNot { layout ->
-        // The leaf node's key path implementation only throws.
+        // The node view of a leaf node (a View and not a ViewGroup) has no key path:
+        // its implementation only throws, or newer versions don't implement it at all.
         layout.declaredClass!!.methods.firstOrNull {
             it.name == keyPath.name && it.paramTypeNames == keyPath.paramTypeNames
-        }?.instructions?.any { it.opcode == Opcode.THROW.opCode } == true
+        }?.instructions?.none { it.opcode == Opcode.THROW.opCode } != true
     }
 }
 
 @get:RequireAppVersion(minVersion = "21.13.000")
 internal val setMeasuredElements = findMethodListDirect {
     NodeTreeProcessorSetMeasuredElementFingerprint.matchAll().map { it.method }
+}
+
+@get:RequireAppVersion(minVersion = "21.28.000")
+internal val setUnmeasuredElement = findMethodDirect {
+    NodeTreeProcessorSetElementFingerprint.matchOrNull()?.method ?: SetElementTaskConstructorFingerprint()
 }
 
 @get:RequireAppVersion(minVersion = "21.13.000")
