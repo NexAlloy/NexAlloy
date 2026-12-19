@@ -448,10 +448,11 @@ internal val paintUnitOwnerTouches = findMethodListDirect {
 internal val nodeViewLayouts = findMethodListDirect {
     val keyPath = NodeViewGetKeyPathFingerprint()
     NodeViewOnLayoutFingerprint.matchAll().map { it.method }.filterNot { layout ->
-        // The leaf node's key path implementation only throws.
+        // The node view of a leaf node (a View and not a ViewGroup) has no key path:
+        // its implementation only throws, or newer versions don't implement it at all.
         layout.declaredClass!!.methods.firstOrNull {
             it.name == keyPath.name && it.paramTypeNames == keyPath.paramTypeNames
-        }?.instructions?.any { it.opcode == Opcode.THROW.opCode } == true
+        }?.instructions?.none { it.opcode == Opcode.THROW.opCode } != true
     }
 }
 

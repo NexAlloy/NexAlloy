@@ -58,6 +58,11 @@ internal fun createElementProtoParserHookPatch(
 }
 
 private val hooks = mutableListOf<(ByteArray?) -> ByteArray?>()
-fun hookElement(hook: (ByteArray?) -> ByteArray?) {
-    hooks.add(hook)
+
+/**
+ * @param beforeOtherHooks Whether the hook runs before the element hooks that were added before it,
+ *                         such as a hook that removes elements before another hook converts them.
+ */
+fun hookElement(hook: (ByteArray?) -> ByteArray?, beforeOtherHooks: Boolean = false) {
+    if (beforeOtherHooks) hooks.add(0, hook) else hooks.add(hook)
 }

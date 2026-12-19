@@ -8,7 +8,10 @@
 package io.github.nexalloy.morphe.youtube.layout.captions
 
 import android.view.View
+import app.morphe.extension.shared.innertube.utils.AuthUtils
+import app.morphe.extension.shared.patches.BaseVideoInformation.isVideoId
 import app.morphe.extension.youtube.patches.VideoInformation
+import app.morphe.extension.youtube.patches.captions.CaptionVisibility.ManualVisibility
 import app.morphe.extension.youtube.patches.captions.AutoCaptionsPatch
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeFingerprint
@@ -17,6 +20,7 @@ import io.github.nexalloy.morphe.youtube.shared.StartVideoInformerFingerprint
 import io.github.nexalloy.morphe.youtube.video.information.PlayerInitFingerprint
 import io.github.nexalloy.morphe.youtube.video.information.PlaybackController
 import io.github.nexalloy.morphe.youtube.video.information.onCreateHook
+import java.lang.ref.WeakReference
 import java.lang.reflect.InvocationTargetException
 import java.util.WeakHashMap
 
@@ -27,7 +31,85 @@ private class CaptionStartup : AutoCaptionsPatch.CaptionStartup {
     override fun patch_setCaptionStartupDeadline(deadline: Long) { this.deadline = deadline }
 }
 
-internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any, Int, Boolean) -> Boolean {
+// NexAlloy: capture the native binding used by CaptionTracks.PlaybackCatalog without
+// adding interfaces to the host's manager, session and controller classes.
+internal class CaptionPlayer(
+    val shorts: Boolean,
+    val startup: AutoCaptionsPatch.CaptionStartup? = null,
+    private val session: Any? = null,
+    private val controller: VideoInformation.PlaybackController? = null,
+    private val nonce: String? = null,
+    private val catalog: Any? = null
+) {
+    private val epoch = VideoInformation.captionPlaybackEpoch(controller)
+    private val account = AuthUtils.getAccountEpoch()
+
+    private class Choice(manager: Any, player: CaptionPlayer, val visibility: ManualVisibility, val video: String?) {
+        private val manager = WeakReference(manager)
+        private val session = WeakReference(player.session)
+        private val controller = WeakReference(player.controller)
+        private val catalog = WeakReference(player.catalog)
+        private val account = player.account
+        private val nonce = player.nonce
+        private val epoch = player.epoch
+
+        fun matches(current: Any, player: CaptionPlayer): Boolean {
+            if (manager.get() !== current || account !== player.account || nonce != player.nonce) return false
+            // A CC choice survives a track list refresh in the same playback. Without a nonce,
+            // the same manager can serve another video, so require the original catalog too.
+            if (player.session == null) return epoch == null && player.catalog != null && catalog.get() === player.catalog
+            if (session.get() !== player.session || controller.get() !== player.controller ||
+                epoch == null || player.epoch == null
+            ) return false
+            if (epoch === player.epoch) {
+                return !nonce.isNullOrEmpty() || (player.catalog != null && catalog.get() === player.catalog)
+            }
+            // A mid-roll changes the playback epoch and catalog. Only a viewer preference can
+            // follow the returning native session.
+            return !nonce.isNullOrEmpty() && video != null &&
+                    VideoInformation.isForegroundCaptionPlayer(player.controller) && video == VideoInformation.getVideoId()
+        }
+    }
+
+    private companion object {
+        // One manager can alternate between content and an ad. Only remember user intent.
+        val choices = WeakHashMap<Any, Choice>()
+    }
+
+    fun remember(manager: Any, enabled: Boolean) {
+        if (catalog == null) return
+        if (session != null && (epoch == null || !VideoInformation.isForegroundCaptionPlayer(controller))) return
+        val visibility = if (enabled) ManualVisibility.ON else ManualVisibility.OFF
+        val video = VideoInformation.getVideoId().takeIf { isVideoId(it) }
+        synchronized(choices) { choices[session ?: manager] = Choice(manager, this, visibility, video) }
+    }
+
+    fun visibility(manager: Any): ManualVisibility {
+        val choice = synchronized(choices) { choices[session ?: manager] } ?: return ManualVisibility.UNSET
+        return if (choice.matches(manager, this)) choice.visibility else ManualVisibility.UNSET
+    }
+
+    // Bind a resumed choice to the new epoch once native tracks arrive. A clear can
+    // precede a new catalog, and a prefetched player may still be awaiting publication.
+    fun observeSelection(manager: Any) {
+        if (catalog == null || (session != null && epoch == null)) return
+        val key = session ?: manager
+        synchronized(choices) {
+            val choice = choices[key] ?: return
+            if (choice.matches(manager, this)) {
+                choices[key] = Choice(manager, this, choice.visibility, choice.video)
+            } else {
+                choices.remove(key)
+            }
+        }
+    }
+}
+
+/**
+ * Lets the extension find the player of a subtitle manager, and if that player shows Shorts.
+ * Requires YouTube 21.30+.
+ */
+internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any?) -> CaptionPlayer? {
     val controller = PlayerInitFingerprint.declaredClass
     val regularHost = PlayerTypeFingerprint.declaredClass
     val shortsHost = classLoader.loadClass("com.google.android.libraries.youtube.reel.internal.player.ReelPlayerView")
@@ -58,10 +140,10 @@ internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any, Int, Boolean)
 
     // 21.42+ can wrap a session, so compare the sessions that are wrapped.
     val unwrap = if (is_21_42_or_greater) ::unwrapCaptionSession.method else null
-    fun session(value: Any?) = if (unwrap == null || value == null) value else unwrap.invoke(null, value)
+    fun unwrapSession(value: Any?) = if (unwrap == null || value == null) value else unwrap.invoke(null, value)
 
-    fun owner(manager: Any): Any? {
-        val session = session(managerSession.get(manager)) ?: return null
+    fun owner(session: Any): Any? {
+        // A session keeps its controller in fields of the callback interfaces of the controller.
         // Several fields can hold the same controller. A session with different controllers has no owner.
         var player: Any? = null
         for (field in ownerFields) {
@@ -79,7 +161,7 @@ internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any, Int, Boolean)
             if (ex.cause is NullPointerException) return null
             throw ex
         }
-        return player.takeIf { session(active) === session }
+        return player.takeIf { unwrapSession(active) === session }
     }
 
     fun shortsPlayer(player: Any): Boolean? {
@@ -96,41 +178,26 @@ internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any, Int, Boolean)
         return shorts
     }
 
+    val eventNonce = ::captionEventNonce.field
+    val managerNonce = ::captionManagerNonce.method
+    val catalog = ::captionCatalog.field
+    fun resolve(manager: Any, event: Any?): CaptionPlayer? {
+        val nonce = managerNonce.invoke(manager) as String?
+        if (event != null && (nonce.isNullOrEmpty() || nonce != eventNonce.get(event))) return null
+        val session = unwrapSession(managerSession.get(manager)) ?: return null
+        val player = owner(session) ?: return null
+        val state = startup(player)
+        return CaptionPlayer(shortsPlayer(player) ?: return null, state, session, state.controller, nonce, catalog.get(manager))
+    }
+
     // Watch and Reel use the same manager for automatic mute/unmute (reason 4).
     // Reject before the native manager persists a choice or replaces the selected track.
     CaptionSelectionEventCreatorFingerprint.hookMethod {
         before {
-            val reason = it.args[2] as Int
-            if (reason != 4) return@before
-            val player = owner(it.thisObject) ?: return@before
-            val shorts = shortsPlayer(player) ?: return@before
-            if (AutoCaptionsPatch.ignoreMuteSelection(shorts, reason)) it.result = null
+            if (it.args[2] != 4) return@before
+            val player = resolve(it.thisObject, null) ?: return@before
+            if (AutoCaptionsPatch.ignoreMuteSelection(player.shorts, player.visibility(it.thisObject))) it.result = null
         }
     }
-
-    val eventNonce = ::captionEventNonce.field
-    val managerNonce = ::captionManagerNonce.method
-    fun matchesEvent(manager: Any, event: Any): Boolean {
-        val nonce = eventNonce.get(event) as String?
-        return !nonce.isNullOrEmpty() && nonce == managerNonce.invoke(manager)
-    }
-
-    installViewerCaptionCommands { manager, event, viewerCommand ->
-        if (event != null && !matchesEvent(manager, event)) return@installViewerCaptionCommands null
-        val player = owner(manager) ?: return@installViewerCaptionCommands null
-        if (viewerCommand) {
-            val proxy = startup(player).controller ?: return@installViewerCaptionCommands null
-            if (!VideoInformation.isForegroundCaptionPlayer(proxy) || VideoInformation.captionPlaybackEpoch(proxy) == null) {
-                return@installViewerCaptionCommands null
-            }
-        }
-        shortsPlayer(player)
-    }
-
-    return visibility@{ manager, event, reason, original ->
-        if (!matchesEvent(manager, event)) return@visibility original
-        val player = owner(manager) ?: return@visibility original
-        val shorts = shortsPlayer(player) ?: return@visibility original
-        AutoCaptionsPatch.disableAutoCaptionsForPlayer(startup(player), shorts, reason, original)
-    }
+    return ::resolve
 }

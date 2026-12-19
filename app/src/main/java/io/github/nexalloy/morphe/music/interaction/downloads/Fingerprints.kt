@@ -18,20 +18,18 @@ import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
-import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.instanceOf
 import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.music.layout.hide.flyoutmenu.MenuItemFingerprint
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
+import io.github.nexalloy.morphe.shared.misc.downloads.offlineSaveMethods
 import io.github.nexalloy.morphe.shared.misc.proto.defaultInstance
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.interaction.downloads.UpdateOfflineVideoPolicyFingerprint
-import org.luckypray.dexkit.DexKitBridge
-import org.luckypray.dexkit.result.ClassData
-import org.luckypray.dexkit.result.MethodData
 
 internal object MusicOfflineVideoEndpointFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -575,31 +573,11 @@ internal val androidContextField = findFieldDirect {
 }
 
 internal val musicOfflineVideoSaveMethod = findMethodDirect {
-    implementationMethod(
-        MusicOfflineVideoEndpointFingerprint.instructionMatches.first().instruction.methodRef!!
-    )
+    MusicOfflineVideoEndpointFingerprint.offlineSaveMethods().single()
 }
 
 internal val musicOfflinePlaylistSaveMethod = findMethodDirect {
-    implementationMethod(
-        SaveOfflinePlaylistCallFingerprint.instructionMatches.first().instruction.methodRef!!
-    )
-}
-
-/** Finds the concrete method called, including the implementation of an interface method. */
-private fun DexKitBridge.implementationMethod(call: MethodData): MethodData {
-    val owner = call.declaredClass!!.descriptor
-    fun implementsOwner(type: ClassData): Boolean = type.descriptor == owner ||
-            type.interfaces.any(::implementsOwner) || type.superClass?.let(::implementsOwner) == true
-
-    return findMethod {
-        matcher {
-            name = call.name
-            paramTypes(*call.paramTypes.map { it.name }.toTypedArray())
-            returnType = call.returnType!!.name
-            not { accessFlags(AccessFlags.ABSTRACT.modifier) }
-        }
-    }.filter { implementsOwner(it.declaredClass!!) }.single()
+    SaveOfflinePlaylistCallFingerprint.offlineSaveMethods().single()
 }
 
 internal val musicVideoOfflineabilityDefaultInstance = findFieldDirect {

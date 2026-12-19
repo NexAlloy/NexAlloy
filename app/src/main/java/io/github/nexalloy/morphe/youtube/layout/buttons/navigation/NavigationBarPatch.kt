@@ -36,6 +36,7 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScree
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCreatedFingerprint
+import io.github.nexalloy.morphe.youtube.misc.auth.authHookPatch
 import io.github.nexalloy.morphe.youtube.misc.contexthook.Endpoint
 import io.github.nexalloy.morphe.youtube.misc.contexthook.addOSNameHook
 import io.github.nexalloy.morphe.youtube.misc.contexthook.clientContextHookPatch
@@ -45,6 +46,7 @@ import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsSetPaddin
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBottomBarContainerHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHook
+import io.github.nexalloy.morphe.youtube.misc.navigation.addSearchViewHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.hookNavigationButtonCreated
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
@@ -103,6 +105,7 @@ val NavigationBar = patch(
         VersionCheck,
         clientContextHookPatch,
         toolBarHookPatch,
+        authHookPatch,
     )
 
     val buttonPreferences = setOf(
@@ -404,7 +407,27 @@ val NavigationBar = patch(
         }
     }
 
-    // TODO Navigation search and settings button
+    //
+    // Clear search when opened
+    //
+
+    // Applies to the search page opened from any button, not only the navigation bar,
+    // so it is not in the navigation bar screen.
+    PreferenceScreen.NAVIGATION.addPreferences(
+        SwitchPreference("morphe_clear_search_on_open", summary = true)
+    )
+    addSearchViewHook(NavigationBarPatch::clearSearchOnOpen)
+
+    //
+    // Navigation search and settings button
+    //
+    // TODO: Hook the search query view and create the extra buttons in both pivot bar layouts.
+    // The navigation bar handles the touches of its buttons itself, so the long press
+    // of the Settings and 'You' buttons is found from the touches of the navigation bar.
+    // The touch that ends a long press is replaced, so the button is not tapped.
+    // This runs before the touch hook of the navigation bar hook patch, so it is not seen as a tap either.
+    // TODO: Pass the replacement event to the shared touch hook once the buttons are available.
+
     // TODO The translucent theme hands the window a transparent color for the system navigation
     // buttons, so an opaque one is swapped in there instead of turning off the feature flag.
     // Disable the A/B layout with Subscriptions as a tab of Home.
@@ -475,6 +498,8 @@ val NavigationBar = patch(
 //        SwitchPreference("morphe_hide_toolbar_microphone_button"),
         SwitchPreference("morphe_hide_toolbar_notification_button", titleKey = "morphe_hide_notifications_button_title"),
 //        SwitchPreference("morphe_hide_toolbar_search_button", titleKey = "morphe_hide_search_button_title"),
+        // TODO: Hiding the account Settings button requires a working replacement button.
+//        SwitchPreference("morphe_hide_toolbar_settings_button", summary = true),
 //        SwitchPreference("morphe_show_toolbar_settings_button", titleKey = "morphe_show_settings_button_title"),
 //        SwitchPreference(
 //            "morphe_show_toolbar_settings_button_type",

@@ -8,9 +8,13 @@ import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodFromToString
+import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.shared.FormatStreamModelToStringFingerprint
 import io.github.nexalloy.morphe.shared.misc.proto.defaultInstance
 import io.github.nexalloy.morphe.string
+import java.lang.reflect.Modifier
+import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.result.MethodData
 
 internal object FormatStreamModelConstructorFingerprint : Fingerprint(
     classFingerprint = FormatStreamModelToStringFingerprint,
@@ -49,4 +53,19 @@ internal object ResolveCommandFingerprint : Fingerprint(
 
 internal val offlineCommandDefaultInstance = findFieldDirect {
     defaultInstance(ResolveCommandFingerprint().paramTypes.first())
+}
+
+// NexAlloy: the endpoint can call a concrete save method or an interface with the same signature.
+context(_: DexKitBridge)
+internal fun Fingerprint.offlineSaveMethods(): List<MethodData> {
+    val save = instructionMatches.first().instruction.methodRef!!
+    if (!Modifier.isAbstract(save.modifiers)) return listOf(save)
+
+    return Fingerprint(
+        interfaces = listOf(save.declaredClass!!.descriptor),
+        name = save.name,
+        parameters = save.parameters,
+        returnType = "V",
+        custom = { not { accessFlags(AccessFlags.ABSTRACT.modifier) } }
+    ).matchAll().map { it.method }
 }

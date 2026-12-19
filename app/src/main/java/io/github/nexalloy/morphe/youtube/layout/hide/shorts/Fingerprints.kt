@@ -275,3 +275,23 @@ internal val shortsTouchLayoutManagerField = findFieldDirect {
 internal val swipeRefreshLayoutChildField = findFieldDirect {
     SwipeRefreshLayoutCanChildScrollUpFingerprint.instructionMatches.first().instruction.fieldRef!!
 }
+
+/**
+ * Looks up the Shorts header with the back button, title, search and menu buttons,
+ * which the app then sets up and shows.
+ */
+internal object ShortsStaticHeaderFingerprint : Fingerprint(
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "reel_static_header_group"),
+        methodCall(
+            smali = "Landroid/view/View;->findViewById(I)Landroid/view/View;",
+            location = MatchAfterWithin(5)
+        ),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            type = "Landroid/view/View;",
+            location = MatchAfterWithin(5)
+        )
+    )
+)

@@ -5,9 +5,11 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
+import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.newInstance
@@ -15,6 +17,7 @@ import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.returns
 import io.github.nexalloy.morphe.string
+import io.github.nexalloy.morphe.youtube.shared.InitializePlaybackSpeedValuesFingerprint
 import io.github.nexalloy.morphe.youtube.shared.SpeedLimiterFingerprint
 import io.github.nexalloy.morphe.youtube.video.information.PlaybackSpeedOnItemClickFingerprint
 import java.lang.reflect.Modifier
@@ -145,4 +148,66 @@ internal val oldSpeedMenuCreateView = findMethodDirect {
 internal val oldSpeedMenuDialog = findFieldDirect {
     oldMenuSuperclasses(PlaybackSpeedOnItemClickFingerprint().declaredClass!!).flatMap { it.fields }
         .single { it.typeSign == "Landroid/app/Dialog;" }
+}
+
+/**
+ * Looks up the playback speed in the speeds of the old playback speed menu,
+ * and updates the playback speed item of the player settings menu with its index.
+ */
+internal object PlaybackSpeedItemSpeedFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("[L", "F"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Ljava/lang/Float;",
+            name = "compare"
+        ),
+        methodCall(reference = { InitializePlaybackSpeedValuesFingerprint() })
+    )
+)
+
+/**
+ * Sets the text of the playback speed item of the player settings menu.
+ */
+internal object PlaybackSpeedItemTextFingerprint : Fingerprint(
+    classFingerprint = InitializePlaybackSpeedValuesFingerprint,
+    parameters = listOf("[L", "I"),
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = "this",
+            type = "Ljava/lang/String;"
+        ),
+        // NexAlloy: update the stored label before the menu refresh reads it.
+        anyInstruction(
+            methodCall(definingClass = "this", parameters = emptyList(), returnType = "V"),
+            // 20.26 passes the text directly to the item.
+            methodCall(parameters = listOf("Ljava/lang/String;"), returnType = "V")
+        ),
+        string("menu_item_playback_speed")
+    )
+)
+
+internal val playbackSpeedItemLabel = findFieldDirect {
+    PlaybackSpeedItemTextFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+// NexAlloy: newer menus refresh from the stored field. The legacy menu also passes
+// the same register directly to the item view and to the keyed menu state writer.
+internal val playbackSpeedItemLabelConsumers = findMethodListDirect {
+    val match = PlaybackSpeedItemTextFingerprint.match()
+    val refresh = match.instructionMatches[1].instruction.methodRef!!
+    if (refresh.parameters.isEmpty()) return@findMethodListDirect listOf(refresh)
+
+    val writeMenuState = methodCall(
+        opcodes = listOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE),
+        parameters = listOf("Ljava/lang/String;", "Ljava/lang/String;"),
+        returnType = "V"
+    )
+    val key = match.instructionMatches.last()
+    val writer = match.method.instructions.drop(key.index + 1).single {
+        writeMenuState.matches(match.method, it)
+    }
+    listOf(refresh, writer.methodRef!!)
 }
