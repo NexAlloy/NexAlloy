@@ -103,6 +103,7 @@ val HideShortsComponents = patch(
     )
 
     PreferenceScreen.SHORTS_PLAYER_VIDEO_DETAILS.addPreferences(
+        SwitchPreference("morphe_hide_shorts_header", summary = true),
         SwitchPreference("morphe_hide_shorts_join_button", titleKey = "morphe_hide_join_button_title"),
         SwitchPreference("morphe_hide_shorts_subscribe_button", titleKey = "morphe_hide_subscribe_button_title"),
         SwitchPreference("morphe_hide_shorts_ai_button"),
@@ -134,6 +135,22 @@ val HideShortsComponents = patch(
 
     addLithoFilter(ShortsFilter())
     setExtensionIsPatchIncluded(ShortsFilter::class.java)
+
+    // region Hide the Shorts header.
+
+    // The header is hidden in the layout, and the app shows it after looking it up.
+    val headerId = resourceMappings["id", "reel_static_header_group"]
+    ShortsStaticHeaderFingerprint.hookMethod(scopedHook(
+        View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType)
+    ) {
+        after {
+            if (!it.hasThrowable() && it.args[0] == headerId) {
+                it.result = ShortsFilter.hideShortsHeader(it.result as View?)
+            }
+        }
+    })
+
+    // endregion
 
     // region Hide the empty bar below a Short.
 

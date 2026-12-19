@@ -2,9 +2,7 @@ package io.github.nexalloy.morphe.youtube.layout.captions
 
 import app.morphe.extension.youtube.patches.captions.AutoCaptionsPatch
 import app.morphe.extension.youtube.settings.preference.captions.CaptionVisibilityPreference
-import app.morphe.extension.youtube.settings.preference.captions.CaptionVisibilityResetPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
@@ -45,14 +43,19 @@ val AutoCaptions = patch(
                 //         summaryKey = "morphe_caption_known_audio_languages_summary",
                 //     )
                 // },
-                NonInteractivePreference("morphe_caption_reset_cc",
-                    tag = CaptionVisibilityResetPreference::class.java, selectable = true)
             )
         )
     )
 
     // TODO: Hook accepted audio formats and the playback timeline for known languages on 21.30+.
-    val playerVisibility = if (is_21_30_or_greater) installCaptionPlayerScope() else null
+    val playerScope = if (is_21_30_or_greater) installCaptionPlayerScope() else {
+        val catalog = ::captionCatalog.field
+        val legacy: (Any, Any?) -> CaptionPlayer? = { manager, _ ->
+            CaptionPlayer(AutoCaptionsPatch.shortsInFront(), catalog = catalog.get(manager))
+        }
+        legacy
+    }
+    installViewerCaptionCommands(playerScope)
 
     val reason = ::captionSelectionReasonField.field
     val forced = ::forcedCaptionTrackField.field
@@ -62,7 +65,9 @@ val AutoCaptions = patch(
             val owner = owners.fold(it.thisObject) { value, field -> value?.let(field::get) }
             if (owner != null) {
                 val original = forced.getBoolean(owner)
-                val shown = AutoCaptionsPatch.showForcedCaptions(original)
+                // Forced tracks belong to the current player, independently of the event nonce.
+                val player = playerScope(it.thisObject, null) ?: return@before
+                val shown = AutoCaptionsPatch.showForcedCaptions(player.shorts, original)
                 if (shown != original) {
                     it.setObjectExtra("forcedCaptionOwner", owner)
                     it.setObjectExtra("forcedCaptionValue", original)
@@ -79,22 +84,19 @@ val AutoCaptions = patch(
 
     SubtitleManagerFingerprint.hookMethod(scopedHook(::subtitleTrackIsDisableOptionMethod.method) {
         after {
-            if (outerParam.getObjectExtra("autoCaptionsHandled") == true) return@after
+            if (it.hasThrowable() || outerParam.getObjectExtra("autoCaptionsHandled") == true) return@after
             outerParam.setObjectExtra("autoCaptionsHandled", true)
             val event = outerParam.args[0]
             val selectionReason = reason.getInt(event)
-            val original = it.result as Boolean
-            it.result = if (playerVisibility != null) {
-                playerVisibility(outerParam.thisObject, event, selectionReason, original)
-            } else {
-                AutoCaptionsPatch.disableAutoCaptions(selectionReason, original)
-            }
+            val player = playerScope(outerParam.thisObject, event) ?: return@after
+            it.result = AutoCaptionsPatch.disableAutoCaptionsForPlayer(
+                player.startup, player.shorts, player.visibility(outerParam.thisObject), selectionReason, it.result as Boolean
+            )
         }
     })
 
     if (!is_21_30_or_greater) {
         // These dispatchers expose no controller. Retain the original startup window.
-        installViewerCaptionCommands { _, _, _ -> AutoCaptionsPatch.shortsInFront() }
         onCreateHook(AutoCaptionsPatch::newVideoStarted)
         hookVideoStarted(AutoCaptionsPatch::videoInformationLoaded)
     }

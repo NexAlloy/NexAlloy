@@ -191,10 +191,14 @@ private fun PatchExecutor.registerNodeViews() {
     }
     val setters = ::setMeasuredElements.dexMethodList.toMutableList()
     // 21.28+ also passes the element without a width. 21.17–21.26 have two measured setters.
-    if (is_21_28_or_greater) setters.add(NodeTreeProcessorSetElementFingerprint.dexMethod)
+    if (is_21_28_or_greater) setters.add(::setUnmeasuredElement.dexMethod)
     setters.forEach { setter ->
         setter.hookMethod {
-            before { ElementHostsPatch.setProcessorElement(it.thisObject, it.args[0] as ByteArray) }
+            if (setter.isConstructor) {
+                before { ElementHostsPatch.setProcessorElement(it.args[0], it.args[1] as ByteArray) }
+            } else {
+                before { ElementHostsPatch.setProcessorElement(it.thisObject, it.args[0] as ByteArray) }
+            }
         }
     }
     NodeTreeProcessorAttachFingerprint.hookMethod {

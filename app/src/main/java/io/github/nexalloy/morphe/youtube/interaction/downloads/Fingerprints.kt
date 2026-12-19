@@ -20,6 +20,7 @@ import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.shared.FormatStreamModelToStringFingerprint
+import io.github.nexalloy.morphe.shared.misc.downloads.offlineSaveMethods
 import io.github.nexalloy.morphe.shared.misc.proto.defaultInstance
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.shared.VideoStreamingDataToStringFingerprint
@@ -157,8 +158,8 @@ internal object PlayerResponseGetterFingerprint : Fingerprint(
     parameters = { emptyList() }
 )
 
-internal val saveOfflineVideoMethod = findMethodDirect {
-    SaveOfflineVideoCallFingerprint.instructionMatches.first().instruction.methodRef!!
+internal val saveOfflineVideoMethods = findMethodListDirect {
+    SaveOfflineVideoCallFingerprint.offlineSaveMethods()
 }
 
 internal val offlineUpsellCommandField = findFieldDirect {
@@ -177,7 +178,7 @@ internal val offlinePlayerResponseFactoryMethods = findMethodListDirect {
 }
 
 internal val offlineabilityDefaultInstance = findFieldDirect {
-    defaultInstance(saveOfflineVideoMethod().paramTypes[1])
+    defaultInstance(saveOfflineVideoMethods().first().paramTypes[1])
 }
 
 internal val offlineUpsellDefaultInstance = findFieldDirect {
@@ -235,12 +236,12 @@ internal object SaveOfflinePlaylistCallFingerprint : Fingerprint(
     )
 )
 
-internal val saveOfflinePlaylistMethod = findMethodDirect {
-    SaveOfflinePlaylistCallFingerprint.instructionMatches.first().instruction.methodRef!!
+internal val saveOfflinePlaylistMethods = findMethodListDirect {
+    SaveOfflinePlaylistCallFingerprint.offlineSaveMethods()
 }
 
 internal val playlistOfflineabilityDefaultInstance = findFieldDirect {
-    defaultInstance(saveOfflinePlaylistMethod().paramTypes[1])
+    defaultInstance(saveOfflinePlaylistMethods().first().paramTypes[1])
 }
 
 /**

@@ -6,6 +6,8 @@ import app.morphe.extension.youtube.patches.components.PlaybackSpeedMenuFilter
 import app.morphe.extension.youtube.patches.playback.speed.CustomPlaybackSpeedPatch
 import app.morphe.extension.youtube.patches.playback.speed.CustomPlaybackSpeedPatch.customPlaybackSpeeds
 import de.robv.android.xposed.XC_MethodReplacement
+import io.github.nexalloy.HookDsl
+import io.github.nexalloy.IScopedHookCallback
 import io.github.nexalloy.invokeOriginalMethod
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
@@ -112,10 +114,49 @@ val CustomPlaybackSpeed = patch(
         }
     }
 
+    // The playback speed item of the player settings menu shows the label of the speed in the
+    // speeds of the old playback speed menu, and nothing for a speed that is not one of them.
+    // NexAlloy: fill the stored label before refresh and replace direct reads of the same register.
+    val label = ::playbackSpeedItemLabel.field
+    fun updateLabel(item: Any, speed: Float): String? {
+        val original = label.get(item) as String?
+        if (original != null) return original
+        CustomPlaybackSpeedPatch.setPlaybackSpeedItemSpeed(speed)
+        return CustomPlaybackSpeedPatch.getPlaybackSpeedItemText(null)?.also { label.set(item, it) }
+    }
+
+    val supplyLabel: HookDsl<IScopedHookCallback>.() -> Unit = {
+        before {
+            if (innerDepth != 1) return@before
+            val item = outerParam.getObjectExtra("speedItem") ?: return@before
+            when (it.args.size) {
+                0 -> if (it.thisObject !== item) return@before
+                2 -> if (it.args[0] != "menu_item_playback_speed") return@before
+            }
+            val text = updateLabel(item, outerParam.args[1] as Float)
+            if (it.args.isNotEmpty() && it.args.last() == null) it.args[it.args.lastIndex] = text
+        }
+    }
+    val consumers = ::playbackSpeedItemLabelConsumers.dexMethodList.map { it.toMethod() to supplyLabel }
+    PlaybackSpeedItemSpeedFingerprint.hookMethod(scopedHook(
+        PlaybackSpeedItemTextFingerprint.method to {
+            before {
+                if (innerDepth == 0 && it.args[0] === outerParam.args[0]) {
+                    outerParam.setObjectExtra("speedItem", it.thisObject)
+                }
+            }
+            after {
+                if (innerDepth != 0 || outerParam.getObjectExtra("speedItem") !== it.thisObject) return@after
+                // The legacy menu can be detached and skip the refresh.
+                if (!it.hasThrowable()) updateLabel(it.thisObject, outerParam.args[1] as Float)
+                outerParam.setObjectExtra("speedItem", null)
+            }
+        },
+        *consumers.toTypedArray()
+    ))
+
     // Fix restore old playback speed menu.
     // TODO Bridge the old menu instance and the fragment manager used to reopen it on 21.12+.
-
-    // endregion
 
     // The old playback speed menu is a dialog at the bottom of the screen that cannot be dragged,
     // unlike the other menus. Let it be dragged downward to dismiss it.
@@ -132,15 +173,29 @@ val CustomPlaybackSpeed = patch(
         }
     }
 
+    // endregion
+
     // Close the unpatched playback dialog and show the custom speeds.
     addRecyclerViewTreeHook(CustomPlaybackSpeedPatch::onFlyoutMenuCreate)
 
     // Required to check if the playback speed menu is currently shown.
     addLithoFilter(PlaybackSpeedMenuFilter())
 
-    // TODO Custom tap and hold 2x speed. The player compares its current speed with an inline
-    // constant before calling either the float setter or the playback parameters constructor.
-    // TODO Filter duplicate tap and hold speed overlays at the specific overlay lookup.
+    // region Custom tap and hold 2x speed.
+
+    // TODO: Override the inline comparison before the float setter or playback parameters constructor.
+
+    // endregion
+
+    // region Duplicate tap and hold speed overlay.
+
+    // The player keeps one overlay per key in each of its two overlay layers. Online videos add the
+    // overlay that shows the speed while the player is held to the layer the app keeps across videos,
+    // and saved videos played without a connection add their own to the layer cleared for each video.
+    // A saved video played after an online video then shows the speed twice.
+    // TODO: Filter duplicate tap and hold speed overlays at the specific overlay lookup.
+
+    // endregion
 
     // region Disable audio offload if audio pitch controls are enabled.
 
