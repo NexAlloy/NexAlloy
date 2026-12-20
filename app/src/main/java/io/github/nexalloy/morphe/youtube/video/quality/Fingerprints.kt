@@ -1,3 +1,13 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches
+ *
+ * Original hard forked code:
+ * https://github.com/ReVanced/revanced-patches/commit/724e6d61b2ecd868c1a9a37d465a688e83a74799
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to Morphe contributions.
+ */
+
 package io.github.nexalloy.morphe.youtube.video.quality
 
 import io.github.nexalloy.AllowAbstract
@@ -521,21 +531,35 @@ internal object MediaSegmentHolderSetFirstSegmentEndTimeFingerprint : Fingerprin
  * The method of the media source that clears the media buffered before the playback time,
  * called by the player while the video is loaded.
  */
-@RequireAppVersion("21.17.000", "21.46.000")
-internal object MediaPushMediaSourceDiscardBufferFingerprint : Fingerprint(
-    definingClass = "Lcom/google/android/libraries/youtube/media/player/exo2/platypus/mediapush/MediaPushMediaSource;",
-    returnType = "V",
-    parameters = listOf("J"),
-    filters = listOf(
-        fieldAccess(
-            opcode = Opcode.SGET_WIDE,
-            definingClass = "Lcom/google/android/libraries/youtube/media/player/exo2/platypus/live/LiveTimeline;"
-        ),
-        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = BUFFER_MANAGER_CLASS),
-        methodCall(smali = "Ljava/lang/Math;->max(JJ)J")
+private fun mediaPushMediaSourceDiscardBufferFingerprint(bufferManagerClass: DexKitBridge.() -> String) =
+    Fingerprint(
+        returnType = "V",
+        // The playback time, and in 21.50+ another parameter before it.
+        filters = listOf(
+            fieldAccess(opcode = Opcode.SGET_WIDE, type = "J"),
+            // 21.50+ also reads the buffer manager before, for other checks.
+            fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = bufferManagerClass),
+            methodCall(smali = "Ljava/lang/Math;->max(JJ)J", location = MatchAfterWithin(8))
+        )
     )
-)
 
+@get:RequireAppVersion("21.17.000", "21.46.000")
+internal val MediaPushMediaSourceDiscardBufferFingerprint =
+    mediaPushMediaSourceDiscardBufferFingerprint { BUFFER_MANAGER_CLASS }
+
+@get:RequireAppVersion("21.46.000")
+internal val ObfuscatedSourceDiscardFingerprint =
+    mediaPushMediaSourceDiscardBufferFingerprint { obfuscatedMediaGetMethod().declaredClass!!.descriptor }
+
+@get:RequireAppVersion("21.17.000", "21.46.000")
+internal val mediaSourceBufferManagerField = findFieldDirect {
+    MediaPushMediaSourceDiscardBufferFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.46.000")
+internal val obfuscatedSourceManagerField = findFieldDirect {
+    ObfuscatedSourceDiscardFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
 
 internal object PlaybackStartInitialResolutionFingerprint : Fingerprint(
     returnType = "Ljava/lang/Integer;",
@@ -629,21 +653,6 @@ internal val playbackBufferManagerField = findFieldDirect {
 @get:RequireAppVersion("21.17.000", "21.46.000")
 internal val firstSegmentEndTimeField = findFieldDirect {
     MediaSegmentHolderSetFirstSegmentEndTimeFingerprint.instructionMatches.last().instruction.fieldRef!!
-}
-
-@get:RequireAppVersion("21.17.000", "21.46.000")
-internal val mediaSourceBufferManagerField = findFieldDirect {
-    MediaPushMediaSourceDiscardBufferFingerprint.instructionMatches[1].instruction.fieldRef!!
-}
-
-@get:RequireAppVersion("21.17.000", "21.46.000")
-internal val mediaSourcePrepareDiscardMethod = findMethodDirect {
-    val match = MediaPushMediaSourceDiscardBufferFingerprint.match()
-    match.method.instructions.take(match.instructionMatches[1].index).last {
-        it.methodRef?.declaredClass == match.method.declaredClass &&
-            it.methodRef?.paramTypes?.map { p -> p.descriptor } == listOf("J") &&
-            it.methodRef?.returnType?.descriptor == "V"
-    }.methodRef!!
 }
 
 internal fun getVideoQualitySettingChangedEventFingerprint(
@@ -849,33 +858,4 @@ val obfuscatedFirstSegmentEndTimeField = findFieldDirect {
             fieldAccess(opcode = Opcode.IPUT_WIDE, definingClass = "this", type = "J")
         )
     ).instructionMatches.last().instruction.fieldRef!!
-}
-@RequireAppVersion(minVersion = "21.46.000")
-internal object ObfuscatedSourceDiscardFingerprint : Fingerprint(
-    returnType = "V",
-    // The playback time, and in 21.50+ another parameter before it.
-    filters = listOf(
-        fieldAccess(opcode = Opcode.SGET_WIDE, type = "J"),
-        // 21.50+ also reads the buffer manager before, for other checks.
-        fieldAccess(
-            opcode = Opcode.IGET_OBJECT,
-            definingClass = "this",
-            type = { obfuscatedMediaGetMethod().declaredClass!!.descriptor }
-        ),
-        methodCall(smali = "Ljava/lang/Math;->max(JJ)J", location = MatchAfterWithin(8))
-    )
-) {
-    override fun matchesMethod(method: MethodData): Boolean = method.paramTypes.any { it.descriptor == "J" }
-}
-
-@get:RequireAppVersion(minVersion = "21.46.000")
-val obfuscatedSourceManagerField = findFieldDirect { ObfuscatedSourceDiscardFingerprint.instructionMatches[1].instruction.fieldRef!! }
-@get:RequireAppVersion(minVersion = "21.46.000")
-val obfuscatedSourcePrepareDiscardMethod = findMethodDirect {
-    val match = ObfuscatedSourceDiscardFingerprint.match()
-    match.method.instructions.take(match.instructionMatches[1].index).last {
-        it.methodRef?.declaredClass == match.method.declaredClass &&
-            it.methodRef?.paramTypes?.map { p -> p.descriptor } == listOf("J") &&
-            it.methodRef?.returnType?.descriptor == "V"
-    }.methodRef!!
 }

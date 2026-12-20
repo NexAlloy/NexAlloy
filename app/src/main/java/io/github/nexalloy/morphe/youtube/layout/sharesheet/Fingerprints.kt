@@ -90,13 +90,14 @@ private fun endpointExtensionField(method: MethodData): FieldData? {
 
 val shareEndpointExtensionFields = findFieldListDirect {
     listOfNotNull(
-        checkNotNull(endpointExtensionField(ShareEndpointCommandFingerprint())),
+        endpointExtensionField(ShareEndpointCommandFingerprint())
+            ?: error("Could not find share endpoint cast"),
         endpointExtensionField(ShareEntityEndpointCommandFingerprint())
     )
 }
 
 val shareEndpointExtensionNumberMethod = findMethodDirect {
-    shareEndpointExtensionFields().first().type!!.methods.single {
+    shareEndpointExtensionFields().first().type.methods.single {
         it.paramCount == 0 && it.returnTypeName == "int"
     }
 }

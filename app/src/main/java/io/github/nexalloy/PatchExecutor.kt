@@ -22,6 +22,9 @@ import io.github.libxposed.api.XposedModuleInterface
 import io.github.nexalloy.BuildConfig.DEBUG
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.FingerprintMatchCache
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.serializer
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.DexKitCacheBridge
 import org.luckypray.dexkit.annotations.DexKitExperimentalApi
@@ -160,6 +163,17 @@ class FingerprintNotFoundException(
     "Fingerprint $key not found" + (cause?.let { ": ${it.javaClass.simpleName}: ${it.message}" } ?: ""),
     cause,
 )
+
+/** Store a finder's entire result under the same APK and module ID as DexKit members. */
+internal fun <T : Any> DexKitCacheBridge.Cache.getOrResolve(
+    dexkit: DexKitCacheBridge.RecyclableBridge,
+    finder: KProperty0<DexKitBridge.() -> T>,
+    serializer: KSerializer<T>,
+): T = synchronized(this) {
+    val key = "result:${finder.name}"
+    getString(key, null)?.let { return Json.decodeFromString(serializer, it) }
+    dexkit.withBridge(finder.get()).also { putString(key, Json.encodeToString(serializer, it)) }
+}
 
 class DependedHookFailedException(
     subHookName: String, exception: Throwable
@@ -416,6 +430,9 @@ class PatchExecutor(
 
     val KProperty0<FindMethodListFunc>.dexMethodList
         get() = getDexMethods(this.name, this.get())
+
+    internal inline val <reified T : Any> KProperty0<DexKitBridge.() -> T>.result: T
+        get() = cache.getOrResolve(dexkit, this, serializer())
 
     val KProperty0<FindFieldFunc>.dexField
         get() = getDexField(this.name, this.get())

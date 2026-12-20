@@ -1,3 +1,13 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches
+ *
+ * Original hard forked code:
+ * https://github.com/ReVanced/revanced-patches/commit/724e6d61b2ecd868c1a9a37d465a688e83a74799
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to Morphe contributions.
+ */
+
 package io.github.nexalloy.morphe.shared.misc.litho.filter
 
 import io.github.nexalloy.AllowAbstract
@@ -238,7 +248,7 @@ private fun commandEventDataDecoratorsField() =
 
 @TargetApp("youtube")
 internal object CommandEventDataDecoratorsFingerprint : Fingerprint(
-    definingClass = { commandEventDataDecoratorsField().declaredClass!!.descriptor },
+    definingClass = { commandEventDataDecoratorsField().declaredClass.descriptor },
     returnType = { commandEventDataDecoratorsField().typeSign },
     parameters = { emptyList() },
     filters = listOf(fieldAccess(opcode = Opcode.IGET_OBJECT, reference = { commandEventDataDecoratorsField() }))
@@ -252,7 +262,7 @@ internal val listItemDataField = findFieldDirect {
 
 @get:TargetApp("youtube")
 internal val listItemDecoratorDataField = findFieldDirect {
-    val dataType = listItemDataField().declaredClass!!
+    val dataType = listItemDataField().declaredClass
     CommandEventDataDecoratorFingerprint.instructionMatches.last().instruction.methodRef!!.declaredClass!!.fields
         .single { it.type == dataType }
 }
@@ -415,28 +425,19 @@ val stickyHeaderPositionField = findFieldDirect {
     stickyHeaderEntryCompareFingerprint(entryType).match().instructionMatches.first().instruction.fieldRef!!
 }
 
-@get:TargetApp("youtube")
-val stickyHeaderSavedPositionField = findFieldDirect {
+// The view-type argument and the container receiver are captured by the posted Runnable.
+// R8 may erase the owner to Object and cast it before the container read.
+private fun stickyHeaderCapture(useIndex: Int) = findFieldDirect {
     val match = stickyCreateMatch()
-    match.method.instructions.take(match.instructionMatches[2].index).last {
-        it.opcode == Opcode.IGET.ordinal && it.fieldRef!!.typeSign == "I" &&
-            it.fieldRef!!.declaredClass!!.descriptor == match.method.declaredClass!!.descriptor
-    }.fieldRef!!
+    val use = match.instructionMatches[useIndex].instruction
+    match.method.registerFlow.sourceAt(use, use.register(1))?.fieldRef!!
 }
 
 @get:TargetApp("youtube")
-val stickyHeaderOwnerField = findFieldDirect {
-    val method = StickyHeaderCreateFingerprint()
-    val ownerType = StickyHeadersFingerprint().declaredClass!!.descriptor
-    method.declaredClass!!.fields.singleOrNull { it.typeSign == ownerType } ?: run {
-        // R8 merged lambdas store the captured owner as Object before casting it.
-        val instructions = method.instructions
-        val cast = instructions.indexOfFirst {
-            it.opcode == Opcode.CHECK_CAST.ordinal && it.classRef!!.descriptor == ownerType
-        }
-        instructions[cast - 1].fieldRef!!
-    }
-}
+val stickyHeaderSavedPositionField = stickyHeaderCapture(2)
+
+@get:TargetApp("youtube")
+val stickyHeaderOwnerField = stickyHeaderCapture(1)
 
 internal object ElementItemConstructorFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
@@ -515,7 +516,7 @@ internal val reorderedSectionListField = findFieldDirect {
 @get:RequireAppVersion(minVersion = "21.06.000")
 @get:AllowAbstract
 internal val reorderedListItemCountMethod = findMethodDirect {
-    val type = reorderedSectionListsField().declaredClass!!.descriptor
+    val type = reorderedSectionListsField().declaredClass.descriptor
     val count = Fingerprint(
         definingClass = type, name = "isEmpty", returnType = "Z", parameters = listOf(),
         filters = listOf(methodCall(opcode = Opcode.INVOKE_VIRTUAL, definingClass = "this", returnType = "I", parameters = listOf()))

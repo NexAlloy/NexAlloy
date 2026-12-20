@@ -31,8 +31,8 @@ The helper adds `unobserved` when a fingerprint recorded for one APK is absent f
 
 ## Check discovery and regressions
 
-1. Check the expected packages and final finders against the source. [FingerprintsKtTest](../../../../app/src/test/java/io/github/nexalloy/FingerprintsKtTest.kt) discovers packages from files named `Fingerprints.kt` under the app directory. It also scans `shared` for YouTube and YouTube Music. It reads top-level finder and fingerprint getters from `FingerprintsKt` and scans the package for fingerprint objects. A helper factory alone has no test entry.
-2. For an empty group or missing member, check the source path, package, getter visibility, annotations and compiled classes. If a file was added during a run, the runner can see its directory before its classes are built. Rerun with the final sources. The helper cannot flag a finder missing on every APK unless you explicitly filter for it.
+1. Check the expected packages and final finders against the source. [FingerprintsKtTest](../../../../app/src/test/java/io/github/nexalloy/FingerprintsKtTest.kt) scans compiled classes under the app package and includes `shared` for YouTube and YouTube Music. It discovers visible fingerprint objects and top-level getters returning a fingerprint or a `DexKitBridge.() -> T` finder in any Kotlin source file. A helper factory alone has no test entry.
+2. For an empty group or missing member, check the package, getter visibility, annotations and compiled classes. Rerun after moving or adding declarations during a build. The helper cannot flag a finder missing on every APK unless you explicitly filter for it.
 3. Compare the same APK, full package and finder across runs. Account for renames, splits and removals. Check descriptor identities and counts, including a previous match that now skips. For changed targets, verify the actual branch, receiver and value flow in the APK. A method with the right signature can still belong to a different branch.
 
 ## Failure and coverage rules

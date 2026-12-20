@@ -24,10 +24,11 @@ import io.github.nexalloy.scopedHook
 internal val captionsInPipPatch = patch(
     description = "Adds options to show captions in picture-in-picture mode and in the miniplayer."
 ) {
-    dependsOn(VersionCheck, PlayerTypeHook)
+    dependsOn(captionsPatch, VersionCheck, PlayerTypeHook)
     PreferenceScreen.CAPTIONS.addPreferences(
         PreferenceCategory(
             key = "morphe_captions_presentation",
+            dependency = CAPTIONS_ENABLED,
             sorting = Sorting.UNSORTED,
             preferences = setOf(
                 SwitchPreference("morphe_captions_in_pip"),

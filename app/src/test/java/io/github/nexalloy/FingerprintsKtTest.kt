@@ -1,6 +1,7 @@
 package io.github.nexalloy
 
 import io.github.nexalloy.morphe.Fingerprint
+import kotlinx.serialization.Serializable
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
@@ -12,14 +13,15 @@ import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.MethodData
+import org.luckypray.dexkit.wrap.DexField
+import org.luckypray.dexkit.wrap.DexMethod
 import java.io.File
+import java.lang.reflect.Method
 import java.lang.reflect.Modifier
-import java.nio.file.Files
+import java.lang.reflect.ParameterizedType
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.jar.JarFile
-import kotlin.io.path.Path
-import kotlin.io.path.invariantSeparatorsPathString
 
 @ParameterizedClass
 @ArgumentsSource(FilePathArgumentsProvider::class)
@@ -35,6 +37,7 @@ class FingerprintsKtTest(val apkPath: Path) {
 
     companion object {
         private val contexts = ConcurrentHashMap<Path, ApkContext>()
+        private val fingerprints = ConcurrentHashMap<String, Map<String, List<Finder>>>()
 
         @AfterParameterizedClassInvocation
         @JvmStatic
@@ -47,23 +50,31 @@ class FingerprintsKtTest(val apkPath: Path) {
         fun writeJsonReport() = FingerprintTestReport.write()
     }
 
-    private fun validateMatch(value: Any?, allowAbstract: Boolean) {
-        when (value) {
-            is MethodData -> check(allowAbstract || !Modifier.isAbstract(value.modifiers)) {
+    private fun matchDescriptors(value: Any, allowAbstract: Boolean): List<String> = when (value) {
+        is ClassData -> listOf(value.descriptor)
+        is FieldData -> listOf(value.descriptor)
+        is MethodData -> {
+            check(allowAbstract || !Modifier.isAbstract(value.modifiers)) {
                 "Matched abstract method: ${value.descriptor}"
             }
-            is List<*> -> {
-                assertTrue(value.isNotEmpty())
-                value.forEach { validateMatch(it, allowAbstract) }
-            }
+            listOf(value.descriptor)
         }
-    }
-
-    private fun Any?.toMatchDescriptor(): String = when (this) {
-        is ClassData -> descriptor
-        is FieldData -> descriptor
-        is MethodData -> descriptor
-        else -> toString()
+        is DexMethod -> matchDescriptors(checkNotNull(dexkit.getMethodData(value.serialize())), allowAbstract)
+        is DexField -> matchDescriptors(checkNotNull(dexkit.getFieldData(value.serialize())), allowAbstract)
+        is List<*> -> {
+            assertTrue(value.isNotEmpty())
+            value.flatMap { matchDescriptors(checkNotNull(it), allowAbstract) }
+        }
+        else -> if (value.javaClass.isAnnotationPresent(Serializable::class.java)) {
+            // Validate the resolved variant's members without running the finder again.
+            val getters = value.javaClass.declaredMethods.filter {
+                it.name.startsWith("get") && it.parameterCount == 0 && !it.isStatic && !it.isSynthetic
+            }
+            assertTrue(getters.isNotEmpty())
+            getters.sortedBy { it.name }.flatMap { getter ->
+                matchDescriptors(checkNotNull(getter.invoke(value)), getter.isAnnotationPresent(AllowAbstract::class.java))
+            }
+        } else listOf(value.toString())
     }
 
     /**
@@ -74,12 +85,7 @@ class FingerprintsKtTest(val apkPath: Path) {
         val started = System.nanoTime()
         try {
             val value = block(dexkit)
-            validateMatch(value, annotations.any { it is AllowAbstract })
-            val matches = when (value) {
-                is List<*> -> value.map { it.toMatchDescriptor() }
-                null -> emptyList()
-                else -> listOf(value.toMatchDescriptor())
-            }
+            val matches = value?.let { matchDescriptors(it, annotations.any { it is AllowAbstract }) }.orEmpty()
             print(if (value is List<*>) value.joinToString(", ") else "$value")
             val time = (System.nanoTime() - started) / 1_000_000
             if (time > 20) print(", slow match: ${time}ms")
@@ -141,27 +147,78 @@ class FingerprintsKtTest(val apkPath: Path) {
 
     // region Fingerprint discovery
 
-    /**
-     * Test all fingerprints for a given package:
-     * - val properties returning [FindFunc] or [Fingerprint] on the FingerprintsKt class (if it exists)
-     * - object : Fingerprint(...) declarations in the same package
-     */
-    fun testFingerprints(app: String, group: FingerprintTestReport.Group) {
+    private data class Finder(
+        val name: String,
+        val annotations: Array<Annotation>,
+        val resolve: DexKitBridge.() -> Any?,
+    )
+
+    /** Scan the production Kotlin output once per root, without initializing patch files. */
+    private fun discover(root: String): Map<String, List<Finder>> {
+        val anchor = Fingerprint::class.java
+        val location = checkNotNull(anchor.protectionDomain?.codeSource?.location) {
+            "Cannot locate compiled fingerprints for $root"
+        }
+        val output = File(location.toURI())
+        val prefix = root.replace('.', '/') + "/"
+        fun classNames(paths: Sequence<String>) = paths
+            .filter { it.startsWith(prefix) && it.endsWith(".class") && '$' !in it }
+            .map { it.removeSuffix(".class").replace('/', '.') }
+            .sorted().toList()
+
+        val names = if (output.isDirectory) {
+            classNames(output.resolve(prefix).walkTopDown().filter { it.isFile }
+                .map { it.relativeTo(output).invariantSeparatorsPath })
+        } else {
+            JarFile(output).use { jar -> classNames(jar.entries().asSequence().map { it.name }) }
+        }
+        val packages = sortedMapOf<String, MutableList<Finder>>()
+        for (name in names) {
+            val cls = Class.forName(name, false, anchor.classLoader)
+            if (!Modifier.isPublic(cls.modifiers)) continue
+            val entries = when {
+                anchor.isAssignableFrom(cls) -> {
+                    val instance = cls.fields.singleOrNull { it.name == "INSTANCE" && it.type == cls && it.isStatic }
+                        ?: continue
+                    listOf(Finder(cls.simpleName, cls.annotations) { (instance.get(null) as Fingerprint)() })
+                }
+                // Kotlin file facades and multifile facades, including files with @file:JvmName.
+                cls.getAnnotation(Metadata::class.java)?.kind in listOf(2, 4) ->
+                    cls.declaredMethods.filter { it.isFinderGetter() }.map { getter ->
+                        Finder(getter.name.drop(3), getter.annotations) {
+                            val value = getter.invoke(null)
+                            @Suppress("UNCHECKED_CAST")
+                            if (value is Fingerprint) value() else (value as FindFunc)()
+                        }
+                    }
+                else -> continue
+            }
+            if (entries.isNotEmpty()) packages.getOrPut(cls.packageName) { mutableListOf() }.addAll(entries)
+        }
+        return packages.mapValues { (_, entries) -> entries.sortedBy { it.name } }
+    }
+
+    private fun Method.isFinderGetter(): Boolean {
+        if (!Modifier.isPublic(modifiers) || !isStatic || isSynthetic ||
+            parameterCount != 0 || !name.startsWith("get")
+        ) return false
+        if (Fingerprint::class.java.isAssignableFrom(returnType)) return true
+        if (returnType != Function1::class.java) return false
+        // Only DexKitBridge.() -> T properties are finders. Other files can expose arbitrary callbacks.
+        val signature = genericReturnType as? ParameterizedType ?: return false
+        return signature.actualTypeArguments.firstOrNull() == DexKitBridge::class.java
+    }
+
+    private fun testFingerprints(app: String, group: FingerprintTestReport.Group, finders: List<Finder>) {
         resultGroup = group
         errors.clear()
         try {
             context.setupCurrentThread()
-
-            val classLoader = Thread.currentThread().contextClassLoader!!
-
-            // Test val properties on every *FingerprintsKt file facade
-            // (none exist if all fingerprints are objects).
-            findClassNamesInPackage(group.package_name, classLoader)
-                .filter { it.endsWith("FingerprintsKt") }.sorted()
-                .forEach { testValProperties(app, classLoader.loadClass(it)) }
-
-            // Test object : Fingerprint(...) declarations.
-            testFingerprintObjects(app, group.package_name, classLoader)
+            for (finder in finders) {
+                if (!shouldSkip(finder.name, finder.annotations, app)) {
+                    runTest(finder.name, finder.annotations, finder.resolve)
+                }
+            }
         } catch (e: Throwable) {
             group.error = e.stackTraceToString()
             throw e
@@ -172,137 +229,22 @@ class FingerprintsKtTest(val apkPath: Path) {
         if (errors.isNotEmpty()) throw AssertionError()
     }
 
-    /**
-     * Test top-level val properties whose getter returns [FindFunc] or [Fingerprint].
-     */
-    private fun testValProperties(app: String, clazz: Class<*>) {
-        clazz.methods.asSequence()
-            .filter { it.isStatic && it.parameterCount == 0 && it.name.startsWith("get") }
-            .filter {
-                Function1::class.java.isAssignableFrom(it.returnType) ||
-                    Fingerprint::class.java.isAssignableFrom(it.returnType)
-            }
-            .sortedBy { it.name }
-            .forEach { method ->
-                val name = method.name.drop(3) // drop "get" prefix
-                if (shouldSkip(name, method.annotations, app)) return@forEach
-
-                runTest(name, method.annotations) {
-                    val target = method(null)
-                    if (target is Fingerprint) {
-                        target()
-                    } else {
-                        @Suppress("UNCHECKED_CAST")
-                        val func = target as FindFunc
-                        func()
-                    }
-                }
-            }
-    }
-
-    /**
-     * Test `object : Fingerprint(...)` declarations in [packageName].
-     */
-    private fun testFingerprintObjects(app: String, packageName: String, classLoader: ClassLoader) {
-        for (className in findClassNamesInPackage(packageName, classLoader).sorted()) {
-            val cls = try {
-                classLoader.loadClass(className)
-            } catch (_: ClassNotFoundException) {
-                continue
-            }
-
-            if (!Fingerprint::class.java.isAssignableFrom(cls)) continue
-            val instance = try {
-                cls.kotlin.objectInstance as? Fingerprint ?: continue
-            } catch (_: IllegalAccessException) {
-                // Private object declarations cannot be accessed via reflection.
-                continue
-            }
-
-            val name = cls.simpleName
-            if (shouldSkip(name, cls.annotations, app)) continue
-
-            runTest(name, cls.annotations) {
-                instance()
-            }
-        }
-    }
-
-    /**
-     * Find all class names in [packageName],
-     * handling both directory-based and JAR-based classpaths.
-     */
-    private fun findClassNamesInPackage(
-        packageName: String,
-        classLoader: ClassLoader,
-    ): Set<String> {
-        val packagePath = packageName.replace('.', '/')
-        val result = mutableSetOf<String>()
-
-        // Try to find the package directory via classpath resources.
-        val urls = classLoader.getResources(packagePath)
-        for (url in urls.asSequence()) {
-            when (url.protocol) {
-                "file" -> {
-                    val dir = File(url.toURI())
-                    if (!dir.isDirectory) continue
-                    dir.listFiles { f -> f.isClassFile }
-                        ?.forEach { result.add("$packageName.${it.nameWithoutExtension}") }
-                }
-            }
-        }
-
-        // Also scan JAR files on the classpath.
-        if (result.isEmpty()) {
-            val classpath = System.getProperty("java.class.path") ?: return result
-            for (entry in classpath.split(File.pathSeparator)) {
-                val file = File(entry)
-                if (!file.isFile || !file.name.endsWith(".jar")) continue
-                try {
-                    JarFile(file).use { jar ->
-                        jar.entries().asSequence()
-                            .map { it.name }
-                            .filter { it.startsWith("$packagePath/") && it.endsWith(".class") }
-                            .filter { !it.contains('$') }
-                            .filter { it.removePrefix("$packagePath/").indexOf('/') < 0 }
-                            .forEach { result.add(it.removeSuffix(".class").replace('/', '.')) }
-                    }
-                } catch (_: Exception) {
-                    // Skip unreadable JARs.
-                }
-            }
-        }
-
-        return result
-    }
-
-    private val File.isClassFile get() = name.endsWith(".class") && !name.contains('$')
-
     // endregion
-
-    // region Test factory
 
     @TestFactory
     fun fingerprintTest(): Iterator<DynamicTest> {
         val testApp = FingerprintTestReport.testAppFor(apkPath) ?: return emptyList<DynamicTest>().iterator()
         val app = testApp.id
         val report = FingerprintTestReport.forApk(apkPath, appVersion)
-
-        val sources = Path("src/main/java")
-        val packageNames = testApp.roots.flatMap { root ->
-            Files.walk(sources.resolve("io/github/nexalloy/$root")).use { files ->
-                files.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith("Fingerprints.kt") }
-                    .map { sources.relativize(it.parent).invariantSeparatorsPathString.replace('/', '.') }
-                    .toList()
+        return testApp.roots.flatMap { root ->
+            val packageName = "io.github.nexalloy." + root.replace('/', '.')
+            val packages = fingerprints.computeIfAbsent(packageName, ::discover)
+            check(packages.isNotEmpty()) { "No fingerprints found under $packageName" }
+            packages.map { (name, finders) ->
+                val group = FingerprintTestReport.Group(name)
+                report.groups.add(group)
+                DynamicTest.dynamicTest(name.removePrefix("io.github.nexalloy.")) { testFingerprints(app, group, finders) }
             }
-        }
-
-        return packageNames.distinct().map { packageName ->
-            val group = FingerprintTestReport.Group(packageName)
-            report.groups.add(group)
-            DynamicTest.dynamicTest(packageName.removePrefix("io.github.nexalloy.")) { testFingerprints(app, group) }
         }.iterator()
     }
-
-    // endregion
 }

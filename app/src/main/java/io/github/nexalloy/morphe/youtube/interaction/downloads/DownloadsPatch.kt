@@ -24,8 +24,7 @@ import io.github.nexalloy.morphe.shared.misc.downloads.FormatStreamProxy
 import io.github.nexalloy.morphe.shared.misc.downloads.ResolveCommandFingerprint
 import io.github.nexalloy.morphe.shared.misc.downloads.formatStreamInterfacePatch
 import io.github.nexalloy.morphe.shared.misc.downloads.offlineCommandDefaultInstance
-import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
-import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.parseWithRegistry
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.request.buildRequestPatch
 import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest
@@ -194,10 +193,7 @@ val Downloads = patch(
 
     // The module and host use separate protobuf implementations.
     InAppDownloadsPatch.setMessageSerializer { it.callMethod("toByteArray") as ByteArray }
-    val parseFrom = ProtobufClassParseByteArrayWithRegistryFingerprint.method
-    val registry = GeneratedRegistryFingerprint.method.invoke(null)
-    fun parse(defaultInstance: Any, bytes: ByteArray): Any =
-        parseFrom.invoke(null, defaultInstance, bytes, registry)!!
+    val parse = parseWithRegistry()
 
     // Save the video instead of asking the server for the download action, which answers with the Premium upsell.
     val commandDefault = ::offlineCommandDefaultInstance.field.get(null)!!

@@ -8,20 +8,28 @@ package io.github.nexalloy.morphe.newx.misc.mediatab
 
 import io.github.nexalloy.AllowAbstract
 import io.github.nexalloy.morphe.AccessFlags
+import io.github.nexalloy.morphe.FieldReference
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
+import io.github.nexalloy.morphe.MethodReference
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
+import io.github.nexalloy.morphe.newx.models.constructorFields
+import io.github.nexalloy.morphe.newx.timeline.NewXTimelineSuccessFingerprint
+import io.github.nexalloy.morphe.opcodeEnum
+import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.string
+import kotlinx.serialization.Serializable
 import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.MethodData
 import org.luckypray.dexkit.util.DexSignUtil.getTypeSign
+import java.lang.reflect.Modifier
 
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
@@ -36,7 +44,8 @@ private const val MODEL = "Lcom/x/models/"
 private const val TIMELINE_MODEL_SCOPE = "${MODEL}timelines/"
 private const val ITEMS = "${TIMELINE_MODEL_SCOPE}items/"
 private const val PAGING = "Lcom/x/urt/paging/"
-private const val NAVIGATION = "Lcom/x/navigation/"
+private const val COMPOSE_LAZY_SCOPE = "Landroidx/compose/foundation/lazy/"
+private const val URT_POST = "Lcom/x/urt/items/post/"
 private const val PADDING = "Landroidx/compose/foundation/layout/"
 private const val MODIFIER = "Landroidx/compose/ui/Modifier;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
@@ -82,45 +91,26 @@ internal val InitialSubTabFlowFactory = findMethodDirect {
 
 internal val PendingProfileTab = findFieldDirect {
     val pending = CombinedProfileTimeline.instructionMatches.last().instruction.fieldRef!!
-    check(pending.type!!.descriptor == CombinedProfileTimeline().paramTypes[1].descriptor)
+    check(pending.type.descriptor == CombinedProfileTimeline().paramTypes[1].descriptor)
     pending
 }
 
 private fun isDirectDescriptorInScope(type: String, scope: String): Boolean =
     type.startsWith(scope) && !type.removePrefix(scope).removeSuffix(";").contains('/')
 
-private fun isNewXTimelineBody(method: MethodData): Boolean {
-    val parameters = method.paramTypeNames.map(::getTypeSign)
-    val timelineListDescriptor =
-        parameters.singleOrNull { isDirectDescriptorInScope(it, IMMUTABLE_COLLECTIONS) }
-            ?: return false
-    if (parameters.count { isDirectDescriptorInScope(it, TIMELINE_MODEL_SCOPE) } != 1) return false
-    if (parameters.count { it == MODIFIER } != 1) return false
-    if (parameters.count { it == COMPOSER } != 1) return false
-    val composerIndex = parameters.indexOf(COMPOSER)
-    if (parameters.drop(composerIndex + 1) != listOf("I")) return false
-
-    val instructions = method.instructions
-    return instructions.withIndex().any { (index, instruction) ->
-        if (instruction.opcode != Opcode.NEW_INSTANCE.opCode) return@any false
-        val lambdaType = instruction.classRef?.descriptor ?: return@any false
-        if (!lambdaType.startsWith(URT_UI_SCOPE)) return@any false
-        instructions.asSequence().drop(index + 1).take(32).any constructorCall@{ constructorInstruction ->
-            if (constructorInstruction.opcode != Opcode.INVOKE_DIRECT.opCode &&
-                constructorInstruction.opcode != Opcode.INVOKE_DIRECT_RANGE.opCode
-            ) return@constructorCall false
-            val constructor = constructorInstruction.methodRef ?: return@constructorCall false
-            if (constructor.name != "<init>" || getTypeSign(constructor.className) != lambdaType) {
-                return@constructorCall false
-            }
-            val constructorParameters = constructor.paramTypeNames.map(::getTypeSign)
-            constructorParameters.firstOrNull() == FUNCTION3 &&
-                constructorParameters.count { it == timelineListDescriptor } == 1 &&
-                constructorParameters.none { it == MODIFIER } &&
-                constructorParameters.any { it.startsWith(PAGING) } &&
-                constructorParameters.any { it == FUNCTION1 }
-        }
+private fun MethodData.timelineStateCalls(timelineList: String) = instructions.asSequence().filter { call ->
+    if (call.opcodeEnum != Opcode.INVOKE_DIRECT && call.opcodeEnum != Opcode.INVOKE_DIRECT_RANGE) {
+        return@filter false
     }
+    val constructor = call.methodRef!!
+    val owner = getTypeSign(constructor.className)
+    if (constructor.name != "<init>" || !owner.startsWith(URT_UI_SCOPE)) return@filter false
+    val types = constructor.parameters
+    types.firstOrNull() == FUNCTION3 && types.count { it == timelineList } == 1 &&
+        MODIFIER !in types && types.any { it.startsWith(PAGING) } && FUNCTION1 in types &&
+        instructions.subList(maxOf(0, call.index - 32), call.index).any {
+            it.opcodeEnum == Opcode.NEW_INSTANCE && it.classRef?.descriptor == owner
+        }
 }
 
 /** The URT timeline body. Owner and method names are release-specific. */
@@ -128,10 +118,28 @@ internal object NewXTimelineBodyFingerprint : Fingerprint(
     definingClass = URT_UI_SCOPE,
     isStatic = true,
     returnType = "V",
-    // NexAlloy: The timeline list, timeline type, modifier, composer, and changed flags are required.
-    custom = { paramCount(min = 5) },
 ) {
-    override fun matchesMethod(method: MethodData) = isNewXTimelineBody(method)
+    override fun matchesMethod(method: MethodData): Boolean {
+        val parameters = method.parameters
+        val timelineList = parameters.singleOrNull { isDirectDescriptorInScope(it, IMMUTABLE_COLLECTIONS) }
+            ?: return false
+        return parameters.count { isDirectDescriptorInScope(it, TIMELINE_MODEL_SCOPE) } == 1 &&
+            parameters.count { it == MODIFIER } == 1 && parameters.count { it == COMPOSER } == 1 &&
+            parameters.takeLast(2) == listOf(COMPOSER, "I") && method.timelineStateCalls(timelineList).any()
+    }
+}
+
+internal val GalleryItemClickIndex: DexKitBridge.() -> Int = {
+    val renderer = NewXTimelineBodyFingerprint()
+    val timelineList = renderer.parameters.single { isDirectDescriptorInScope(it, IMMUTABLE_COLLECTIONS) }
+    val call = renderer.timelineStateCalls(timelineList).single()
+    val constructor = call.methodRef!!
+    // The state lambda's final Function1 is the item-click callback. The first renders each item.
+    val callbacks = constructor.parameters.withIndex().filter { it.value == FUNCTION1 }
+    if (callbacks.size != 2) error("NewX timeline state constructor must expose exactly two Function1 callbacks")
+    val register = call.register(constructor.parameterWord(callbacks.last().index))
+    renderer.registerFlow.parameterIndexAt(call, register)
+        ?: error("NewX timeline item click callback is not a renderer parameter")
 }
 
 internal object ComposeGalleryView : Fingerprint(
@@ -141,88 +149,153 @@ internal object ComposeGalleryView : Fingerprint(
     returnType = "V",
 )
 
-private object PaddingValues : Fingerprint(
-    definingClass = PADDING,
-    name = "toString",
-    strings = listOf("PaddingValues(start=", ", top=", ", bottom="),
-    filters = List(4) { fieldAccess(definingClass = "this", opcode = Opcode.IGET, type = "F") },
-)
-
-@get:AllowAbstract
-internal val GalleryTopPadding = findMethodDirect {
-    resolvePaddingAccessor(1)
+private fun ClassData.isPaddingValues(): Boolean {
+    if (!isDirectDescriptorInScope(descriptor, PADDING) || !Modifier.isInterface(accessFlags)) return false
+    val getters = methods.filter { it.returnTypeName == "float" }
+    if (getters.count { it.paramCount == 0 } != 2) return false
+    // The horizontal accessors take the Compose LayoutDirection enum.
+    val horizontal = getters.filter { it.paramCount == 1 }
+    if (horizontal.size != 2) return false
+    val direction = horizontal.map { it.paramTypes.single() }.distinct().singleOrNull() ?: return false
+    return isDirectDescriptorInScope(direction.descriptor, "Landroidx/compose/ui/unit/") &&
+        direction.superClass?.descriptor == "Ljava/lang/Enum;" &&
+        direction.fields.filter { it.type == direction }.map { it.name }.toSet() == setOf("Ltr", "Rtl")
 }
 
-@get:AllowAbstract
-internal val GalleryBottomPadding = findMethodDirect {
-    resolvePaddingAccessor(3)
+private object PaddingValuesConstructor : Fingerprint(
+    name = "<init>",
+    parameters = List(4) { "F" },
+) {
+    override fun matchesMethod(method: MethodData): Boolean {
+        val owner = method.declaredClass!!
+        return owner.interfaces.any { it.isPaddingValues() } &&
+            owner.fields.count { !Modifier.isStatic(it.accessFlags) && it.typeSign == "F" } == 4
+    }
 }
+
+// Compose's four-side constructor is ordered left, top, right, bottom.
+@get:AllowAbstract
+internal val GalleryTopPadding = findMethodDirect { resolvePaddingAccessor(1) }
+
+@get:AllowAbstract
+internal val GalleryBottomPadding = findMethodDirect { resolvePaddingAccessor(3) }
 
 private fun DexKitBridge.resolvePaddingAccessor(index: Int): MethodData {
-    val match = PaddingValues.match()
-    val field = match.instructionMatches[index].instruction.fieldRef!!
-    val owner = match.method.declaredClass!!
-    val accessor = Fingerprint(
-        definingClass = owner.descriptor,
-        parameters = emptyList(),
-        returnType = "F",
-        filters = listOf(fieldAccess(reference = { field })),
-    )()
-    return owner.interfaces.single().methods.single { it.name == accessor.name }
+    val constructor = PaddingValuesConstructor()
+    val owner = constructor.declaredClass!!
+    val field = constructor.constructorFields()[index]
+    val accessor = owner.methods.single { method ->
+        !Modifier.isStatic(method.accessFlags) && method.paramCount == 0 && method.returnTypeName == "float" &&
+            method.instructions.count { it.opcodeEnum == Opcode.IGET && it.fieldRef == field } == 1
+    }
+    return owner.interfaces.single { it.isPaddingValues() }.methods.single {
+        it.name == accessor.name && it.paramCount == 0 && it.returnTypeName == "float"
+    }
 }
 
-private class TimelineItemField(label: String, type: String) : Fingerprint(
-    definingClass = ITEMS,
-    name = "toString",
-    filters = listOf(string(label), fieldAccess(definingClass = "this", type = type, opcode = Opcode.IGET_OBJECT)),
-)
-
-private val moduleItems = TimelineItemField("UrtTimelineModule(innerContent=", LIST)
-private val moduleItem = TimelineItemField("UrtTimelineModuleItem(item=", ITEMS)
-private val contextualPost = TimelineItemField("UrtTimelinePost(postResult=", MODEL)
-private val clientEventInfo = Fingerprint(
-    definingClass = ITEMS,
-    name = "toString",
-    strings = listOf("UrtTimelinePost(postResult="),
-    filters = listOf(string(", clientEventInfo="), fieldAccess(definingClass = "this", type = MODEL, opcode = Opcode.IGET_OBJECT)),
-)
-internal val GalleryModuleItems = findFieldDirect { moduleItems.instructionMatches.last().instruction.fieldRef!! }
-internal val GalleryModuleItemContent = findFieldDirect { moduleItem.instructionMatches.last().instruction.fieldRef!! }
-internal val GalleryPostResult = findFieldDirect { contextualPost.instructionMatches.last().instruction.fieldRef!! }
-internal val GalleryPostClientEvent = findFieldDirect { clientEventInfo.instructionMatches.last().instruction.fieldRef!! }
-
-@get:AllowAbstract
-internal val GalleryPostMedia = findMethodDirect {
-    // NexAlloy: The current post interface has two immutable list getters. Use the one
-    // called by the post renderer when it builds its media viewer destination.
-    PhotoDestinationProducer.instructionMatches.first().instruction.methodRef!!
-}
-
-private val PHOTO_DESTINATION_PARAMETERS = listOf(LIST, "I", NAVIGATION, STRING, STRING, STRING, "Z", "Z")
-
-private object PhotoDestinationProducer : Fingerprint(
-    definingClass = "Lcom/x/urt/items/post/",
-    returnType = NAVIGATION,
-    custom = { paramCount(5, 6) },
+private object PostActionDispatcher : Fingerprint(
+    definingClass = URT_POST,
+    name = "invoke",
+    parameters = listOf(OBJECT),
+    returnType = OBJECT,
     filters = listOf(
-        methodCall(definingClass = MODEL, parameters = emptyList(), returnType = IMMUTABLE_COLLECTIONS),
-        anyInstruction(
-            methodCall(definingClass = NAVIGATION, name = "<init>", parameters = PHOTO_DESTINATION_PARAMETERS + "I"),
-            methodCall(definingClass = NAVIGATION, name = "<init>", parameters = PHOTO_DESTINATION_PARAMETERS + MODEL + "I"),
+        methodCall(
+            definingClass = URT_POST,
+            parameters = listOf("L", MODEL, "L", "L", "L", "L", "L"),
+            returnType = "V",
         ),
     ),
 )
 
-internal val PhotoViewerDestination = findMethodDirect {
-    PhotoDestinationProducer.instructionMatches.last().instruction.methodRef!!
+private val intLikePrimitives = setOf("Z", "B", "S", "C", "I")
+private val navigationOpcodes = setOf(
+    Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE, Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE,
+)
+
+@Serializable
+internal data class NativePhotoViewerTarget(
+    @get:AllowAbstract val mediaGetter: MethodReference,
+    val referrerConstructor: MethodReference,
+    val routeConstructor: MethodReference,
+    val viewerFlags: Int,
+    @get:AllowAbstract val navigationCall: MethodReference,
+    val urtNavigator: FieldReference,
+    val detailNavigator: FieldReference,
+)
+
+private fun ClassData.implementsDestination(type: ClassData): Boolean =
+    this == type || interfaces.any { it.implementsDestination(type) }
+
+private fun MethodData.resolveViewerFlags(constructor: MethodData): Int {
+    val code = instructions
+    return code.mapNotNull { call ->
+        if (call.opcodeEnum != Opcode.INVOKE_DIRECT_RANGE || call.methodRef != constructor ||
+            call.registerCount != constructor.paramCount + 1
+        ) return@mapNotNull null
+        fun constant(register: Int): Int? {
+            val write = registerFlow.sourceAt(call, register) ?: return null
+            return if (write.opcodeEnum in Opcode.CONST_4..Opcode.CONST_HIGH16) write.literal?.toInt() else null
+        }
+        // Only borrow flags from the media branch that defaults all auxiliary arguments to zero.
+        val registers = call.registers
+        if (registers.subList(7, registers.lastIndex).any { constant(it) != 0 }) return@mapNotNull null
+        constant(registers.last())
+    }.distinct().single()
 }
 
-internal val PhotoViewerReferrer = findMethodDirect {
-    PhotoViewerDestination().paramTypes[2].methods.single {
-        it.name == "<init>" && it.paramTypes.map { type -> type.descriptor }.let { types ->
-            types.size == 5 && types[0].startsWith(MODEL) && types[4] == STRING
-        }
+internal val nativePhotoViewerTarget: DexKitBridge.() -> NativePhotoViewerTarget = {
+    val host = PostActionDispatcher.instructionMatches.single().instruction.methodRef!!
+    val post = host.paramTypes[1]
+    val code = host.instructions
+    val allocations = code.filter { it.opcodeEnum == Opcode.NEW_INSTANCE }
+    val constructors = allocations.map { it.classRef!! }.distinct()
+        .flatMap { it.methods }.filter { it.name == "<init>" }
+    val referrer = constructors.single {
+        it.accessFlags and AccessFlags.SYNTHETIC.modifier == 0 && it.paramCount == 5 && it.paramTypes[0] == post
     }
+    // The full viewer has a media list, index, post context, three strings and a trailing mask.
+    val prefix = listOf(LIST, "I", referrer.declaredClass!!.descriptor, STRING, STRING, STRING)
+    val destination = constructors.single {
+        val types = it.parameters
+        types.size >= 7 && types.take(6) == prefix && types.last() == "I" &&
+            types.subList(6, types.lastIndex).all { type -> type in intLikePrimitives || type.startsWith("L") }
+    }
+    val listType = NewXTimelineSuccessFingerprint().paramTypes[1]
+    val media = code.mapNotNull { it.methodRef }.distinct().single {
+        it.paramCount == 0 && it.returnType == listType && (it.declaredClass == post || it.declaredClass in post.interfaces)
+    }
+
+    // The route can implement several destination interfaces. Only the native call that
+    // consumes this viewer allocation identifies the post's navigation controller.
+    val route = destination.declaredClass!!
+    val origins = host.registerFlow
+    val calls = code.mapNotNull { call ->
+        if (call.opcodeEnum !in navigationOpcodes) return@mapNotNull null
+        val method = call.methodRef!!
+        if (method.returnTypeName != "void" || method.paramCount != 2 || method.paramTypeNames[1] != "boolean") {
+            return@mapNotNull null
+        }
+        val source = origins.sourceAt(call, call.register(1)) ?: return@mapNotNull null
+        method.takeIf {
+            source.index < call.index && source.opcodeEnum == Opcode.NEW_INSTANCE && source.classRef == route &&
+                route.implementsDestination(method.paramTypes[0])
+        }
+    }.toSet()
+    val navigate = host.declaredClass!!.fields.flatMap { field ->
+        field.type.methods.filter { it in calls }
+    }.single()
+    fun navigator(handler: Fingerprint) = handler().declaredClass!!.fields
+        .single { it.type == navigate.declaredClass }.toDexField()
+
+    NativePhotoViewerTarget(
+        mediaGetter = media.toDexMethod(),
+        referrerConstructor = referrer.toDexMethod(),
+        routeConstructor = destination.toDexMethod(),
+        viewerFlags = host.resolveViewerFlags(destination),
+        navigationCall = navigate.toDexMethod(),
+        urtNavigator = navigator(GalleryUrtEventHandler),
+        detailNavigator = navigator(GalleryDetailEventHandler),
+    )
 }
 
 private object PhotoItemEvent : Fingerprint(
@@ -237,36 +310,16 @@ internal val GalleryEventItem = findFieldDirect {
 
 private class PhotoEventHandler(owner: String) : Fingerprint(
     definingClass = owner,
+    isStatic = false,
     returnType = "V",
     parameters = listOf("Lcom/x/urt/"),
-    filters = listOf(fieldAccess(reference = { GalleryEventItem() })),
+    filters = listOf(fieldAccess(reference = { GalleryEventItem() }, opcode = Opcode.IGET_OBJECT)),
 )
 
 internal val GalleryUrtEventHandler: Fingerprint = PhotoEventHandler("Lcom/x/urt/")
 
-// NexAlloy: The detail handler can receive a broader event type and read the same photo event subtype.
+// The detail dispatcher takes the event interface and reads the same concrete item field.
 internal val GalleryDetailEventHandler: Fingerprint = PhotoEventHandler("Lcom/x/postdetail/")
-
-private fun MethodData.isRouteNavigation(): Boolean =
-    returnType?.descriptor == "V" && paramTypes.size == 2 &&
-        paramTypes[0].descriptor.startsWith(NAVIGATION) && paramTypes[1].descriptor == "Z"
-
-internal val UrtPhotoNavigator = findFieldDirect {
-    GalleryUrtEventHandler().declaredClass!!.fields.single {
-        val type = it.type!!
-        type.descriptor.startsWith(NAVIGATION) && type.methods.any(MethodData::isRouteNavigation)
-    }
-}
-
-@get:AllowAbstract
-internal val NavigateToPhoto = findMethodDirect {
-    UrtPhotoNavigator().type!!.methods.single(MethodData::isRouteNavigation)
-}
-
-internal val DetailPhotoNavigator = findFieldDirect {
-    val type = UrtPhotoNavigator().type!!.descriptor
-    GalleryDetailEventHandler().declaredClass!!.fields.single { it.type!!.descriptor == type }
-}
 
 private object PagingEventModel : Fingerprint(
     definingClass = PAGING,
@@ -298,11 +351,13 @@ internal val GalleryPaginatorState = findMethodDirect {
     }
 }
 
-@get:AllowAbstract
-internal val GalleryPagingStateValue = findMethodDirect {
-    GalleryPaginatorState().returnType!!.methods.singleOrNull { it.name == "getValue" && it.paramTypes.isEmpty() }
-        ?: BottomPagination.instructionMatches.first().instruction.methodRef!!
-}
+@AllowAbstract
+internal object GalleryPagingStateValue : Fingerprint(
+    definingClass = { GalleryPaginatorState().returnType!!.descriptor },
+    name = "getValue",
+    parameters = emptyList(),
+    returnType = OBJECT,
+)
 
 internal val PagingStateInterface = findClassDirect {
     BottomPagination.instructionMatches[1].instruction.classRef!!.interfaces
@@ -324,22 +379,26 @@ internal object GalleryPagingThreshold : Fingerprint(
     returnType = "I",
 )
 
-// NexAlloy: Match the bottom paginator's own scroll effect across Compose parameter reorderings.
 private object BottomPaginationScrollTrigger : Fingerprint(
-    definingClass = "${PAGING}bottom/",
     isStatic = true,
     returnType = "V",
-    filters = listOf(
-        methodCall(reference = { GalleryPagingThreshold() }),
-        methodCall(reference = { GalleryPagingTerminated() }),
-    ),
+    custom = { paramCount(5) },
+    filters = listOf(methodCall(reference = { GalleryPagingThreshold() })),
 )
 
 @get:AllowAbstract
 internal val GalleryPagingNeedsMore = findMethodDirect {
     val state = PagingStateInterface().descriptor
     val terminated = GalleryPagingTerminated().descriptor
-    BottomPaginationScrollTrigger.match().method.invokes.single {
+    // 12.53 R8 reorders the parameters, so only their roles are compared.
+    val trigger = BottomPaginationScrollTrigger.matchAll().single { match ->
+        val parameters = match.method.paramTypeNames.map(::getTypeSign)
+        // LazyListState lives directly in the lazy package, unlike the grid state.
+        val lazyState = parameters.singleOrNull { isDirectDescriptorInScope(it, COMPOSE_LAZY_SCOPE) }
+            ?: return@single false
+        parameters.toSet() == setOf(state, lazyState, FUNCTION2, COMPOSER, "I")
+    }
+    trigger.method.invokes.single {
         it.declaredClass?.descriptor == state && it.paramTypes.isEmpty() &&
             it.returnType?.descriptor == "Z" && it.descriptor != terminated
     }

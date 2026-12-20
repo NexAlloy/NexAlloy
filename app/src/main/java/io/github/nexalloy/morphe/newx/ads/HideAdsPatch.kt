@@ -8,6 +8,7 @@ package io.github.nexalloy.morphe.newx.ads
 
 import app.morphe.extension.crimera.settings.SettingsRegistry
 import io.github.nexalloy.Patch
+import io.github.nexalloy.morphe.newx.timeline.FilterConvertedEntries
 import io.github.nexalloy.morphe.newx.timeline.FilterTimelineEntries
 import io.github.nexalloy.morphe.newx.timeline.promotedMatcher
 import io.github.nexalloy.morphe.twitter.featureFlag.featureFlagPatch.FeatureFlagHook
@@ -45,7 +46,7 @@ internal val RemoveAds: Patch = patch(
     for (flag in sspAdFlags) {
         featureFlagOverrides[flag] = disableWhenActive
     }
-    // SexAlloy: Attempt SSP flag suppression, shared timeline hooks, and promoted model matching independently and report every failure.
+    // SexAlloy: Attempt SSP flag suppression, Piko model adapters, timeline hooks, and promoted user matching independently and report every failure.
     var failure: Throwable? = null
     fun recordFailure(err: Throwable) {
         failure?.addSuppressed(err) ?: run { failure = err }
@@ -54,7 +55,9 @@ internal val RemoveAds: Patch = patch(
         runCatching(step).onFailure(::recordFailure)
     }
     runStep { dependsOn(FeatureFlagHook) }
+    runStep { dependsOn(TimelineAdModelAdapter) }
     runStep { dependsOn(FilterTimelineEntries) }
-    runStep { promotedMatcher = promotedEntryMatcher(::recordFailure) }
+    runStep { dependsOn(FilterConvertedEntries) }
+    runStep { promotedMatcher = promotedEntryMatcher() }
     failure?.let { throw it }
 }

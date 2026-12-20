@@ -30,6 +30,7 @@ internal object AppendShareSource : Fingerprint(
 internal object ShareSheetUrlConstructor : Fingerprint(
     definingClass = "Lcom/x/dms/components/sharesheet/",
     name = "<init>",
+    returnType = "V",
     filters = listOf(
         string(STATUS_URL_PREFIX),
         fieldAccess(definingClass = "this", type = STRING, opcode = Opcode.IPUT_OBJECT),
@@ -37,7 +38,7 @@ internal object ShareSheetUrlConstructor : Fingerprint(
 )
 
 internal val ShareSheetUrl = findFieldDirect {
-    ShareSheetUrlConstructor.match().instructionMatches.last().instruction.fieldRef!!
+    ShareSheetUrlConstructor.instructionMatches.last().instruction.fieldRef!!
 }
 
 private object PostNavigationUrl : Fingerprint(

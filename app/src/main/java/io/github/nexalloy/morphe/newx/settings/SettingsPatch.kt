@@ -17,9 +17,12 @@ import io.github.nexalloy.addModuleAssets
 import io.github.nexalloy.hookExtensionClassLoading
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.newx.misc.drawer.CustomizeDrawer
+import io.github.nexalloy.morphe.newx.misc.drawer.DrawerMenu
+import io.github.nexalloy.morphe.newx.misc.drawer.DrawerMenuRow
 import io.github.nexalloy.morphe.newx.misc.drawer.drawerShortcutRows
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
+import java.lang.reflect.Array as ReflectArray
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
@@ -68,13 +71,14 @@ internal val PikoSettings = patch(name = "<PikoSettings>") {
 
 private fun PatchExecutor.addPikoSettingsEntry() {
     val title = ::SettingsTitleConstructor.constructor.newInstance(ComposeSettingsHook.getSettingsTitleResId())
-    val icon = ::SettingsIconConstructor.constructor.newInstance(PikoSettingsIcon.getDrawableId())
-    val item = ::SettingsItemConstructor.constructor
+    val icon = SettingsIconConstructor.constructor.newInstance(PikoSettingsIcon.getDrawableId())
+    val item = SettingsItemConstructor.constructor
+    val (titleIndex, iconIndex, clickIndex, targetIndex) = ::SettingsRowParameters.result
     val unitType = classLoader.loadClass("kotlin.Unit")
     val unit = unitType.declaredFields.single { it.type == unitType && Modifier.isStatic(it.modifiers) }
         .apply { isAccessible = true }.get(null)
     fun callback(label: String, click: () -> Unit) =
-        Proxy.newProxyInstance(classLoader, arrayOf(item.parameterTypes[5])) { proxy, method, args ->
+        Proxy.newProxyInstance(classLoader, arrayOf(item.parameterTypes[clickIndex])) { proxy, method, args ->
             when (method.name) {
                 "invoke" -> {
                     click()
@@ -91,28 +95,34 @@ private fun PatchExecutor.addPikoSettingsEntry() {
         ComposeSettingsHook.getSettingsClickHandler().invoke()
     }
     val destination = SettingsIntentConstructor.constructor.newInstance(ComposeSettingsHook.getSettingsIntent())
-    val row = if (item.parameterCount == 9) {
-        item.newInstance(title, null, icon, null, false, onClick, destination, null, false)
-    } else {
-        item.newInstance(title, null, icon, null, false, onClick, destination, null)
+    // Piko fills unassigned slots with zero. Reflection needs the boxed default of each primitive.
+    val types = item.parameterTypes
+    val values = Array<Any?>(types.size) { index ->
+        val type = types[index]
+        if (type.isPrimitive) ReflectArray.get(ReflectArray.newInstance(type, 1), 0) else null
     }
-    val sectionRows = ::SettingsSectionRows.field
-    // Append to the root settings section while preserving the stock Additional resources row.
-    SettingsMenu.hookMethod {
-        after { param ->
-            val section = (param.result as? List<*>)?.lastOrNull() ?: return@after
-            if (!sectionRows.declaringClass.isInstance(section)) return@after
-            val rows = sectionRows.get(section) as List<*>
-            sectionRows.set(section, ComposeSettingsHook.appendRow(rows, row))
+    values[titleIndex] = title
+    values[iconIndex] = icon
+    values[clickIndex] = onClick
+    values[targetIndex] = destination
+
+    // Append at the same section constructor as Piko, before the host consumes the list.
+    val section = ::SettingsSectionConstructor.constructor
+    val sectionTypes = section.parameterTypes
+    val rows = sectionTypes.indices.single { sectionTypes[it] == List::class.java }
+    SettingsMenu.hookMethod(scopedHook(section) {
+        before {
+            val row = item.newInstance(*values)
+            it.args[rows] = ComposeSettingsHook.appendRow(it.args[rows] as List<*>, row)
         }
-    }
+    })
 
     val nativeSettingsIcon = ::NativeSettingsIcon.field.get(null)
     val nativeProfileIcon = if (isPatchEnabled(CustomizeDrawer)) ::NativeProfileIcon.field.get(null) else null
     val shortcuts = if (nativeProfileIcon == null) {
         emptyList()
     } else {
-        val iconConstructor = ::SettingsIconConstructor.constructor
+        val iconConstructor = SettingsIconConstructor.constructor
         drawerShortcutRows().map { (title, drawable, click) ->
             Triple(title, iconConstructor.newInstance(drawable), callback("Piko drawer shortcut", click))
         }

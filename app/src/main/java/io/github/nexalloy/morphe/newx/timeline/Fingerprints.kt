@@ -8,19 +8,31 @@ package io.github.nexalloy.morphe.newx.timeline
 
 import io.github.nexalloy.AllowAbstract
 import io.github.nexalloy.morphe.Fingerprint
-import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StringComparisonType.CONTAINS
+import io.github.nexalloy.morphe.constructorParameterIndex
 import io.github.nexalloy.morphe.fieldAccess
-import io.github.nexalloy.morphe.findFieldDirect
+import io.github.nexalloy.morphe.findFieldFromToString
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
+import io.github.nexalloy.morphe.newx.models.TimelineModuleChildren
 import io.github.nexalloy.morphe.string
+import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
-internal const val INTERSTITIAL = "Lcom/x/models/interstitial/"
+private object NewXTimelineSuccessClassFingerprint : Fingerprint(
+    definingClass = "Lcom/x/urt/",
+    filters = listOf(string("Success(timelineType="), string(", timelineItems=")),
+)
+
+internal object NewXTimelineSuccessFingerprint : Fingerprint(
+    classFingerprint = NewXTimelineSuccessClassFingerprint,
+    name = "<init>",
+    parameters = listOf("L", "L", "L", "Z", "Z"),
+    returnType = "V",
+)
+
 private const val DATABASE_PACKAGE = "com.x.database."
 private const val FRAGMENT = "Lcom/x/android/main/fragment/"
 private const val MODEL = "Lcom/x/models/"
@@ -34,25 +46,6 @@ internal object ConvertTimelineItemFingerprint : Fingerprint(
     strings = listOf("SEE_MORE", "POLITICAL"),
 )
 
-private object TimelineModuleModel : Fingerprint(
-    definingClass = TIMELINE_ITEM,
-    name = "toString",
-    strings = listOf(string("UrtTimelineModule(innerContent=", CONTAINS)),
-)
-
-private object TimelineModuleItemsModel : Fingerprint(
-    definingClass = TIMELINE_ITEM,
-    name = "toString",
-    filters = listOf(
-        string("UrtTimelineModule(innerContent=", CONTAINS),
-        fieldAccess(definingClass = "this", type = "Ljava/util/List;", opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(3)),
-    ),
-)
-
-internal val TimelineModuleItems = findFieldDirect {
-    TimelineModuleItemsModel.instructionMatches.last().instruction.fieldRef!!
-}
-
 internal object ConvertTimelineEntry : Fingerprint(
     isStatic = true,
     parameters = listOf(FRAGMENT, MODEL),
@@ -61,7 +54,7 @@ internal object ConvertTimelineEntry : Fingerprint(
         methodCall(smali = "Ljava/lang/Long;->parseLong(Ljava/lang/String;)J"),
         // NexAlloy: The module gains constructor parameters in 12.48. Match its model instead.
         methodCall(
-            definingClass = { TimelineModuleModel().declaredClass!!.descriptor },
+            definingClass = { TimelineModuleChildren().declaredClass.descriptor },
             name = "<init>",
         ),
     ),
@@ -99,14 +92,30 @@ internal val TimelineEntryId = findMethodDirect {
     }
 }
 
-private object ContextualPostModel : Fingerprint(
+internal object ContextualPostModel : Fingerprint(
     definingClass = "Lcom/x/models/",
     name = "toString",
     strings = listOf("ContextualPost(canonicalPost=", ", tweetInterstitial=", ", mediaVisibilityResults="),
 )
 
+private fun DexKitBridge.guardedPostFields() = listOf(
+    ContextualPostModel().findFieldFromToString(", tweetInterstitial="),
+    ContextualPostModel().findFieldFromToString(", mediaVisibilityResults="),
+)
+
 internal val ContextualPostConstructors = findMethodListDirect {
-    ContextualPostModel().declaredClass!!.methods.filter { method ->
-        method.name == "<init>" && method.paramTypes.count { it.descriptor.startsWith(INTERSTITIAL) } == 2
-    }.also { check(it.size == 2) }
+    Fingerprint(
+        classFingerprint = ContextualPostModel,
+        name = "<init>",
+        filters = guardedPostFields().map { field ->
+            fieldAccess(opcode = Opcode.IPUT_OBJECT, reference = { field })
+        }
+    ).matchAll(2..2).map { it.method }.sortedBy { it.descriptor }
+}
+
+internal val ContextualPostGateIndices: DexKitBridge.() -> List<Int> = {
+    val fields = guardedPostFields()
+    ContextualPostConstructors().flatMap { constructor ->
+        fields.map(constructor::constructorParameterIndex).also { check(it.distinct().size == fields.size) }
+    }
 }

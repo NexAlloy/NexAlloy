@@ -16,8 +16,6 @@ import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch
 import app.morphe.extension.youtube.patches.NavigationBarPatch
 import app.morphe.extension.youtube.settings.preference.NavigationButtonsOrderPreference
 import app.morphe.extension.youtube.settings.preference.YouTubeGlassNavigationBarPreference
-import com.google.protobuf.ExtensionRegistryLite
-import com.google.protobuf.MessageLite
 import de.robv.android.xposed.XposedBridge
 import io.github.nexalloy.HookDsl
 import io.github.nexalloy.IScopedHookCallback
@@ -25,8 +23,7 @@ import io.github.nexalloy.callMethod
 import io.github.nexalloy.createProxy
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
-import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
-import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.parseWithRegistry
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
@@ -474,14 +471,13 @@ val NavigationBar = patch(
     }
 
     // Disable the A/B layout with navigation buttons without labels.
-    val parseFrom = ProtobufClassParseByteArrayWithRegistryFingerprint.method
-    val registry = GeneratedRegistryFingerprint.method.invoke(null)
+    val parse = parseWithRegistry()
     val itemDefault = ::pivotBarItemDefaultInstance.field.get(null)
     PivotBarRendererFingerprint.hookMethod {
         before {
             ClassicSubscriptionsLayoutPatch.convertIconOnlyPivotBarItem(it.args[0])?.let { bytes ->
                 // The endpoints are extensions, which are lost if parsed without the registry.
-                it.args[0] = parseFrom.invoke(null, itemDefault, bytes, registry)
+                it.args[0] = parse(itemDefault, bytes)
             }
         }
     }
@@ -522,15 +518,6 @@ val NavigationBar = patch(
     )
 
     // Some pages have their own toolbar, whose buttons are created with their renderer.
-    // NexAlloy: the extension receives module protos. Keep host extensions as unknown fields
-    // here; the host registry is applied when converting the result back below.
-    NavigationBarPatch::class.java.getDeclaredMethod(
-        "parseWithRegistry", MessageLite::class.java, ByteArray::class.java, ExtensionRegistryLite::class.java
-    ).hookMethod {
-        before {
-            it.result = (it.args[0] as MessageLite).parserForType.parseFrom(it.args[1] as ByteArray)
-        }
-    }
     val toolbarConstructor = ::toolbarButtonConstructor.constructor
     val countIdsIndex = toolbarConstructor.parameterTypes.indexOfFirst { it == List::class.java }
     check(countIdsIndex > 0)
@@ -541,7 +528,7 @@ val NavigationBar = patch(
             val moduleRenderer = ButtonRenderer.parseFrom(renderer.callMethod("toByteArray") as ByteArray)
             val updated = NavigationBarPatch.getToolbarButtonRenderer(moduleRenderer)
             if (updated !== moduleRenderer) {
-                it.args[rendererIndex] = parseFrom.invoke(null, renderer, updated.toByteArray(), registry)
+                it.args[rendererIndex] = parse(renderer, updated.toByteArray())
             }
             @Suppress("UNCHECKED_CAST")
             val countIds = it.args[countIdsIndex] as List<String>

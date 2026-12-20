@@ -11,8 +11,7 @@ import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.resourceMappings
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
-import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
-import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.parseWithRegistry
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.switchesDialogPreference
@@ -296,15 +295,14 @@ val HideShortsComponents = patch(
     val defaultInstance = responseType.declaredFields.single {
         java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == responseType
     }.apply { isAccessible = true }.get(null)
-    val parseResponse = ProtobufClassParseByteArrayWithRegistryFingerprint.method
-    val registry = GeneratedRegistryFingerprint.method.invoke(null)
+    val parse = parseWithRegistry()
     sequenceResponse.hookMethod {
         before {
             val original = it.args[0] ?: return@before
             val updated = ShortsFilter.filterSequenceResponseBytes {
                 original.callMethod("toByteArray") as ByteArray
             } ?: return@before
-            it.args[0] = parseResponse.invoke(null, defaultInstance, updated, registry)
+            it.args[0] = parse(defaultInstance, updated)
         }
     }
 
