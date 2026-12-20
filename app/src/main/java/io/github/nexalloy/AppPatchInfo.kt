@@ -21,9 +21,9 @@ class RecommendedVersions(val stable: String, val experimental: String? = null) 
 }
 
 // Latest non-experimental and experimental targets from each Morphe app's shared/Constants.kt.
-private val youtubeVersions = RecommendedVersions(stable = "21.35.448", experimental = "21.50.523")
-private val musicVersions = RecommendedVersions(stable = "9.35.54", experimental = "9.50.51")
-private val redditVersions = RecommendedVersions(stable = "2026.40.0", experimental = "2026.50.0")
+private val youtubeVersions = RecommendedVersions(stable = "21.35.448", experimental = "21.50.524")
+private val musicVersions = RecommendedVersions(stable = "9.35.54", experimental = "9.51.51")
+private val redditVersions = RecommendedVersions(stable = "2026.40.0", experimental = "2026.51.0")
 
 // Latest supported Piko NewX target.
 private val xVersions = RecommendedVersions(stable = "12.53.0-prod.01")

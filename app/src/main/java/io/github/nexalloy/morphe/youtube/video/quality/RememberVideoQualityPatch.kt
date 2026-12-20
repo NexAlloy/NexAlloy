@@ -17,8 +17,7 @@ import io.github.nexalloy.callMethod
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.shared.misc.downloads.FormatStreamProxy
 import io.github.nexalloy.morphe.shared.misc.downloads.formatStreamInterfacePatch
-import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
-import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.parseWithRegistry
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
@@ -127,8 +126,7 @@ val RememberVideoQuality = patch {
     // The first request of a video sends the initial video quality as the sticky resolution,
     // but the requests sent while the video plays have none, so the server can switch to another quality.
     // The quality is sent as if the user just selected it, in every request.
-    val parseFrom = ProtobufClassParseByteArrayWithRegistryFingerprint.method
-    val registry = GeneratedRegistryFingerprint.method.invoke(null)
+    val parse = parseWithRegistry()
     ClientAbrStateFingerprint.hookMethod {
         after {
             val state = it.result ?: return@after
@@ -136,7 +134,7 @@ val RememberVideoQuality = patch {
                 state.callMethod("toByteArray") as ByteArray
             ) ?: return@after
             val defaultInstance = state.javaClass.getMethod("getDefaultInstance").invoke(null)
-            it.result = parseFrom.invoke(null, defaultInstance, bytes, registry)
+            it.result = parse(defaultInstance, bytes)
         }
     }
 

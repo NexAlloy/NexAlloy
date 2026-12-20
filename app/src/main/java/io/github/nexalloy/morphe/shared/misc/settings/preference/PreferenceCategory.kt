@@ -20,7 +20,8 @@ open class PreferenceCategory(
     layout: String? = null,
     sorting: Sorting = Sorting.BY_TITLE,
     tag: Class<out PreferenceGroup> = TitledPreferenceCategory::class.java,
-    val preferences: Set<BasePreference>
+    val preferences: Set<BasePreference>,
+    val dependency: String? = null,
 ) : BasePreference(sorting.appendSortType(key), titleKey, null, icon, iconBold, layout, tag) {
     lateinit var children: List<Preference>
     lateinit var preferenceGroup: PreferenceGroup
@@ -33,6 +34,7 @@ open class PreferenceCategory(
 
     override fun onAttachedToHierarchy() {
         preferenceGroup.apply {
+            this@PreferenceCategory.dependency?.let { dependency = it }
             children.forEach { addPreference(it) }
             preferences.forEach { it.onAttachedToHierarchy() }
         }

@@ -45,6 +45,7 @@ internal val transcriptSearchPatch = patch(
     description = "Adds spoken word search to the video transcript panel and player menu.",
 ) {
     dependsOn(
+        captionsPatch,
         PlayerTypeHook,
         PlayerControlsOverlayVisibility,
         controlsOverlayHookPatch,
@@ -55,6 +56,7 @@ internal val transcriptSearchPatch = patch(
     PreferenceScreen.CAPTIONS.addPreferences(
         PreferenceScreenPreference(
             key = "morphe_captions_advanced",
+            dependency = CAPTIONS_ENABLED,
             sorting = Sorting.UNSORTED,
             preferences = setOf(
                 PreferenceCategory(

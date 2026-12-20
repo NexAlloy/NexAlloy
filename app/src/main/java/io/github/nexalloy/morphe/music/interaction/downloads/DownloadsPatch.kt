@@ -36,9 +36,8 @@ import io.github.nexalloy.morphe.shared.misc.downloads.formatStreamInterfacePatc
 import io.github.nexalloy.morphe.shared.misc.downloads.offlineCommandDefaultInstance
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.litho.relayout.lithoRelayoutPatch
-import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
 import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayFingerprint
-import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
+import io.github.nexalloy.morphe.shared.misc.proto.parseWithRegistry
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -91,7 +90,7 @@ internal val downloadsPatch = patch(
 
     // The module and host use separate protobuf implementations.
     DownloadsPatch.setMessageSerializer { it.callMethod("toByteArray") as ByteArray }
-    val parse = protoParser()
+    val parse = parseWithRegistry()
     val commandDefault = ::offlineCommandDefaultInstance.field.get(null)!!
     val parseCommand: (ByteArray) -> Any = { bytes -> parse(commandDefault, bytes) }
 
@@ -316,13 +315,7 @@ private fun PatchExecutor.addExportMenuItems() {
 }
 
 internal fun PatchExecutor.offlineCommandParser(): (ByteArray) -> Any {
-    val parse = protoParser()
+    val parse = parseWithRegistry()
     val commandDefault = ::offlineCommandDefaultInstance.field.get(null)!!
     return { bytes -> parse(commandDefault, bytes) }
-}
-
-private fun PatchExecutor.protoParser(): (Any, ByteArray) -> Any {
-    val parseFrom = ProtobufClassParseByteArrayWithRegistryFingerprint.method
-    val registry = GeneratedRegistryFingerprint.method.invoke(null)
-    return { defaultInstance, bytes -> parseFrom.invoke(null, defaultInstance, bytes, registry)!! }
 }

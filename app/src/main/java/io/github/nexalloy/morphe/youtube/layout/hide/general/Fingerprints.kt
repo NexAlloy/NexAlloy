@@ -495,19 +495,6 @@ internal object ShowControlsOnRelatedPanelDragFingerprint : Fingerprint(
     )
 )
 
-internal object EntityMutationPayloadFingerprint : Fingerprint(
-    returnType = "[B",
-    filters = listOf(string("There can be only one field in EntityMutationPayload"))
-)
-
-val entityMutationBytesMethod = findMethodDirect {
-    val method = EntityMutationPayloadFingerprint()
-    method.instructions.mapNotNull { it.methodRef }.distinct().single {
-        it.declaredClass!!.descriptor == method.paramTypes.single().descriptor &&
-            it.returnType!!.descriptor == "[B" && it.paramTypes.isEmpty()
-    }
-}
-
 internal object MenuItemListBuilderFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "L",

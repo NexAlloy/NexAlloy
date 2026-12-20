@@ -25,6 +25,7 @@ open class PreferenceScreenPreference(
     // or adding new attributes to the attrs.xml file.
     // Since the key value is not currently used by the extensions,
     // for now it's much simpler to modify the key to include the sort parameter.
+    val dependency: String? = null,
 ) : BasePreference(sorting.appendSortType(key), titleKey, summaryKey, icon, iconBold, layout, tag) {
 
     lateinit var children: List<Preference>
@@ -40,6 +41,7 @@ open class PreferenceScreenPreference(
 
     override fun onAttachedToHierarchy() {
         preferenceScreen.apply {
+            this@PreferenceScreenPreference.dependency?.let { dependency = it }
             children.forEach { addPreference(it) }
             preferences.forEach { it.onAttachedToHierarchy() }
         }

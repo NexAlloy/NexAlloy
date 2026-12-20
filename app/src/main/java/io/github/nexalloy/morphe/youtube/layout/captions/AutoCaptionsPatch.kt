@@ -22,6 +22,7 @@ val AutoCaptions = patch(
     description = "Adds an option to disable captions from being automatically enabled.",
 ) {
     dependsOn(
+        captionsPatch,
         VersionCheck,
         PlayerTypeHook,
         startVideoInformerPatch,
@@ -31,6 +32,7 @@ val AutoCaptions = patch(
     PreferenceScreen.CAPTIONS.addPreferences(
         PreferenceCategory(
             key = "morphe_caption_visibility_group",
+            dependency = CAPTIONS_ENABLED,
             sorting = Sorting.UNSORTED,
             preferences = setOf(
                 ListPreference("morphe_auto_captions_style", tag = CaptionVisibilityPreference::class.java),
