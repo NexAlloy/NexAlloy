@@ -10,6 +10,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.protobuf)
 }
 
@@ -176,12 +177,13 @@ dependencies {
     testRuntimeOnly(files(pikoClasses))
 //    implementation(libs.dexkit)
 
-    // DexKit fork with instruction operand introspection
-    // https://github.com/NexAlloy/DexKit/commit/00971b192003fade91996fd8b0fd5a26effbf0c8
+    // DexKit fork with instruction operand introspection and register flow analysis
+    // https://github.com/NexAlloy/DexKit/commit/3677f57ab2b5b88f64c1860b2a19e60ff707ef33
     implementation(":dexkit-android@aar")
     implementation("com.google.flatbuffers:flatbuffers-java:23.5.26") // dexkit dependency
     implementation(libs.annotation)
     implementation(libs.gson)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.fuel)
     implementation(platform(libs.okhttp.bom))
@@ -199,6 +201,7 @@ dependencies {
     implementation(libs.libxposed.service)
 //    implementation(project(":extensions"))
     compileOnly(project(":stub"))
+    testRuntimeOnly(project(":stub")) // File facades can expose host types alongside fingerprint getters.
     compileOnly(libs.appcompat)
     implementation(libs.androidx.javascriptengine)
     implementation(libs.protobuf.javalite)

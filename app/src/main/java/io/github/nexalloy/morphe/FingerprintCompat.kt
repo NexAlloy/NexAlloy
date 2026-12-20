@@ -989,7 +989,7 @@ open class Fingerprint private constructor(
             } else {
                 // DexKit has checked the filters. Only materialize operands on demand.
                 Match(method, lazy {
-                    checkNotNull(capture(method)) { "Cannot capture matches for ${method.descriptor}" }
+                    capture(method) ?: error("Cannot capture matches for ${method.descriptor}")
                 })
             }
         }
