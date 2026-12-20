@@ -189,6 +189,8 @@ internal val downloadsPatch = patch(
 
     // The media quality setting offers only the qualities the app lists for the device.
     // Replace the entries after the app builds them so every quality is offered in-app.
+    val peer = ::musicOfflineSettingsPeer.method
+    val qualityPreference = ::musicDownloadQualityPreference.field
     val qualityEntriesMethod = ::musicDownloadQualityEntriesMethod.method
     val qualityEntryValuesField = ::musicDownloadQualityEntryValuesField.field
     val qualityLabelMethod = MusicFormatTypeLabelFingerprint.method
@@ -197,13 +199,10 @@ internal val downloadsPatch = patch(
         if (!outer.hasThrowable() &&
             SharedYouTubeSettings.DOWNLOAD_MODE.get() == DownloadMode.IN_APP
         ) {
-            val preference = outer.getObjectExtra("offlineQualityPreference") ?: return@ScopedHook
-            val enumConstants = qualityLabelMethod.parameterTypes.first().enumConstants
-            if (enumConstants.isNullOrEmpty()) return@ScopedHook
-
-            val formatTypes = DownloadsPatch.getDownloadQualityFormatTypes(
-                listOf(enumConstants.first())
-            ) as List<*>
+            val original = outer.getObjectExtra("offlineQualityFormats") as? List<*> ?: return@ScopedHook
+            val preference = qualityPreference.get(peer.invoke(outer.thisObject)) ?: return@ScopedHook
+            val formatTypes = DownloadsPatch.getDownloadQualityFormatTypes(original)
+            if (formatTypes === original) return@ScopedHook
             val entries = Array<CharSequence>(formatTypes.size) { index ->
                 val formatType = formatTypes[index]
                 when ((formatType as? Enum<*>)?.name) {
@@ -223,15 +222,13 @@ internal val downloadsPatch = patch(
             qualityEntryValuesField.set(preference, entryValues)
         }
     }
-    qualityScope.hookInnerMethod(
-        qualityEntriesMethod,
-        before = {
-            if (outerParam.getObjectExtra("offlineQualityPreference") == null) {
-                outerParam.setObjectExtra("offlineQualityPreference", it.thisObject)
-            }
-        },
-        after = {}
-    )
+    // The host calls the label mapper once per element of its selected video list.
+    qualityScope.hookInnerMethod(qualityLabelMethod, before = {
+        @Suppress("UNCHECKED_CAST")
+        val formats = outerParam.getObjectExtra("offlineQualityFormats") as? MutableList<Any>
+            ?: mutableListOf<Any>().also { outerParam.setObjectExtra("offlineQualityFormats", it) }
+        formats.add(it.args[0])
+    }, after = {})
     MusicDownloadQualitySettingFingerprint.hookMethod(qualityScope)
 
     // Log the download qualities that are not available, and optionally save 1440p and 2160p

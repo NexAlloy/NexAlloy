@@ -270,7 +270,7 @@ private fun PatchExecutor.addSeekbarScrubber() {
         after {
             val proxy = it.thisObject.createProxy { handler ->
                 object : SeekbarScrubber {
-                    private fun scrubState(): Any = model.get(controller.get(checkNotNull(handler.get())))!!
+                    private fun scrubState(): Any = model.get(controller.get(handler.get()))!!
                     override fun patch_startScrub(): Int {
                         val state = scrubState()
                         val bar = timeBar.get(state)

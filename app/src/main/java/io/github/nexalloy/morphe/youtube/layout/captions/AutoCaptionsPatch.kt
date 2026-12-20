@@ -57,10 +57,9 @@ val AutoCaptions = patch(
     }
     installViewerCaptionCommands(playerScope)
 
-    val reason = ::captionSelectionReasonField.field
     val forced = ::forcedCaptionTrackField.field
     val owners = ::forcedCaptionOwnerFields.fieldList
-    SubtitleManagerFingerprint.hookMethod {
+    SubtitleManagerForcedTrackFingerprint.hookMethod {
         before {
             val owner = owners.fold(it.thisObject) { value, field -> value?.let(field::get) }
             if (owner != null) {
@@ -82,6 +81,7 @@ val AutoCaptions = patch(
         }
     }
 
+    val reason = ::captionSelectionReasonField.field
     SubtitleManagerFingerprint.hookMethod(scopedHook(::subtitleTrackIsDisableOptionMethod.method) {
         after {
             if (it.hasThrowable() || outerParam.getObjectExtra("autoCaptionsHandled") == true) return@after

@@ -9,7 +9,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.accessFlags
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findFieldListDirect
@@ -17,6 +16,8 @@ import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.opcodeEnum
+import io.github.nexalloy.morphe.receiverFields
 import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.string
@@ -26,19 +27,16 @@ import io.github.nexalloy.morphe.youtube.video.information.PlayerInitFingerprint
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
-import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.MethodData
 
 private object SubtitleManagerFingerprintClassFingerprint : Fingerprint(
+    isStatic = true,
     returnType = "Z",
     parameters = listOf("L", "Landroid/view/accessibility/CaptioningManager;"),
     filters = listOf(
         fieldAccess("Ljava/util/concurrent/TimeUnit;->SECONDS:Ljava/util/concurrent/TimeUnit;"),
         methodCall("Landroid/view/accessibility/CaptioningManager;->isEnabled()Z"),
-    ),
-    custom = {
-        accessFlags(AccessFlags.STATIC)
-    }
+    )
 )
 
 internal object SubtitleManagerFingerprint : Fingerprint(
@@ -47,6 +45,8 @@ internal object SubtitleManagerFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L"),
     filters = listOf(
+        // Reason of the track selection: 2 when the caption tracks of a video are loaded
+        // and YouTube selects the track itself, other values for the selections of the user.
         fieldAccess(opcode = Opcode.IGET, type = "I", location = MatchFirst()),
         string(""),
         methodCall(
@@ -62,6 +62,10 @@ val subtitleTrackIsDisableOptionMethod = findMethodDirect {
     SubtitleManagerFingerprint.instructionMatches[2].instruction.methodRef!!
 }
 
+/**
+ * Same method as [SubtitleManagerFingerprint]. If no track is selected, the track that the audio track
+ * of the video marks as forced is shown anyway: `if (audioTrack.hasForcedTrack && audioTrack.forcedTrackIndex >= 0)`.
+ */
 internal object SubtitleManagerForcedTrackFingerprint : Fingerprint(
     classFingerprint = SubtitleManagerFingerprintClassFingerprint,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -74,28 +78,18 @@ internal object SubtitleManagerForcedTrackFingerprint : Fingerprint(
         opcode(Opcode.IF_LTZ, location = MatchAfterImmediately())
     )
 )
+
 val captionSelectionReasonField = findFieldDirect {
     SubtitleManagerFingerprint.instructionMatches[0].instruction.fieldRef!!
 }
+
 val forcedCaptionTrackField = findFieldDirect {
     SubtitleManagerForcedTrackFingerprint.instructionMatches[0].instruction.fieldRef!!
 }
+
 val forcedCaptionOwnerFields = findFieldListDirect {
     val match = SubtitleManagerForcedTrackFingerprint.match()
-    val forced = match.instructionMatches[0]
-    var receiver = forced.instruction.registers[1]
-    val thisRegister = SubtitleManagerFingerprint.instructionMatches[0].instruction.registers[1] - 1
-    val fields = mutableListOf<FieldData>()
-    var before = forced.index
-    while (receiver != thisRegister) {
-        val producer = match.method.instructions.take(before).last {
-            it.opcode == Opcode.IGET_OBJECT.ordinal && it.registers[0] == receiver
-        }
-        fields += producer.fieldRef!!
-        receiver = producer.registers[1]
-        before = producer.index
-    }
-    fields.reversed()
+    match.method.receiverFields(match.instructionMatches.first().instruction)
 }
 
 /** Name of the captions overlay. */
@@ -120,7 +114,8 @@ private object PlayerOverlayVisibilityFingerprint : Fingerprint(
         methodCall(
             opcode = Opcode.INVOKE_DIRECT,
             definingClass = { PlayerOverlayStateToStringFingerprint().declaredClass!!.descriptor },
-            name = "<init>"
+            name = "<init>",
+            parameters = listOf("L", "Z", "Z", "Z")
         ),
         methodCall(
             opcode = Opcode.INVOKE_INTERFACE,
@@ -137,28 +132,30 @@ internal val overlayStateGates = findMethodListDirect {
     PlayerOverlayVisibilityFingerprint.matchAll().map { it.method }
 }
 
-// Field order is pinned by PlayerOverlayStateToStringFingerprint. The constructor stores
-// the layout enum, VR, inline and PiP arguments directly into the new state.
+// Every overlay layout must pass the same state type. Follow the constructor arguments to
+// their respective fields even when the constructor uses locals or moves.
 private fun overlayStateField(argument: Int, opcode: Opcode) = findFieldDirect {
-    val constructor = PlayerOverlayVisibilityFingerprint.matchAll().first()
-        .instructionMatches.first().instruction.methodRef!!
-    check(constructor.parameters.drop(1) == listOf("Z", "Z", "Z"))
+    val constructor = PlayerOverlayVisibilityFingerprint.matchAll()
+        .map { it.instructionMatches.first().instruction.methodRef!! }.distinct().single()
+    check(constructor.paramTypes.first().superClass?.descriptor == "Ljava/lang/Enum;")
+    val flow = constructor.registerFlow
     constructor.instructions.single {
-        it.opcode == opcode.opCode && it.registers[0] == it.registers[1] + argument
+        it.opcodeEnum == opcode && flow.isReceiverAt(it, it.register(1)) &&
+            flow.parameterIndexAt(it, it.register(0)) == argument
     }.fieldRef!!
 }
 
 @get:RequireAppVersion("20.29.000")
-internal val overlayLayout = overlayStateField(1, Opcode.IPUT_OBJECT)
+internal val overlayLayout = overlayStateField(0, Opcode.IPUT_OBJECT)
 
 @get:RequireAppVersion("20.29.000")
-internal val overlayVrActive = overlayStateField(2, Opcode.IPUT_BOOLEAN)
+internal val overlayVrActive = overlayStateField(1, Opcode.IPUT_BOOLEAN)
 
 @get:RequireAppVersion("20.29.000")
-internal val overlayInlineActive = overlayStateField(3, Opcode.IPUT_BOOLEAN)
+internal val overlayInlineActive = overlayStateField(2, Opcode.IPUT_BOOLEAN)
 
 @get:RequireAppVersion("20.29.000")
-internal val overlayPipActive = overlayStateField(4, Opcode.IPUT_BOOLEAN)
+internal val overlayPipActive = overlayStateField(3, Opcode.IPUT_BOOLEAN)
 
 /** Asks an overlay if it is shown for the player type, which can be picture-in-picture. */
 @RequireAppVersion(maxVersion = "21.41.000")

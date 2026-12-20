@@ -1,3 +1,13 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches
+ *
+ * Original hard forked code:
+ * https://github.com/ReVanced/revanced-patches/commit/724e6d61b2ecd868c1a9a37d465a688e83a74799
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to Morphe contributions.
+ */
+
 package io.github.nexalloy.morphe.youtube.video.quality
 
 import `j$`.util.Optional
@@ -292,22 +302,20 @@ val RememberVideoQuality = patch {
             }
         }
 
-        // The inner call is reached only after the media source's live-stream time checks.
+        // The preparation call can still return through a live-stream guard in 21.50+.
+        // Use the actual video track discard, with the original playback time before Math.max.
         val sourceManager = (if (is_21_46_or_greater) ::obfuscatedSourceManagerField else ::mediaSourceBufferManagerField).field
-        val sourceDiscard = if (is_21_46_or_greater) ObfuscatedSourceDiscardFingerprint.method
-            else MediaPushMediaSourceDiscardBufferFingerprint.method
-        // The playback time is the only long argument. 21.50+ adds a parameter before it.
-        val timeIndex = sourceDiscard.parameterTypes.indexOfFirst { it == Long::class.javaPrimitiveType }
-        check(timeIndex >= 0)
-        sourceDiscard.hookMethod(scopedHook((if (is_21_46_or_greater) ::obfuscatedSourcePrepareDiscardMethod else ::mediaSourcePrepareDiscardMethod).method) {
-            after {
-                if (innerDepth == 0 && !it.hasThrowable() && it.thisObject === outerParam.thisObject &&
-                    RememberVideoQualityPatch.shouldClearPlayedVideoSegment()) {
-                    val manager = sourceManager.get(outerParam.thisObject)
-                    val media = getMedia.invoke(manager, videoTrack)!!
-                    if (discardBeforeSegment(media, outerParam.args[timeIndex] as Long)) {
-                        RememberVideoQualityPatch.onPlayedVideoSegmentCleared()
-                    }
+        val sourceDiscard = (if (is_21_46_or_greater) ::ObfuscatedSourceDiscardFingerprint
+            else ::MediaPushMediaSourceDiscardBufferFingerprint).method
+        val parameters = sourceDiscard.parameterTypes
+        val timeIndex = parameters.indices.first { parameters[it] == Long::class.javaPrimitiveType }
+        sourceDiscard.hookMethod(scopedHook(discardBefore) {
+            before {
+                if (innerDepth != 0 || !RememberVideoQualityPatch.shouldClearPlayedVideoSegment()) return@before
+                val manager = sourceManager.get(outerParam.thisObject)
+                if (it.thisObject !== getMedia.invoke(manager, videoTrack)) return@before
+                if (discardBeforeSegment(it.thisObject, outerParam.args[timeIndex] as Long)) {
+                    RememberVideoQualityPatch.onPlayedVideoSegmentCleared()
                 }
             }
         })
