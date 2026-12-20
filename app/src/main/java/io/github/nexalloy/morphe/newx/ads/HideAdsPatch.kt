@@ -16,5 +16,5 @@ internal val RemoveAds: Patch = patch(
     name = "NewX: Remove ads",
     description = "Filters promoted posts and modules from NewX timelines.",
 ) {
-    dependsOn(FilterTimelineEntries)
+    dependsOn(TimelineAdModelAdapter, FilterTimelineEntries)
 }
