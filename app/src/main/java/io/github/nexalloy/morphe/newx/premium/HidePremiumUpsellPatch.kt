@@ -13,6 +13,7 @@ import io.github.nexalloy.morphe.twitter.featureFlag.featureFlagPatch.featureFla
 import io.github.nexalloy.morphe.twitter.timeline.tweetInfoHook.AvailablePostUpsellHook
 import io.github.nexalloy.morphe.twitter.timeline.tweetInfoHook.removePremiumUpsellPredicate
 import io.github.nexalloy.patch
+import org.luckypray.dexkit.util.DexSignUtil.getTypeSign
 
 internal const val HIDE_PREMIUM_UPSELL = "newx.content.hide_premium_upsell"
 
@@ -54,7 +55,8 @@ internal val RemovePremiumUpsell = patch(
     runStep { dependsOn(AvailablePostUpsellHook) }
     runStep {
         val target = HomeNavUpsell.method
-        val state = checkNotNull(homeNavUpsellStateIndex(target.parameterTypes.map { it.name }))
+        val state = homeNavStateParameterIndex(target.parameterTypes.map(::getTypeSign))
+            ?: error("NewX home-nav upsell composable lost its state parameter")
         target.hookMethod {
             before {
                 if (isHideEnabled()) it.args[state] = null

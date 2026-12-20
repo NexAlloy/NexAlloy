@@ -12,7 +12,6 @@ import app.morphe.extension.newx.misc.DrawerCatalog
 import app.morphe.extension.newx.misc.DrawerItemFilter
 import app.morphe.extension.newx.settings.PikoSettingsIcon
 import io.github.nexalloy.morphe.newx.settings.DrawerFooterRow
-import io.github.nexalloy.morphe.newx.settings.DrawerMenuRow
 import io.github.nexalloy.morphe.newx.settings.newXToggle
 import io.github.nexalloy.patch
 

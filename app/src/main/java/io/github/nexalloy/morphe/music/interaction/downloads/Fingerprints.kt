@@ -13,6 +13,7 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
+import io.github.nexalloy.morphe.Match
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.checkCast
@@ -30,6 +31,7 @@ import io.github.nexalloy.morphe.shared.misc.downloads.offlineSaveMethods
 import io.github.nexalloy.morphe.shared.misc.proto.defaultInstance
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.interaction.downloads.UpdateOfflineVideoPolicyFingerprint
+import org.luckypray.dexkit.result.InstructionData
 
 internal object MusicOfflineVideoEndpointFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -163,7 +165,20 @@ internal object MusicDownloadQualitySettingFingerprint : Fingerprint(
         fieldAccess(opcode = Opcode.SGET_OBJECT, type = "Ljava/util/List;"),
         // Qualities without 720p.
         fieldAccess(opcode = Opcode.SGET_OBJECT, location = MatchAfterWithin(5)),
-        methodCall(smali = "Ljava/util/List;->size()I", location = MatchAfterImmediately())
+        methodCall(smali = "Ljava/util/List;->size()I", location = MatchAfterImmediately()),
+        // NexAlloy: Follow the video labels to the preference updated by the host.
+        methodCall(reference = { MusicFormatTypeLabelFingerprint() }),
+        methodCall(
+            definingClass = "Landroidx/preference/ListPreference;",
+            parameters = listOf("[Ljava/lang/CharSequence;"),
+            returnType = "V"
+        ),
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = "Landroidx/preference/ListPreference;",
+            type = "[Ljava/lang/CharSequence;",
+            location = MatchAfterImmediately()
+        )
     )
 )
 
@@ -644,23 +659,28 @@ internal val musicOfflineStateDefaultInstance = findFieldDirect {
     defaultInstance(musicUpdateOfflineVideoPolicyMethods().first().paramTypes[2])
 }
 
+// Video and audio share the setter. Follow the receiver of the call after the video labels.
+private fun Match.downloadQualityPreferenceRead(): InstructionData {
+    val setter = instructionMatches[4].instruction
+    return method.registerFlow.sourceAt(setter, setter.register(0))!!
+}
+
+internal val musicOfflineSettingsPeer = findMethodDirect {
+    val match = MusicDownloadQualitySettingFingerprint.match()
+    val preference = match.downloadQualityPreferenceRead()
+    match.method.registerFlow.producerAt(preference, preference.register(1))?.methodRef!!
+}
+
+internal val musicDownloadQualityPreference = findFieldDirect {
+    MusicDownloadQualitySettingFingerprint.match().downloadQualityPreferenceRead().fieldRef!!
+}
+
 internal val musicDownloadQualityEntriesMethod = findMethodDirect {
-    MusicDownloadQualitySettingFingerprint.match().method.instructions.first { instruction ->
-        instruction.methodRef?.let { method ->
-            method.declaredClass?.descriptor == "Landroidx/preference/ListPreference;" &&
-                    method.paramTypes.singleOrNull()?.descriptor == "[Ljava/lang/CharSequence;" &&
-                    method.returnType?.descriptor == "V"
-        } == true
-    }.methodRef!!
+    MusicDownloadQualitySettingFingerprint.instructionMatches[4].instruction.methodRef!!
 }
 
 internal val musicDownloadQualityEntryValuesField = findFieldDirect {
-    MusicDownloadQualitySettingFingerprint.match().method.instructions.first { instruction ->
-        instruction.fieldRef?.let { field ->
-            field.declaredClass.descriptor == "Landroidx/preference/ListPreference;" &&
-                    field.type.descriptor == "[Ljava/lang/CharSequence;"
-        } == true
-    }.fieldRef!!
+    MusicDownloadQualitySettingFingerprint.instructionMatches.last().instruction.fieldRef!!
 }
 
 internal val musicStreamingDataFormatStreamsField = findFieldDirect {

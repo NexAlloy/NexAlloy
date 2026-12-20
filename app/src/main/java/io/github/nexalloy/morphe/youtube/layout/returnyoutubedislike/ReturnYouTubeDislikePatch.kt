@@ -1,9 +1,11 @@
 package io.github.nexalloy.morphe.youtube.layout.returnyoutubedislike
 
 import app.morphe.extension.youtube.patches.ReturnYouTubeDislikePatch
+import app.morphe.extension.youtube.patches.ReturnYouTubeDislikeVideoDetailsPatch
 import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.hookLikeDislikeButtons
 import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.hookVoteRequests
 import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.returnYouTubeDislikePreferences
+import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
@@ -16,6 +18,9 @@ import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPat
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
+import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
+import io.github.nexalloy.morphe.youtube.misc.proto.entityPayloadHookPatch
+import io.github.nexalloy.morphe.youtube.misc.proto.hookEntityPayload
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
 import io.github.nexalloy.morphe.youtube.video.videoid.VideoId
@@ -34,7 +39,11 @@ val returnYouTubeDislikePatch = patch(
         VideoId,
         VideoInformationPatch,
         PlayerTypeHook,
+        // Finds the feed video cards for the like counts on their thumbnails.
         feedVideoCardsHookPatch,
+        elementProtoParserHookPatch,
+        entityPayloadHookPatch,
+        // Finds the like and dislike buttons drawn by RenderNext.
         renderNextHookPatch,
         VersionCheck,
         restoreOldVideoActionBarPatch
@@ -57,11 +66,8 @@ val returnYouTubeDislikePatch = patch(
 
     // endregion
 
-    // region Hook like/dislike/remove like button clicks to send votes to the API.
-
+    // Send the votes of the like, dislike and remove like button clicks to the API.
     hookVoteRequests(ReturnYouTubeDislikePatch::sendVote)
-
-    // endregion
 
     hookLithoSpannableString(ReturnYouTubeDislikePatch::onLithoTextLoaded)
 
@@ -74,4 +80,11 @@ val returnYouTubeDislikePatch = patch(
     if (is_21_23_or_greater) {
         hookRenderNextLayout(ReturnYouTubeDislikePatch::onRenderNextLayout)
     }
+
+    // Adds the dislikes to the like count entities of the like and dislike buttons of the player,
+    // when Force RenderNext draws them with RenderNext.
+    hookEntityPayload(ReturnYouTubeDislikePatch::addDislikesToLikeCount)
+
+    // Adds a dislikes row to the 'Video details' section of the description.
+    hookElement(ReturnYouTubeDislikeVideoDetailsPatch::addDislikesRow)
 }

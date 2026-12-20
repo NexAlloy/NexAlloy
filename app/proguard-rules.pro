@@ -14,6 +14,17 @@
 #}
 
 -keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+
+# Gson constructs both types reflectively and uses their field names as JSON keys.
+-keep class app.morphe.extension.shared.spoof.js.nsigsolver.runtime.SolverOutput {
+    <init>();
+    <fields>;
+}
+-keep class app.morphe.extension.shared.spoof.js.nsigsolver.runtime.ResponseData {
+    <init>();
+    <fields>;
+}
+
 -keepnames class * extends io.github.nexalloy.morphe.Fingerprint
 -keepclassmembers class **.* {
     public <init>(android.content.Context, android.util.AttributeSet);

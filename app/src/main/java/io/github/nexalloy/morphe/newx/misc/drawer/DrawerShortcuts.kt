@@ -43,19 +43,19 @@ internal fun registerDrawerShortcuts(context: Context) {
 }
 
 internal fun PatchExecutor.drawerShortcutRows(): List<Triple<() -> String?, Int, () -> Unit>> {
-    val tabCallback = ::LandingTabCallback.field
-    val enumType = ::LandingTabEnum.field.declaringClass
+    val navigation = ::drawerTabNavigation.result
+    val tabCallback = navigation.tabChangeFunctionField.toField()
+    val enumType = navigation.communities.toField().declaringClass
     val invoke = tabCallback.type.getMethod("invoke", Any::class.java)
-    val dispatcher = ::DrawerEventDispatcher.field
-    val close = ::CloseDrawerEvent.field.get(null)
-    val send = ::SendDrawerEvent.method
+    val dispatcher = navigation.closerField.toField()
+    val close = navigation.closerArgField.toField().get(null)
+    val send = navigation.closerMethod.toMethod()
     val landing = AtomicReference<Any>()
-    ::LandingConstructor.constructor.hookMethod {
+    navigation.componentConstructor.toConstructor().hookMethod {
         after { if (it.throwable == null) landing.set(it.thisObject) }
     }
-    val tabs = checkNotNull(enumType.enumConstants).associateBy { (it as Enum<*>).name }
     return shortcuts.map { shortcut ->
-        val tab = tabs.getValue(shortcut.tab)
+        val tab = enumType.getField(shortcut.tab).get(null)
         val icon = appContext.resources.getIdentifier(shortcut.icon, "drawable", appContext.packageName)
         val click: () -> Unit = {
             landing.get()?.let { component ->

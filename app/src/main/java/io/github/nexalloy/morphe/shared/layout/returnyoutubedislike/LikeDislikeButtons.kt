@@ -1,3 +1,10 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches/pull/3075
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
+ */
+
 package io.github.nexalloy.morphe.shared.layout.returnyoutubedislike
 
 import android.view.ViewGroup
@@ -10,7 +17,6 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCateg
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.screenInfoPreferenceCategory
-import io.github.nexalloy.scopedHook
 
 /**
  * Draws the like and dislike counts over the action bar buttons, which YouTube and YouTube Music
@@ -42,21 +48,16 @@ internal fun PatchExecutor.hookLikeDislikeButtons(
 internal fun PatchExecutor.hookVoteRequests(sendVote: (String, String) -> Unit) {
     val endpointField = ::endpointServiceNameField.field
     val videoIdField = ::voteVideoIdField.field
-    val targetField = ::votePayloadTargetField.field
-    val presenceField = ::votePayloadPresenceField.field
-    LikeEndpointParserFingerprint.hookMethod(scopedHook(::votePayloadUnpackMethod.method) {
+    val targetField = ::voteTargetField.field
+
+    LikeEndpointParserFingerprint.hookMethod {
         after {
             if (it.hasThrowable()) return@after
-            val payload = it.result ?: return@after
-            if (targetField.declaringClass.isInstance(payload) && presenceField.getInt(payload) and 2 != 0) {
-                val target = targetField.get(payload) ?: return@after
-                sendVote(
-                    endpointField.get(outerParam.thisObject) as String,
-                    videoIdField.get(target) as String
-                )
-            }
+            // NexAlloy: Each request has a fresh parser. Skipping the target assignment leaves it null.
+            val target = targetField.get(it.thisObject) ?: return@after
+            sendVote(endpointField.get(it.thisObject) as String, videoIdField.get(target) as String)
         }
-    })
+    }
 }
 
 /**

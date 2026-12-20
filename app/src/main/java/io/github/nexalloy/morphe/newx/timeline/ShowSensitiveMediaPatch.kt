@@ -16,10 +16,11 @@ internal val ShowSensitiveMedia = patch(
     name = "NewX: Show sensitive media",
     description = "Shows sensitive and age-restricted media without confirmation in NewX.",
 ) {
-    for (target in ::ContextualPostConstructors.dexMethodList.map { it.toConstructor() }) {
-        val gates = target.parameterTypes.indices.filter {
-            target.parameterTypes[it].name.startsWith("com.x.models.interstitial.")
-        }
+    val constructors = ::ContextualPostConstructors.dexMethodList
+    val gatesByConstructor = ::ContextualPostGateIndices.result.chunked(2)
+    check(constructors.size == gatesByConstructor.size)
+    for ((constructor, gates) in constructors.zip(gatesByConstructor)) {
+        val target = constructor.toConstructor()
         target.hookMethod {
             before {
                 if (SettingsRegistry.getBooleanOrDefault(SHOW_SENSITIVE_MEDIA, true)) {
