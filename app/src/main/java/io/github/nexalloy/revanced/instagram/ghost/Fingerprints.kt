@@ -123,13 +123,13 @@ val threadSeenMarkerGetterFingerprint = findMethodDirect {
     }.filterNot { Modifier.isAbstract(it.modifiers) || Modifier.isStatic(it.modifiers) }.single()
 }
 
+// 460 makes it static and passes the badge cache as the first parameter.
 val dmBadgeRecomputeFingerprint = findMethodDirect {
     findMethod {
         matcher {
             usingEqStrings("user_session_init", "event_chat_invite_acknowledged")
-            paramTypes("java.lang.String", "boolean")
         }
-    }.filterNot { it.isStringPool() }.single()
+    }.filter { it.paramTypeNames.takeLast(2) == listOf("java.lang.String", "boolean") }.single()
 }
 
 val badgeDotFinalizerFingerprint = findMethodDirect {
@@ -236,7 +236,7 @@ val replayParseFromJsonFingerprintList = findMethodListDirect {
         matcher {
             usingStrings("seen_count", "tap_models")
         }
-    }
+    }.filterNot { it.isStringPool() }
 }
 
 val replaySyncFingerprint = findMethodDirect {

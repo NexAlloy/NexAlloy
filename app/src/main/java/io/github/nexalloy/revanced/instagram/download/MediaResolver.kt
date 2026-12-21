@@ -427,7 +427,7 @@ internal object MediaResolver {
     private fun invokeGetter(getter: Method, media: Any): Any? = runCatching {
         when {
             Modifier.isStatic(getter.modifiers) -> getter.invoke(null, media)
-            getter.declaringClass.isInstance(media) -> getter.invoke(media)
+            getter.declaringClass.isInstance(media) -> getter.pando(media, "image_versions2")
             else -> null
         }
     }.getOrNull()

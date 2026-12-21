@@ -91,6 +91,7 @@ val isVideoMethods = findMethodListDirect {
     }.distinctBy { it.descriptor }
 }
 
+// 460 inlines the static getter, so read the field by its hash like the other media fields.
 val mediaImageInfoGetterMethods = findMethodListDirect {
     val media = mediaClass()
     val static = findMethod {
@@ -107,6 +108,7 @@ val mediaImageInfoGetterMethods = findMethodListDirect {
         }
     }
     alwaysMatches() + (static + instance).distinctBy { it.descriptor }
+        .ifEmpty { listOf(pandoGetter(media, "image_versions2", IMAGE_INFO_CLASS)) }
 }
 
 val mediaScreenImageMethods = findMethodListDirect {

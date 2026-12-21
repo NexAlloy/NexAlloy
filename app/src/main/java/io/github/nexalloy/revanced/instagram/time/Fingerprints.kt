@@ -59,7 +59,7 @@ private fun DexKitBridge.relativeTimeFormatter(): ClassData = findMethod {
     }
 }.single { m ->
     Modifier.isStatic(m.modifiers) && m.paramTypeNames.first() == "android.content.res.Resources" &&
-        m.paramTypeNames[2] == m.declaredClassName && m.paramTypeNames.drop(4) == listOf("double", "double", "boolean", "boolean", "boolean", "boolean")
+        m.declaredClassName in m.paramTypeNames && m.paramTypeNames.drop(4) == listOf("double", "double", "boolean", "boolean", "boolean", "boolean")
 }.declaredClass!!
 
 val relativeTimeFormatterMethodsFingerprint = findMethodListDirect {
