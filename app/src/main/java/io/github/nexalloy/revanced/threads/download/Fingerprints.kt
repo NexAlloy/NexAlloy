@@ -142,21 +142,27 @@ val versionHeightFingerprint = findMethodDirect { pandoGetter(PANDO_VIDEO_VERSIO
 
 // The media viewer top bar composable. 456 stripped its trace string and merged its lambdas, so the parameter shape is
 // the anchor: (composer, modifier, 4 x Function0, 2 x Function1, Function3, 3 x int, 5 x boolean). It is unique in 456.
-// 458 adds a leading scope parameter and a sixth boolean.
+// 458 adds a leading scope parameter and a sixth boolean. 459 adds a fifth Function0 and two more booleans, after the ones
+// the patch reads.
 // The patch reads two parameters: the second Function0 opens the viewer menu, the second boolean says whether the menu
-// button is drawn ([3] and [13] in 456, [4] and [14] in 458).
+// button is drawn ([3] and [13] in 456, [4] and [14] in 458, [4] and [15] in 459).
 val mediaViewerTopBarFingerprint = findMethodDirect {
     val function0 = "kotlin.jvm.functions.Function0"
     val function1 = "kotlin.jvm.functions.Function1"
-    val middle = arrayOf(
-        function0, function0, function0, function0, function1, function1, "kotlin.jvm.functions.Function3", "int", "int", "int",
-    )
-    val bools = Array(5) { "boolean" }
-    findMethod {
-        matcher { returnType = "void"; paramTypes(null, null, *middle, *bools) }
-    }.ifEmpty {
-        findMethod { matcher { returnType = "void"; paramTypes(null, null, null, *middle, *bools, "boolean") } }
-    }.single { Modifier.isStatic(it.modifiers) }
+    fun shape(leading: Int, callbacks: Int, booleans: Int) = findMethod {
+        matcher {
+            returnType = "void"
+            paramTypes(
+                *arrayOfNulls<String>(leading), *Array(callbacks) { function0 }, function1, function1,
+                "kotlin.jvm.functions.Function3", "int", "int", "int", *Array(booleans) { "boolean" },
+            )
+        }
+    }
+
+    shape(leading = 2, callbacks = 4, booleans = 5)
+        .ifEmpty { shape(leading = 3, callbacks = 4, booleans = 6) }
+        .ifEmpty { shape(leading = 3, callbacks = 5, booleans = 8) }
+        .single { Modifier.isStatic(it.modifiers) }
 }
 
 // MediaCache.get(id). 456 renamed it, so find the one String to Media method that reads the backing map directly.

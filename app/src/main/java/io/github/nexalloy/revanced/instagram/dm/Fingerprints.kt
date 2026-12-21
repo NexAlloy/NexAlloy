@@ -350,7 +350,8 @@ internal val presenceLastActiveField = findFieldDirect {
 }
 
 // Up to 455 the text method asks a helper whether the person is active and reads the window from a
-// constant field. 456 inlines both: a flag on the item, then a literal. The patch takes whichever exists.
+// constant field. 456 inlines both: a flag on the item, then a literal. 460 moves the flag read into an
+// instance method that takes the item and the time. The patch takes whichever exists.
 @get:RequireAppVersion(maxVersion = "455.99.99.99.99")
 internal val presenceActiveCheckMethod = findMethodDirect {
     val item = presenceLastActiveField().declaredClassName
@@ -367,7 +368,12 @@ internal val presenceActiveWindowField = findFieldDirect {
 @get:RequireAppVersion(minVersion = "456.0.0.0.0")
 internal val presenceActiveFlagField = findFieldDirect {
     val item = presenceLastActiveField().declaredClassName
-    presenceTextMethod().instructions.first { it.opcode == OP_IGET_BOOLEAN && it.fieldRef?.declaredClassName == item }.fieldRef!!
+    val code = presenceTextMethod().instructions
+    val check = code.mapNotNull { it.methodRef }
+        .firstOrNull { it.returnTypeName == "boolean" && it.paramTypeNames == listOf(item, "long") }
+
+    (code + check?.instructions.orEmpty())
+        .first { it.opcode == OP_IGET_BOOLEAN && it.fieldRef?.declaredClassName == item }.fieldRef!!
 }
 
 private const val OP_IGET_BOOLEAN = 0x55

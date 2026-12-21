@@ -44,8 +44,9 @@ val GhostSeenState = patch(
     DmBadge.init(badgeClass)
     recompute.hookMethod {
         before { param ->
-            DmBadge.capture(param.thisObject)
-            DmBadge.beforeRecompute(param.thisObject, param.args.getOrNull(0) as? String)
+            val cache = param.thisObject ?: param.args[0]
+            DmBadge.capture(cache)
+            DmBadge.beforeRecompute(cache, param.args.firstNotNullOfOrNull { it as? String })
         }
     }
     badgeClass.declaredConstructors.forEach { ctor ->
@@ -359,8 +360,7 @@ private object DmBadge {
                 m.parameterTypes.size == 1 && m.parameterTypes[0].isInstance(session)
         }.apply { isAccessible = true }
         val getter = base.declaredMethods.single { m ->
-            !Modifier.isStatic(m.modifiers) && m.parameterTypes.isEmpty() &&
-                m.returnType.isInterface && m.returnType.isAssignableFrom(badgeClass)
+            !Modifier.isStatic(m.modifiers) && m.parameterTypes.isEmpty() && m.returnType.isAssignableFrom(badgeClass)
         }.apply { isAccessible = true }
         val plugin = forSession.invoke(null, session) ?: return null
         getter.invoke(plugin)?.takeIf { badgeClass.isInstance(it) }
