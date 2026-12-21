@@ -50,6 +50,8 @@ val addToQueuePatch = patch(
     )
 
     // TODO: Port the native playlist queue engine and paging before exposing its options.
+    // Background Next also needs the notification service navigator and playback wrapper
+    // to attach the local queue. Until then the extension defers playback until resume.
     val runnableField = ::feedFlyoutButtonRunnableField.field
     FeedFlyoutButtonsInitializerFingerprint.hookMethod(scopedHook(::feedFlyoutMenuItemOptionalMethod.method) {
         before {

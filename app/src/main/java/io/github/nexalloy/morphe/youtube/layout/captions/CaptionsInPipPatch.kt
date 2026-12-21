@@ -31,6 +31,12 @@ internal val captionsInPipPatch = patch(
             dependency = CAPTIONS_ENABLED,
             sorting = Sorting.UNSORTED,
             preferences = setOf(
+                // TODO: Hook caption viewport and native formatting before exposing publisher style overrides.
+                // NonInteractivePreference(
+                //     "morphe_caption_appearance_editor",
+                //     tag = CaptionAppearancePreference::class.java,
+                //     selectable = true,
+                // ),
                 SwitchPreference("morphe_captions_in_pip"),
                 SwitchPreference("morphe_captions_in_miniplayer")
             )

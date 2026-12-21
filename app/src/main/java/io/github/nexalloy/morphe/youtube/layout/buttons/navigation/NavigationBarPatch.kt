@@ -9,6 +9,7 @@ import android.widget.TextView
 import app.morphe.extension.shared.innertube.BrowseResponseOuterClass.BrowseTab
 import app.morphe.extension.shared.innertube.BrowseResponseOuterClass.TabRenderer
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.ButtonRenderer
+import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarIconOnlyItemRendererBytes
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarItemBytes
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarItemRenderer
 import app.morphe.extension.shared.settings.preference.SeekBarPreference
@@ -66,7 +67,11 @@ import org.luckypray.dexkit.wrap.DexMethod
 private lateinit var navigationBarPaddingField: Field
 private lateinit var navigationBarUpdateHeightMethod: Method
 private lateinit var pivotBarRendererClass: Class<*>
+private lateinit var pivotBarIconOnlyRendererClass: Class<*>
 private lateinit var pivotBarMessageField: Field
+private lateinit var pivotBarItemBuilder: (ByteArray) -> Any?
+
+fun buildPivotBarItem(bytes: ByteArray): Any? = pivotBarItemBuilder(bytes)
 
 fun isPivotBar(view: View?): Boolean = navigationBarPaddingField.declaringClass.isInstance(view)
 
@@ -87,6 +92,14 @@ fun getPivotBarItemRenderer(item: Any): PivotBarItemRenderer? {
     val message = pivotBarMessageField.get(item)
     if (pivotBarRendererClass.isInstance(message)) {
         return PivotBarItemRenderer.parseFrom(message!!.callMethod("toByteArray") as ByteArray)
+    }
+    return null
+}
+
+fun getPivotBarIconOnlyItemRenderer(item: Any): PivotBarIconOnlyItemRendererBytes? {
+    val message = pivotBarMessageField.get(item)
+    if (pivotBarIconOnlyRendererClass.isInstance(message)) {
+        return PivotBarIconOnlyItemRendererBytes.parseFrom(message!!.callMethod("toByteArray") as ByteArray)
     }
     return null
 }
@@ -115,17 +128,20 @@ val NavigationBar = patch(
         // SwitchPreference("morphe_hide_you_button"),
         SwitchPreference("morphe_hide_account_picture", summary = true),
         SwitchPreference("morphe_hide_account_picture_as_library", summary = true),
-        // TODO: Port the custom button factory, selected Watch later icon and ordering adapters.
+        // TODO: Hook the search query view before exposing the search button.
         // SwitchPreference("morphe_show_search_button"),
-        // SwitchPreference("morphe_show_watch_later_button"),
+        SwitchPreference("morphe_show_watch_later_button"),
+        SwitchPreference("morphe_show_downloads_button"),
+        SwitchPreference("morphe_show_history_button"),
+        // TODO: Hook Settings and You button touches for the account switcher.
         // SwitchPreference("morphe_show_settings_button"),
         // SwitchPreference("morphe_show_settings_button_type", summary = true),
         // SwitchPreference("morphe_you_button_account_switcher", summary = true),
-        // NonInteractivePreference(
-        //     "morphe_navigation_buttons_order",
-        //     tag = NavigationButtonsOrderPreference::class.java,
-        //     selectable = true
-        // ),
+        NonInteractivePreference(
+            "morphe_navigation_buttons_order",
+            tag = NavigationButtonsOrderPreference::class.java,
+            selectable = true
+        ),
         SwitchPreference("morphe_swap_create_with_notifications_button", summary = true)
     )
 
@@ -213,6 +229,16 @@ val NavigationBar = patch(
 
     // Hook navigation button created, in order to hide them.
     hookNavigationButtonCreated(NavigationBarPatch::navigationTabCreated)
+
+    // The app has no selected icon for some icons that the added buttons use.
+    @Suppress("UNCHECKED_CAST")
+    val icons = ::selectedNavigationIcons.field.get(null) as MutableMap<Enum<*>, Int>
+    NavigationBarPatch.setSelectedNavigationIcons(
+        icons,
+        ::watchLaterIcon.field.get(null) as Enum<*>,
+        ::downloadsIcon.field.get(null) as Enum<*>,
+        ::historyIcon.field.get(null) as Enum<*>
+    )
 
     // TODO Hide navigation bar
 
@@ -418,7 +444,35 @@ val NavigationBar = patch(
     //
     // Navigation search and settings button
     //
-    // TODO: Hook the search query view and create the extra buttons in both pivot bar layouts.
+    // TODO: Hook the search query view.
+    pivotBarRendererClass = ::pivotBarItemRendererClass.clazz
+    pivotBarIconOnlyRendererClass = ::pivotBarIconOnlyItemRendererClass.clazz
+    pivotBarMessageField = ::pivotBarItemMessageField.field
+    val parse = parseWithRegistry()
+    val itemDefault = checkNotNull(::pivotBarItemDefaultInstance.field.get(null))
+    val renderItem = PivotBarRendererFingerprint.method
+    pivotBarItemBuilder = { bytes ->
+        // The endpoints are extensions, which are lost if parsed without the registry.
+        val proto = parse(itemDefault, bytes)
+        // Use the host factory without re-entering the Home button hook.
+        XposedBridge.invokeOriginalMethod(renderItem, null, arrayOf(proto))!!.callMethod("orElse", null)
+    }
+
+    renderItem.hookMethod {
+        // Disable the A/B layout with navigation buttons without labels.
+        before {
+            ClassicSubscriptionsLayoutPatch.convertIconOnlyPivotBarItem(it.args[0])?.let { bytes ->
+                it.args[0] = parse(itemDefault, bytes)
+            }
+        }
+        after {
+            if (it.hasThrowable() || !NavigationBarPatch.hasAdditionalNavigationButtons()) return@after
+            val item = it.result?.callMethod("orElse", null) ?: return@after
+            getPivotBarItemRenderer(item)?.let(NavigationBarPatch::createPivotBarItems)
+                ?: getPivotBarIconOnlyItemRenderer(item)?.let(NavigationBarPatch::createIconOnlyPivotBarItems)
+        }
+    }
+
     // The navigation bar handles the touches of its buttons itself, so the long press
     // of the Settings and 'You' buttons is found from the touches of the navigation bar.
     // The touch that ends a long press is replaced, so the button is not tapped.
@@ -429,38 +483,6 @@ val NavigationBar = patch(
     // buttons, so an opaque one is swapped in there instead of turning off the feature flag.
     // Disable the A/B layout with Subscriptions as a tab of Home.
     if (is_21_35_or_greater) {
-        pivotBarRendererClass = ::pivotBarItemRendererClass.clazz
-        pivotBarMessageField = ::pivotBarItemMessageField.field
-
-        // Add back the Subscriptions button, if the server moved it to a tab of Home.
-        // Use the host's offline navigation factory so the browse endpoint extension is set.
-        val itemFactory = PivotBarItemProtoFactoryFingerprint.method
-        val iconLookup = PivotBarIconTypeLookupFingerprint.method
-        val renderItem = PivotBarRendererFingerprint.method
-        val listBuilder = PivotBarRendererListBuilderFingerprint.method
-        PivotBarRendererListFingerprint.hookMethod(scopedHook(::pivotBarRendererListMethod.method) {
-            after {
-                if (innerDepth != 0 || it.args[0] !== outerParam.args[0]) return@after
-                @Suppress("UNCHECKED_CAST")
-                val items = it.result as? List<Any> ?: return@after
-                if (ClassicSubscriptionsLayoutPatch.needsSubscriptionsPivotBarItem(items)) {
-                    val icon = iconLookup.invoke(null, ClassicSubscriptionsLayoutPatch.getSubscriptionsIconType())
-                    val proto = itemFactory.invoke(
-                        null,
-                        "FEsubscriptions",
-                        ClassicSubscriptionsLayoutPatch.getSubscriptionsLabel(),
-                        icon,
-                        ClassicSubscriptionsLayoutPatch.isSubscriptionsIconOnly(),
-                    )
-                    val optional = renderItem.invoke(null, proto)!!
-                    val item = optional.callMethod("orElse", null)
-                    val updated = ClassicSubscriptionsLayoutPatch.addSubscriptionsPivotBarItem(items, item)
-                    // NexAlloy: the field requires the host's immutable list, not an ArrayList.
-                    if (updated !== items) it.result = listBuilder.invoke(null, updated)
-                }
-            }
-        })
-
         // Show only the selected tab of the Home and Subscriptions feeds.
         // The tab protos are filtered instead of the browse response,
         // because the response would lose the proto extensions if it's parsed again.
@@ -468,18 +490,6 @@ val NavigationBar = patch(
 
         // Navigation bar used before the guide response is loaded.
         insertLiteralOverride(45780222L, ClassicSubscriptionsLayoutPatch::hideOfflineSubscriptionsButton)
-    }
-
-    // Disable the A/B layout with navigation buttons without labels.
-    val parse = parseWithRegistry()
-    val itemDefault = ::pivotBarItemDefaultInstance.field.get(null)
-    PivotBarRendererFingerprint.hookMethod {
-        before {
-            ClassicSubscriptionsLayoutPatch.convertIconOnlyPivotBarItem(it.args[0])?.let { bytes ->
-                // The endpoints are extensions, which are lost if parsed without the registry.
-                it.args[0] = parse(itemDefault, bytes)
-            }
-        }
     }
 
     //
@@ -554,4 +564,34 @@ val NavigationBar = patch(
 
     // Show settings button
     // TODO: Adapt the settings controller and toolbar item factory for the host protobuf types.
+
+    // Add the Subscriptions button before the extra buttons so the order sees every button.
+    val itemFactory = if (is_21_35_or_greater) PivotBarItemProtoFactoryFingerprint.method else null
+    val iconLookup = if (is_21_35_or_greater) PivotBarIconTypeLookupFingerprint.method else null
+    val listBuilder = PivotBarRendererListBuilderFingerprint.method
+    PivotBarRendererListFingerprint.hookMethod(scopedHook(::pivotBarRendererListMethod.method) {
+        after {
+            if (it.hasThrowable() || innerDepth != 0 || it.args[0] !== outerParam.args[0]) return@after
+            @Suppress("UNCHECKED_CAST")
+            var items = it.result as? List<Any> ?: return@after
+            if (itemFactory != null && iconLookup != null &&
+                ClassicSubscriptionsLayoutPatch.needsSubscriptionsPivotBarItem(items)
+            ) {
+                // Use the host's offline navigation factory so the browse endpoint extension is set.
+                val icon = iconLookup.invoke(null, ClassicSubscriptionsLayoutPatch.getSubscriptionsIconType())
+                val proto = itemFactory.invoke(
+                    null,
+                    "FEsubscriptions",
+                    ClassicSubscriptionsLayoutPatch.getSubscriptionsLabel(),
+                    icon,
+                    ClassicSubscriptionsLayoutPatch.isSubscriptionsIconOnly(),
+                )
+                val item = renderItem.invoke(null, proto)!!.callMethod("orElse", null)
+                items = ClassicSubscriptionsLayoutPatch.addSubscriptionsPivotBarItem(items, item)
+            }
+            val updated = NavigationBarPatch.getPivotBarRendererList(items)
+            // NexAlloy: the field requires the host's immutable list, not an ArrayList.
+            if (updated !== it.result) it.result = listBuilder.invoke(null, updated)
+        }
+    })
 }
