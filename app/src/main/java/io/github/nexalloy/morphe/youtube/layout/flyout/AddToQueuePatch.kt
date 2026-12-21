@@ -16,9 +16,12 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsorted
 import io.github.nexalloy.morphe.youtube.layout.hide.general.ContextualMenuItemBuilderOnClickFingerprint
 import io.github.nexalloy.morphe.youtube.layout.hide.general.contextualMenuItemMessageField
 import io.github.nexalloy.morphe.youtube.layout.playlistautoplay.navigationIntentHook
+import io.github.nexalloy.morphe.youtube.layout.playlistautoplay.nextPlayerControl
+import io.github.nexalloy.morphe.youtube.layout.playlistautoplay.previousPlayerControl
 import io.github.nexalloy.morphe.youtube.misc.auth.authHookPatch
 import io.github.nexalloy.morphe.youtube.misc.loadvideo.loadVideoHookPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_05_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_15_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
 import io.github.nexalloy.morphe.youtube.video.information.playerStatusOverrideHook
@@ -85,6 +88,16 @@ val addToQueuePatch = patch(
                     it.result = null
                 }
             }
+        }
+    }
+
+    // Morphe installs these player controls with the native playlist queue on 21.15+.
+    if (is_21_15_or_greater) {
+        ::nextPlayerControl.hookMethod {
+            before { if (LocalQueuePatch.onPlayerControlPressed(true)) it.result = null }
+        }
+        ::previousPlayerControl.hookMethod {
+            before { if (LocalQueuePatch.onPlayerControlPressed(false)) it.result = null }
         }
     }
 
