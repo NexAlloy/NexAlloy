@@ -28,7 +28,7 @@ val mqttSettingsFingerprint = findMethodDirect {
         matcher {
             name = "<init>"
             paramTypes("org.json.JSONObject")
-            usingEqStrings("analytics_endpoint", LOGGING_URL)
+            usingEqStrings("analytics_endpoint", "mqtt-mini.facebook.com")
         }
     }.single()
 }
