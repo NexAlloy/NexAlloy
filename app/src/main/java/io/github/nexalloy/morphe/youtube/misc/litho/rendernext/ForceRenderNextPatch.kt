@@ -19,7 +19,7 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreferenc
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.litho.filter.renderNextFilterPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
-import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_50_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -31,12 +31,11 @@ internal const val RENDER_NEXT_UI_FLAG = 45649743L
 internal const val RENDER_NEXT_SHORTS_OVERLAY_FLAG = 45649742L
 
 internal val forceRenderNextPatch = patch(
-    name = "Force RenderNext",
     description = "Adds an option to draw the layout components with RenderNext instead of Litho."
 ) {
     dependsOn(VersionCheck, renderNextFilterPatch)
     // Forcing RenderNext is more stable with the latest versions than with the earlier ones.
-    if (!is_21_51_or_greater) return@patch
+    if (!is_21_50_or_greater) return@patch
 
     setExtensionIsPatchIncluded(ForceRenderNextPatch::class.java)
     PreferenceScreen.MISC.addPreferences(

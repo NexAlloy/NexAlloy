@@ -41,7 +41,6 @@ import io.github.nexalloy.morphe.youtube.layout.startpage.changeStartPagePatch
 import io.github.nexalloy.morphe.youtube.layout.thumbnails.BypassImageRegionRestrictionsPatch
 import io.github.nexalloy.morphe.youtube.misc.backgroundplayback.BackgroundPlayback
 import io.github.nexalloy.morphe.youtube.misc.debugging.EnableDebugging
-import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.forceRenderNextPatch
 import io.github.nexalloy.morphe.youtube.misc.privacy.SanitizeSharingLinks
 import io.github.nexalloy.morphe.youtube.misc.settings.SettingsHook
 import io.github.nexalloy.morphe.youtube.misc.whitelist.channelWhitelistPatch
@@ -100,7 +99,7 @@ val FeatureOverride = patch {
 val YouTubePatches = arrayOf(
     ExtensionHook,
     // Return YouTube Dislike caches whether Force RenderNext is included.
-    forceRenderNextPatch,
+    EnableDebugging,
     BackgroundPlayback,
     changeHeaderPatch,
     SanitizeSharingLinks,
@@ -123,7 +122,6 @@ val YouTubePatches = arrayOf(
     AutoCaptions,
     captionsInPipPatch,
     transcriptSearchPatch,
-    EnableDebugging,
     ForceOriginalAudio,
     DisableVideoCodecs,
     deArrowPatch,

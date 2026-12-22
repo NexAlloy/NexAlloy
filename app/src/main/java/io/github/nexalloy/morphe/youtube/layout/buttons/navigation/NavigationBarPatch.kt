@@ -21,6 +21,7 @@ import de.robv.android.xposed.XposedBridge
 import io.github.nexalloy.HookDsl
 import io.github.nexalloy.IScopedHookCallback
 import io.github.nexalloy.callMethod
+import io.github.nexalloy.callStaticMethod
 import io.github.nexalloy.createProxy
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
@@ -229,6 +230,22 @@ val NavigationBar = patch(
 
     // Hook navigation button created, in order to hide them.
     hookNavigationButtonCreated(NavigationBarPatch::navigationTabCreated)
+
+    // Select the added Downloads button instead of 'You' for the page it opens.
+    val getEndpoint = ::pageNavigationEndpoint.method
+    PagePivotIdentifierFingerprint.hookMethod {
+        after {
+            if (it.hasThrowable()) return@after
+            val selected = it.result ?: return@after
+            val pivot = selected.callMethod("orElse", null) as? String ?: return@after
+            if (pivot != "FElibrary") return@after
+            val endpoint = getEndpoint.invoke(it.args[0]) ?: return@after
+            val replacement = NavigationBarPatch.getDownloadsPivotIdentifier(
+                pivot, endpoint.callMethod("toByteArray") as ByteArray
+            )
+            if (replacement != pivot) it.result = selected.javaClass.callStaticMethod("of", replacement)
+        }
+    }
 
     // The app has no selected icon for some icons that the added buttons use.
     @Suppress("UNCHECKED_CAST")
