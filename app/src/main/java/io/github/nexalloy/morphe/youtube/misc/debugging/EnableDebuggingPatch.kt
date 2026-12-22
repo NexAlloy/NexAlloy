@@ -7,6 +7,7 @@ import io.github.nexalloy.morphe.shared.misc.debugging.enableDebuggingPatch
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.forceRenderNextPatch
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextLayout
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
@@ -20,7 +21,7 @@ import io.github.nexalloy.morphe.youtube.shared.pushNotificationHookPatch
 
 val EnableDebugging = enableDebuggingPatch(
     block = {
-        dependsOn(VersionCheck, pushNotificationHookPatch, renderNextHookPatch)
+        dependsOn(VersionCheck, pushNotificationHookPatch, renderNextHookPatch, forceRenderNextPatch)
         hookRenderNextLayout(RenderNextLoggingPatch::onRenderNextLayout)
         // NexAlloy: observers run before filters so notifications are saved before
         // the hooks of other patches can hide them.

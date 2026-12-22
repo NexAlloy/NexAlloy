@@ -26,25 +26,6 @@ internal object ShortsPlayerViewCreatedFingerprint : Fingerprint(
     strings = listOf("r_pfvc")
 )
 
-internal object ShortsExperimentalPlayerFeatureFlagFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "Z",
-    parameters = listOf(),
-    filters = listOf(
-        literal(45677719L)
-    )
-)
-
-
-internal object RenderNextUIFeatureFlagFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "Z",
-    parameters = listOf(),
-    filters = listOf(
-        literal(45649743L)
-    )
-)
-
 /** Keeps the first tap in one of two fields, depending on whether the taps are traced. */
 @RequireAppVersion(minVersion = "21.51.000")
 internal object DoubleTapToLikeLogicFingerprint : Fingerprint(

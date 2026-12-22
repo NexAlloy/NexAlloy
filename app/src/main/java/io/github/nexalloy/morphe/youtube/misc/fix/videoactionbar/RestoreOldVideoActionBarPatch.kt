@@ -1,5 +1,7 @@
 package io.github.nexalloy.morphe.youtube.misc.fix.videoactionbar
 
+import android.text.Layout
+import android.text.StaticLayout
 import app.morphe.extension.youtube.innertube.NextResponseOuterClass.SecondaryContents
 import app.morphe.extension.youtube.patches.RestoreOldVideoActionBarPatch
 import app.morphe.extension.youtube.patches.RestoreOldVideoActionBarPatch.ConfigInfoInterface
@@ -13,9 +15,14 @@ import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
+import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
+import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextSpannableString
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_39_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_25_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
@@ -25,7 +32,7 @@ import java.util.function.Supplier
 internal val restoreOldVideoActionBarPatch = patch(
     description = "Overrides 'X-Youtube-Cold-Config-Data', fixes 'Hide video action buttons' and 'Return YouTube Dislike', "
 ) {
-    dependsOn(VersionCheck, elementProtoParserHookPatch)
+    dependsOn(VersionCheck, buildRequestPatch, elementProtoParserHookPatch, lithoSpannableStringPatch, renderNextHookPatch)
 
     PreferenceScreen.PLAYER.addPreferences(
         noTitleUnsortedPreferenceCategory(
@@ -37,9 +44,41 @@ internal val restoreOldVideoActionBarPatch = patch(
     // The layout of the action bar is a field of its element, so the Classic and Minimal layouts
     // do not depend on the layout that the server sends.
     hookElement(RestoreOldVideoActionBarPatch::setVideoActionBarLayout)
+
     // The channel name below the title of the watch page opens the channel instead of the
     // description, as the rest of the text below the title does. Also shows the full title.
     hookElement(RestoreOldVideoActionBarPatch::setVideoMetadata)
+
+    // The template of the title limits it to two lines. The limit is removed where the title is laid out.
+    hookLithoSpannableString(RestoreOldVideoActionBarPatch::onLithoTextLoaded)
+    hookRenderNextSpannableString(RestoreOldVideoActionBarPatch::onLithoTextLoaded)
+
+    // NexAlloy: change the argument to the layout builder without mutating Litho's cached parameters.
+    val params = ::lithoLayoutParams.field
+    val text = ::lithoLayoutText.field
+    val setMaxLines = StaticLayout.Builder::class.java.getMethod("setMaxLines", Int::class.javaPrimitiveType)
+    LithoTextLayoutMaxLinesFingerprint.hookMethod(scopedHook(setMaxLines) {
+        before {
+            if (innerDepth != 0) return@before
+            val layoutText = text.get(params.get(outerParam.thisObject)) as? CharSequence
+            it.args[0] = RestoreOldVideoActionBarPatch.getTextMaxLines(layoutText, it.args[0] as Int)
+        }
+    })
+
+    if (is_21_25_or_greater) {
+        ::renderNextTextLayouts.dexMethodList.forEach { layout ->
+            layout.hookMethod {
+                before {
+                    it.args[8] = RestoreOldVideoActionBarPatch.getTextMaxLines(it.args[0] as? CharSequence, it.args[8] as Int)
+                }
+            }
+        }
+        RenderNextTextLineCountFingerprint.hookMethod {
+            before {
+                it.args[0] = RestoreOldVideoActionBarPatch.getTextMaxLines((it.args[2] as Layout).text, it.args[0] as Int)
+            }
+        }
+    }
 
     // The two rows of the Classic Two-Rows layout are two elements, and the server sends one.
     val sectionsField = ::watchNextSectionsField.field
@@ -74,7 +113,6 @@ internal val restoreOldVideoActionBarPatch = patch(
         insertLiteralOverride(45640404L, RestoreOldVideoActionBarPatch::useMediaSessionFeatureFlag)
     }
 
-    dependsOn(buildRequestPatch)
     hookBuildRequest(RestoreOldVideoActionBarPatch::fixVideoActionBar)
 
     val requestFields = ::innerTubeRequestFields.fieldList
@@ -94,6 +132,7 @@ internal val restoreOldVideoActionBarPatch = patch(
 
         bodyMethod.hookMethod(scopedHook(buildMethod) {
             after {
+                if (it.hasThrowable()) return@after
                 val config = it.result ?: return@after
                 if (!coldConfigField.declaringClass.isInstance(config)) return@after
                 RestoreOldVideoActionBarPatch.fixVideoActionBar(object : ConfigInfoInterface {
@@ -104,6 +143,7 @@ internal val restoreOldVideoActionBarPatch = patch(
         })
         bodyMethod.hookMethod {
             after {
+                if (it.hasThrowable()) return@after
                 val body = it.result ?: return@after
                 val request = requestField.get(it.thisObject) ?: return@after
                 RestoreOldVideoActionBarPatch.onBuildRequestBody(

@@ -19,10 +19,80 @@ import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCreatedFingerprint
+import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationEnumFingerprint
 import io.github.nexalloy.morphe.youtube.misc.toolbar.ToolBarButtonFingerprint
 import java.lang.reflect.Modifier
 
 internal const val PIVOT_BAR_CLASS = "Lcom/google/android/libraries/youtube/rendering/ui/pivotbar/PivotBar;"
+
+/**
+ * Matches the static field of the icon enum value with the given name.
+ */
+internal open class IconEnumFingerprint(iconName: String) : Fingerprint(
+    classFingerprint = NavigationEnumFingerprint,
+    filters = listOf(
+        string(iconName),
+        opcode(Opcode.SPUT_OBJECT, location = MatchAfterWithin(5))
+    )
+)
+
+internal object WatchLaterIconEnumFingerprint : IconEnumFingerprint("WATCH_LATER")
+
+internal object DownloadsIconEnumFingerprint : IconEnumFingerprint("OFFLINE_DOWNLOAD")
+
+internal object HistoryIconEnumFingerprint : IconEnumFingerprint("WATCH_HISTORY")
+
+/**
+ * Finds the navigation button to select for a page, from the descriptor of the page.
+ * The 'You' button is used for the pages of the local downloads library.
+ */
+internal object PagePivotIdentifierFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Lj$/util/Optional;",
+    parameters = listOf("L"),
+    filters = listOf(
+        // Navigation endpoint the page was opened with.
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf(), returnType = "L"),
+        string("FElibrary")
+    )
+)
+
+internal val pageNavigationEndpoint = findMethodDirect {
+    PagePivotIdentifierFingerprint.instructionMatches.first().instruction.methodRef!!
+}
+
+internal val watchLaterIcon = findFieldDirect {
+    WatchLaterIconEnumFingerprint.instructionMatches.last().instruction.fieldRef!!
+}
+
+internal val downloadsIcon = findFieldDirect {
+    DownloadsIconEnumFingerprint.instructionMatches.last().instruction.fieldRef!!
+}
+
+internal val historyIcon = findFieldDirect {
+    HistoryIconEnumFingerprint.instructionMatches.last().instruction.fieldRef!!
+}
+
+// NexAlloy reads the selected icon map from its lookup. Some APKs strip the
+// yt_fill_bell_black_24 resource name used to locate the static initializer.
+internal object SelectedNavigationIconFingerprint : Fingerprint(
+    parameters = { listOf(NavigationEnumFingerprint().declaredClass!!.descriptor, "Z") },
+    returnType = "I",
+    filters = listOf(
+        fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = "this", type = "Ljava/util/EnumMap;"),
+        methodCall(
+            smali = "Ljava/util/EnumMap;->containsKey(Ljava/lang/Object;)Z",
+            location = MatchAfterImmediately()
+        ),
+        // 20.26 also checks a map of icon descriptors before the integer resource IDs.
+        methodCall(smali = "Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;", location = MatchAfterWithin(4)),
+        methodCall(smali = "Ljava/lang/Number;->intValue()I", location = MatchAfterWithin(6))
+    )
+)
+
+internal val selectedNavigationIcons = findFieldDirect {
+    SelectedNavigationIconFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
 
 internal object PivotBarStyleFingerprint : Fingerprint(
     definingClass = PIVOT_BAR_CLASS,
@@ -291,7 +361,33 @@ internal object PivotBarRendererFingerprint : Fingerprint(
     )
 )
 
-@get:RequireAppVersion(minVersion = "21.35.000")
+/**
+ * Same method as [PivotBarRendererFingerprint].
+ * Matches the renderer of the navigation buttons without labels.
+ */
+internal object PivotBarIconOnlyRendererFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    parameters = listOf("L"),
+    returnType = "Lj$/util/Optional;",
+    filters = listOf(
+        literal(117501096L),
+        literal(318370163L),
+        opcode(Opcode.IF_NE, location = MatchAfterWithin(3)),
+        opcode(Opcode.CHECK_CAST, location = MatchAfterWithin(6)),
+        // The button without a label.
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT_RANGE,
+            definingClass = "this",
+            name = "<init>",
+            returnType = "V"
+        )
+    )
+)
+
+internal val pivotBarIconOnlyItemRendererClass = findClassDirect {
+    PivotBarIconOnlyRendererFingerprint.instructionMatches[3].instruction.classRef!!
+}
+
 internal val pivotBarItemRendererClass = findClassDirect {
     PivotBarRendererFingerprint.instructionMatches[2].instruction.classRef!!
 }
@@ -303,14 +399,12 @@ internal val pivotBarItemDefaultInstance = findFieldDirect {
     }
 }
 
-@get:RequireAppVersion(minVersion = "21.35.000")
 internal val pivotBarItemMessageField = findFieldDirect {
     PivotBarRendererFingerprint().declaredClass!!.fields.single {
         it.type.descriptor == "Lcom/google/protobuf/MessageLite;"
     }
 }
 
-@RequireAppVersion(minVersion = "21.35.000")
 internal object PivotBarRendererListFingerprint : Fingerprint(
     parameters = listOf("L"),
     returnType = "V",
@@ -333,7 +427,6 @@ internal object PivotBarRendererListFingerprint : Fingerprint(
     )
 )
 
-@get:RequireAppVersion(minVersion = "21.35.000")
 internal val pivotBarRendererListMethod = findMethodDirect {
     val matches = PivotBarRendererListFingerprint.instructionMatches
     matches[1].instruction.methodRef!!.also {
@@ -341,7 +434,6 @@ internal val pivotBarRendererListMethod = findMethodDirect {
     }
 }
 
-@RequireAppVersion(minVersion = "21.35.000")
 internal object PivotBarRendererListBuilderFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = { PivotBarRendererListFingerprint.instructionMatches[2].instruction.fieldRef!!.type.descriptor },

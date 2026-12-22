@@ -36,7 +36,7 @@ val seekbarThumbnailPreviewPatch = patch(
     dependsOn(VersionCheck, chaptersHookPatch, PlayerTypeHook, VideoInformationPatch)
 
     PreferenceScreen.SEEKBAR.addPreferences(
-        SwitchPreference("morphe_seekbar_thumbnail_preview")
+        SwitchPreference("morphe_seekbar_thumbnail_preview", summary = true)
     )
 
     val updatePoint = ::updateSeekbarPointMethod.method

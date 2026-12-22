@@ -7,7 +7,7 @@
 
 package io.github.nexalloy.morphe.youtube.misc.litho.filter
 
-import app.morphe.extension.shared.patches.components.LithoFilterPatch
+import app.morphe.extension.shared.patches.components.RenderNextFilterPatch
 import io.github.nexalloy.morphe.shared.misc.proto.RenderNextEnablementCheckFingerprint
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -26,7 +26,7 @@ internal val renderNextFilterPatch = patch(
     // 20.26 and some later builds check the bytes directly.
     if (RenderNextEnablementCheckFingerprint.method.parameterTypes.first() == ByteArray::class.java) {
         RenderNextEnablementCheckFingerprint.hookMethod {
-            before { it.args[0] = LithoFilterPatch.getRenderNextElement(it.args[0] as ByteArray) }
+            before { it.args[0] = RenderNextFilterPatch.getRenderNextElement(it.args[0] as ByteArray) }
         }
     } else {
         // Other builds create an input stream just before the check. The length was
@@ -38,7 +38,7 @@ internal val renderNextFilterPatch = patch(
                     if (innerDepth != 0) return@before
                     val bytes = it.args[0] as ByteArray
                     if (it.args[1] != 0 || it.args[2] != bytes.size) return@before
-                    val filtered = LithoFilterPatch.getRenderNextElement(bytes)
+                    val filtered = RenderNextFilterPatch.getRenderNextElement(bytes)
                     it.args[0] = filtered
                     it.args[2] = filtered.size
                 }
