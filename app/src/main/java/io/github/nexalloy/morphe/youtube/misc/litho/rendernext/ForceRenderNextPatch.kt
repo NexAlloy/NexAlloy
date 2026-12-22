@@ -1,0 +1,182 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches/pull/6685
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
+ */
+
+package io.github.nexalloy.morphe.youtube.misc.litho.rendernext
+
+import android.content.Context
+import android.view.View
+import android.view.ViewGroup
+import app.morphe.extension.youtube.patches.ForceRenderNextPatch
+import io.github.nexalloy.PatchExecutor
+import io.github.nexalloy.atLast
+import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
+import io.github.nexalloy.morphe.shared.misc.proto.RenderNextEnablementCheckFingerprint
+import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.youtube.insertLiteralOverride
+import io.github.nexalloy.morphe.youtube.misc.litho.filter.renderNextFilterPatch
+import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
+import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
+import io.github.nexalloy.patch
+import io.github.nexalloy.scopedHook
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Proxy
+
+private const val TEXT_ENGINE_FLAG = 45900114L
+internal const val RENDER_NEXT_UI_FLAG = 45649743L
+internal const val RENDER_NEXT_SHORTS_OVERLAY_FLAG = 45649742L
+
+internal val forceRenderNextPatch = patch(
+    name = "Force RenderNext",
+    description = "Adds an option to draw the layout components with RenderNext instead of Litho."
+) {
+    dependsOn(VersionCheck, renderNextFilterPatch)
+    // Forcing RenderNext is more stable with the latest versions than with the earlier ones.
+    if (!is_21_51_or_greater) return@patch
+
+    setExtensionIsPatchIncluded(ForceRenderNextPatch::class.java)
+    PreferenceScreen.MISC.addPreferences(
+        SwitchPreference("morphe_force_rendernext", summary = true)
+    )
+
+    // The elements of the lists, such as the feed. The filter checks the bytes first so the
+    // elements that a Litho filter hides stay in Litho.
+    val check = RenderNextEnablementCheckFingerprint.method
+    ::renderNextEnablementCheckResults.dexMethodList.forEach { converter ->
+        converter.hookMethod(scopedHook(check) {
+            after {
+                if (innerDepth == 0 && !it.hasThrowable()) {
+                    it.result = ForceRenderNextPatch.forceRenderNextElement(it.result as Boolean)
+                }
+            }
+        })
+    }
+
+    // The elements drawn in a view of their own, such as the header of the You tab.
+    hookElementsServices()
+
+    // Enable the features used to draw the elements. Disable native paragraphs even when YouTube
+    // chooses RenderNext itself so the patches can still read and replace the laid out text.
+    ::renderNextConfigFlagReaders.dexMethodList.forEach { reader ->
+        RenderNextConfigFingerprint.hookMethod(scopedHook(reader.toMethod()) {
+            after {
+                if (innerDepth != 0 || it.hasThrowable()) return@after
+                val enabled = it.result as Boolean
+                it.result = if (it.args.atLast(2) == TEXT_ENGINE_FLAG) {
+                    ForceRenderNextPatch.disableRenderTextEngineFlag(enabled)
+                } else {
+                    ForceRenderNextPatch.forceRenderConfigFlag(enabled)
+                }
+            }
+        })
+    }
+
+    // Some lists, such as the menu of the player, have no presenter for RenderNext elements
+    // and draw them as an empty space. Give them the presenter of the other lists.
+    hookPresenterViewPool()
+
+    // The application context has no theme for tinted icons such as those of like notifications.
+    ImageSourceTintFingerprint.hookMethod(scopedHook(::imageSourceTintColor.method) {
+        before {
+            if (innerDepth == 0) it.args[0] = ForceRenderNextPatch.getThemedContext(it.args[0] as Context)
+        }
+    })
+
+    // The elements outside of the lists, such as the overlay of the Shorts player.
+    hookRenderNextUiWidth()
+
+    // The Shorts player also reads these flags to keep its overlay.
+    insertLiteralOverride(RENDER_NEXT_UI_FLAG, ForceRenderNextPatch::forceRenderNextUi)
+    insertLiteralOverride(RENDER_NEXT_SHORTS_OVERLAY_FLAG, ForceRenderNextPatch::forceRenderNextUi)
+}
+
+private fun PatchExecutor.hookElementsServices() {
+    val context = ::renderNextPresenterContext.field
+    val getter = ::renderNextServicesGetter.method
+    val supplier = getter.declaringClass
+    val servicesType = classLoader.loadClass("com.google.android.libraries.multiplatform.elements.ElementsServices")
+    RenderNextElementsViewPresenterFingerprint.hookMethod(scopedHook(::renderNextPresentationLookup.method) {
+        after {
+            if (innerDepth != 0 || it.hasThrowable() || it.thisObject !== outerParam.args[0] ||
+                it.args[0] != "RenderNextPresenter.ELEMENTS_SERVICES_KEY") return@after
+
+            // NexAlloy: the presenter expects a supplier. Resolve it once and let the extension
+            // replace missing services only when they came from the same context.
+            val original = it.result
+            val services = try {
+                if (supplier.isInstance(original)) getter.invoke(original) else null
+            } catch (e: InvocationTargetException) {
+                it.throwable = e.targetException
+                return@after
+            }
+            val resolved = ForceRenderNextPatch.getElementsServices(
+                services?.takeIf(servicesType::isInstance), context.get(outerParam.thisObject) as Context
+            )
+            it.result = resolved?.let { value ->
+                Proxy.newProxyInstance(classLoader, arrayOf(supplier)) { proxy, method, args ->
+                    when (method.name) {
+                        "equals" -> proxy === args?.firstOrNull()
+                        "hashCode" -> System.identityHashCode(proxy)
+                        "toString" -> value.toString()
+                        else -> value
+                    }
+                }
+            }
+        }
+    })
+}
+
+private fun PatchExecutor.hookPresenterViewPool() {
+    val elementClass = ::renderNextElementClass.clazz
+    PresenterViewPoolConstructorFingerprint.hookMethod {
+        before {
+            ForceRenderNextPatch.setRenderNextPresenterProvider(
+                it.args[0] as Map<*, *>, it.args[1] as Map<*, *>, elementClass
+            )
+        }
+    }
+
+    val viewTypes = ::presenterViewTypes.field
+    val factory = ::providerPresenterFactoryConstructor.constructor
+    val register = RegisterPresenterFactoryFingerprint.method
+    PresenterViewTypeFingerprint.hookMethod {
+        before {
+            val item = it.args[0] ?: return@before
+            if (!elementClass.isInstance(item)) return@before
+            // NexAlloy: the registry uses the superclass as the key for AutoValue models.
+            val type = item.javaClass
+            val key = if (type.simpleName.startsWith("AutoValue_")) type.superclass else type
+            val provider = ForceRenderNextPatch.getMissingRenderNextPresenterProvider(
+                viewTypes.get(it.thisObject) as Map<*, *>, key, elementClass
+            ) ?: return@before
+            register.invoke(it.thisObject, key, factory.newInstance(provider))
+        }
+    }
+}
+
+private fun PatchExecutor.hookRenderNextUiWidth() {
+    // NexAlloy: Litho receives the same width argument. Only the RenderNext branch checks
+    // the mode and passes the size to its constructor, so leave the shared argument intact.
+    fun widthSpec(args: Array<out Any?>) =
+        ForceRenderNextPatch.getRenderNextUiWidthSpec(args[0] as ViewGroup, args[4] as Int)
+
+    RenderNextUiPresenterFingerprint.hookMethod(scopedHook(
+        ::renderNextUiWidthCheck.method to {
+            before {
+                if (innerDepth == 0 && it.args[0] == false && it.args[1] == "Presenting RenderNext UI with unknown width") {
+                    it.args[0] = View.MeasureSpec.getMode(widthSpec(outerParam.args)) != View.MeasureSpec.UNSPECIFIED
+                }
+            }
+        },
+        ::renderNextUiConstructor.constructor to {
+            before {
+                if (innerDepth != 0) return@before
+                it.args[2] = View.MeasureSpec.getSize(widthSpec(outerParam.args))
+            }
+        }
+    ))
+}

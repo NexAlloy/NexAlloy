@@ -31,6 +31,11 @@
 }
 -keep public class * extends android.graphics.drawable.Drawable { public <init>(...); }
 
+# Return YouTube Dislike reads this method once during class initialization.
+-keepclassmembers class app.morphe.extension.youtube.patches.ForceRenderNextPatch {
+    public static boolean isPatchIncluded();
+}
+
 # Xposed sets this before ShortsFilter caches whether to hide action button labels.
 -keepclassmembers class app.morphe.extension.youtube.patches.components.ShortsFilter {
     public static boolean isPatchIncluded();
