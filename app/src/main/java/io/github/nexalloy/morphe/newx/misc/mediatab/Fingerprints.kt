@@ -13,6 +13,7 @@ import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.MethodReference
 import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
@@ -199,10 +200,18 @@ private object PostActionDispatcher : Fingerprint(
     parameters = listOf(OBJECT),
     returnType = OBJECT,
     filters = listOf(
-        methodCall(
-            definingClass = URT_POST,
-            parameters = listOf("L", MODEL, "L", "L", "L", "L", "L"),
-            returnType = "V",
+        // X 12.54 added an eighth parameter to the post action handler.
+        anyInstruction(
+            methodCall(
+                definingClass = URT_POST,
+                parameters = listOf("L", MODEL, "L", "L", "L", "L", "L"),
+                returnType = "V",
+            ),
+            methodCall(
+                definingClass = URT_POST,
+                parameters = listOf("L", MODEL, "L", "L", "L", "L", "L", "L"),
+                returnType = "V",
+            ),
         ),
     ),
 )
