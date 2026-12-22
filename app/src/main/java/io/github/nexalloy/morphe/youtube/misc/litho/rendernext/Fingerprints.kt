@@ -17,13 +17,16 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
+import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findFieldListDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.parameters
+import io.github.nexalloy.morphe.shared.misc.proto.RenderNextEnablementCheckFingerprint
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.result.MethodData
 
@@ -265,6 +268,21 @@ internal object ImageSourceIconFingerprint : Fingerprint(
 )
 
 /**
+ * Gets the color of the theme that tints the icon of an image source, 21.31+.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object ImageSourceTintFingerprint : Fingerprint(
+    strings = listOf("Unknown CustomImageSource extension: "),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            returnType = "Ljava/lang/Integer;",
+            parameters = listOf("Landroid/content/Context;", "L")
+        )
+    )
+)
+
+/**
  * Lays out a RenderNext view group: the root view of an element, or a node view group in it.
  */
 private object PaintUnitOwnerLayoutFingerprint : Fingerprint(
@@ -422,6 +440,10 @@ internal val singlePaintUnits = findFieldListDirect {
     SinglePaintUnitOwnerOnDrawFingerprint.matchAll().map { it.instructionMatches[1].instruction.fieldRef!! }
 }
 
+internal val imagePaintUnitDraws = findMethodListDirect {
+    ImagePaintUnitDrawFingerprint.matchAll().map { it.method }
+}
+
 internal val imageDrawables = findFieldListDirect {
     ImagePaintUnitDrawFingerprint.matchAll().map { it.instructionMatches.first().instruction.fieldRef!! }
 }
@@ -493,6 +515,10 @@ internal val paintLayerOwner = findFieldDirect {
     PaintUnitLayerGetPaintUnitsFingerprint().declaredClass!!.fields.first {
         !Modifier.isStatic(it.accessFlags) && it.typeSign == PAINT_UNIT_OWNER_CLASS
     }
+}
+
+internal val backgroundPaint = findFieldDirect {
+    BackgroundPaintUnitDrawFingerprint.instructionMatches.first().instruction.fieldRef!!
 }
 
 internal val backgroundPaintUnitOwner = findFieldDirect {
@@ -567,3 +593,273 @@ internal object NodeTreeProcessorRelayoutNodeFingerprint : Fingerprint(
         )
     )
 )
+
+/**
+ * Converts an element of a list, such as the feed, and checks if RenderNext draws it.
+ * The check reads an input stream of the bytes of the element. Matches every converter, in 20.51 and later.
+ */
+private object RenderNextEnablementCheckResultFingerprint : Fingerprint(
+    filters = listOf(
+        // The input stream of the bytes of the element.
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("[B", "I", "I", "Z")
+        ),
+        methodCall(
+            reference = { RenderNextEnablementCheckFingerprint() },
+            location = MatchAfterWithin(2)
+        ),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately())
+    )
+)
+
+/**
+ * Lets the app draw the elements outside of the lists with RenderNext, such as the overlay of the Shorts player.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object RenderNextUIFeatureFlagFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Z",
+    parameters = listOf(),
+    filters = listOf(
+        literal(RENDER_NEXT_UI_FLAG)
+    )
+)
+
+/**
+ * Attaches again the overlay of the Shorts player drawn with RenderNext, if it's kept for the same Short.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object RenderNextShortsOverlayFeatureFlagFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Z",
+    parameters = listOf(),
+    filters = listOf(
+        literal(RENDER_NEXT_SHORTS_OVERLAY_FLAG)
+    )
+)
+
+/**
+ * Draws an element outside of a list, such as the overlay of the Shorts player, with RenderNext or Litho.
+ * RenderNext needs the width the element is drawn in.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object RenderNextUiPresenterFingerprint : Fingerprint(
+    returnType = "V",
+    strings = listOf("Presenting RenderNext UI with unknown width"),
+    filters = listOf(
+        methodCall(reference = { RenderNextUIFeatureFlagFingerprint() }),
+        methodCall(smali = $$"Landroid/view/View$MeasureSpec;->getMode(I)I"),
+        // NexAlloy: change the width check and the width passed to the RenderNext constructor only.
+        methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf("Z", "Ljava/lang/Object;"), returnType = "V"),
+        methodCall(smali = $$"Landroid/view/View$MeasureSpec;->getSize(I)I"),
+        methodCall(name = "<init>", parameters = listOf(
+            "Lcom/google/android/libraries/multiplatform/elements/ElementsServices;",
+            "Landroid/content/Context;", "I", "I"
+        ))
+    )
+) {
+    // NexAlloy: 21.51 adds a second int after the width spec. Only the container and width are used.
+    override fun matchesMethod(method: MethodData) = method.parameters.let {
+        it.firstOrNull() == "Landroid/view/ViewGroup;" && it.getOrNull(4) == "I"
+    }
+}
+
+/**
+ * The presenter that draws a RenderNext element in a view of its own.
+ * Matches the check that the presentation gives it the services of RenderNext.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object RenderNextElementsViewPresenterFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("L", "Ljava/lang/Object;"),
+    strings = listOf(
+        "RenderNextPresenter.ELEMENTS_SERVICES_KEY",
+        "ElementsServices not provided in PresentContext so ElementsView cannot be initialized. Either provide it inside the PresentContext or call present with ElementsServices."
+    ),
+    filters = listOf(
+        // NexAlloy: the presenter reads the services through a supplier in the presentation context.
+        methodCall(parameters = listOf("Ljava/lang/String;"), returnType = "Ljava/lang/Object;"),
+        methodCall(opcode = Opcode.INVOKE_INTERFACE, parameters = listOf(), returnType = "Ljava/lang/Object;"),
+        checkCast("Lcom/google/android/libraries/multiplatform/elements/ElementsServices;"),
+        opcode(Opcode.IF_NEZ, location = MatchAfterWithin(3))
+    )
+)
+
+/**
+ * Builds the configuration of RenderNext from the feature flags of the app.
+ * Matches the read of the first flag. 21.33+
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object RenderNextConfigFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    filters = listOf(
+        literal(45822394L)
+    )
+)
+
+/**
+ * Presents an element of a list with RenderNext, or with Litho if RenderNext can't draw it.
+ * Matches the check that the element is meant to be drawn with RenderNext, its class.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object HybridElementPresenterFingerprint : Fingerprint(
+    returnType = "V",
+    strings = listOf(
+        "HybridElementPresenter requires a known width to use RenderNext.",
+        "HybridElementPresenter: ElementsServices not provided through builder or PresentContext."
+    ),
+    filters = listOf(
+        opcode(Opcode.INSTANCE_OF)
+    )
+)
+
+/**
+ * The constructor of the presenters of a list, given as the providers of the presenters by the
+ * class of the item they present. Matches the call to the constructor of the superclass.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object PresenterViewPoolConstructorFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
+    parameters = listOf("Ljava/util/Map;", "Ljava/util/Map;"),
+    strings = listOf(
+        "Duplicate keys are not allowed in the maps provided to BasePresenterViewPool.Repeated entries: "
+    ),
+    filters = listOf(
+        methodCall(smali = "Ljava/lang/Object;-><init>()V", location = MatchFirst())
+    )
+)
+
+/**
+ * Gives the view type of an item of a list: the index of the presenter registered for its class,
+ * or -1 if the list has none, and then the item is drawn as an empty space.
+ * Matches the read of the view types by class.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object PresenterViewTypeFingerprint : Fingerprint(
+    classFingerprint = PresenterViewPoolConstructorFingerprint,
+    returnType = "I",
+    parameters = listOf("Ljava/lang/Object;"),
+    strings = listOf("AutoValue_"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Ljava/util/Map;"),
+        methodCall(
+            smali = "Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;",
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
+/**
+ * Registers the factory of the presenter of the items of a class.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object RegisterPresenterFactoryFingerprint : Fingerprint(
+    classFingerprint = PresenterViewPoolConstructorFingerprint,
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Class;", "L"),
+    strings = listOf(
+        "Attempted to register a presenter factory with the same model type twice.model=%s  registered=%s  new=%s"
+    )
+)
+
+/**
+ * Creates the presenter of a view type. Matches the cast of the provider of the presenter.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object CreatePresenterFingerprint : Fingerprint(
+    classFingerprint = PresenterViewPoolConstructorFingerprint,
+    returnType = "L",
+    parameters = listOf("I", "Landroid/view/ViewGroup;"),
+    filters = listOf(
+        methodCall(smali = "Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;"),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        opcode(Opcode.CHECK_CAST, location = MatchAfterImmediately()),
+        opcode(Opcode.INVOKE_INTERFACE, location = MatchAfterImmediately())
+    )
+)
+
+/**
+ * The factory that gives the presenter of a provider, as the app registers the presenter of
+ * the elements drawn with RenderNext. Matches the read of the provider.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object ProviderPresenterFactoryFingerprint : Fingerprint(
+    interfaces = { listOf(RegisterPresenterFactoryFingerprint().paramTypes[1].descriptor) },
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    parameters = listOf("Landroid/view/ViewGroup;"),
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            type = { CreatePresenterFingerprint.instructionMatches[2].instruction.classRef!!.descriptor },
+            location = MatchFirst()
+        ),
+        opcode(Opcode.INVOKE_INTERFACE, location = MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        opcode(Opcode.CHECK_CAST, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately())
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val renderNextEnablementCheckResults = findMethodListDirect {
+    RenderNextEnablementCheckResultFingerprint.matchAll().map { it.method }
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val renderNextPresenterContext = findFieldDirect {
+    RenderNextElementsViewPresenterFingerprint().declaredClass!!.fields.single {
+        it.typeSign == "Landroid/content/Context;"
+    }
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val renderNextPresentationLookup = findMethodDirect {
+    RenderNextElementsViewPresenterFingerprint.instructionMatches[0].instruction.methodRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+@get:AllowAbstract
+internal val renderNextServicesGetter = findMethodDirect {
+    RenderNextElementsViewPresenterFingerprint.instructionMatches[1].instruction.methodRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val renderNextConfigFlagReaders = findMethodListDirect {
+    RenderNextConfigFingerprint().instructions.mapNotNull { it.methodRef }
+        .filter { it.descriptor.endsWith("JZ)Z") }.distinctBy { it.descriptor }
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val renderNextElementClass = findClassDirect {
+    HybridElementPresenterFingerprint.instructionMatches.first().instruction.classRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val presenterViewTypes = findFieldDirect {
+    PresenterViewTypeFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val providerPresenterFactoryConstructor = findMethodDirect {
+    val factory = ProviderPresenterFactoryFingerprint.match()
+    val provider = factory.instructionMatches.first().instruction.fieldRef!!.typeSign
+    factory.method.declaredClass!!.methods.single {
+        it.isConstructor && it.paramTypes.singleOrNull()?.descriptor == provider
+    }
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val imageSourceTintColor = findMethodDirect {
+    ImageSourceTintFingerprint.instructionMatches.first().instruction.methodRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val renderNextUiWidthCheck = findMethodDirect {
+    RenderNextUiPresenterFingerprint.instructionMatches[2].instruction.methodRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val renderNextUiConstructor = findMethodDirect {
+    RenderNextUiPresenterFingerprint.instructionMatches.last().instruction.methodRef!!
+}

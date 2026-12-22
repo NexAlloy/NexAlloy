@@ -5,7 +5,6 @@ import android.view.View
 import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
 import app.morphe.extension.youtube.patches.ShortsActionButtonsPatch
 import app.morphe.extension.youtube.patches.components.ShortsFilter
-import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.callMethod
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.resourceMappings
@@ -198,30 +197,6 @@ val HideShortsComponents = patch(
     ShortsPlayerViewCreatedFingerprint.hookMethod {
         before { ShortsActionButtonsPatch.onShortsViewCreated(it.args[0] as View) }
     }
-
-    // region Disable experimental Shorts flags.
-
-    // Flags might be present in earlier targets, but they are not found in 19.47.53.
-    // If these flags are forced on, the experimental layout is still not used, and
-    // it appears the features requires additional server side data to fully use.
-
-    // Experimental Shorts player uses Android native buttons and not Litho,
-    // and the layout is provided by the server.
-    //
-    // Since the buttons are native components and not Litho, it should be possible to
-    // fix the RYD Shorts loading delay by asynchronously loading RYD and updating
-    // the button text after RYD has loaded.
-    ShortsExperimentalPlayerFeatureFlagFingerprint.hookMethod(
-        XC_MethodReplacement.returnConstant(
-            false
-        )
-    )
-
-    // Experimental UI renderer must also be disabled since it requires the
-    // experimental Shorts player. If this is enabled but Shorts player
-    // is disabled then the app crashes when the Shorts player is opened.
-    RenderNextUIFeatureFlagFingerprint.hookMethod(XC_MethodReplacement.returnConstant(false))
-    // endregion
 
     // region Disable double-tap to like.
 

@@ -43,7 +43,6 @@ private fun requestUriMatches() = Fingerprint(
     )
 ).matchAll()
 
-@get:RequireAppVersion("20.30.000")
 val innerTubeRequestBodyMethods = findMethodListDirect {
     requestUriMatches().flatMap { uri ->
         Fingerprint(
@@ -72,13 +71,10 @@ private fun requestFields() = requestUriMatches().map { uri ->
     request to instructions[endpointIndex].fieldRef!!
 }
 
-@get:RequireAppVersion("20.30.000")
 val innerTubeRequestFields = findFieldListDirect { requestFields().map { it.first }.distinct() }
 
-@get:RequireAppVersion("20.30.000")
 val innerTubeEndpointFields = findFieldListDirect { requestFields().map { it.second }.distinct() }
 
-@get:RequireAppVersion("20.30.000")
 val configInfoField = findFieldDirect {
     Fingerprint(
         definingClass = requestUriMatches().first().method.declaredClass!!.descriptor,
@@ -100,13 +96,10 @@ private fun configInfoFields() = Fingerprint(
     )
 ).instructionMatches.map { it.instruction.fieldRef!! }
 
-@get:RequireAppVersion("20.30.000")
 val coldConfigDataField = findFieldDirect { configInfoFields()[0] }
 
-@get:RequireAppVersion("20.30.000")
 val coldHashDataField = findFieldDirect { configInfoFields()[1] }
 
-@get:RequireAppVersion("20.30.000")
 val configInfoBuildMethod = findMethodDirect {
     val method = innerTubeRequestBodyMethods().first()
     val assignment = method.instructions.indexOfFirst {
@@ -191,7 +184,7 @@ internal object ProtobufListMakeImmutableFingerprint : Fingerprint(
 
 context(dexkit: DexKitBridge)
 private fun watchNextRowsMatch() = WatchNextResponseParserFingerprint.instructionMatches[2]
-    .instruction.fieldRef!!.declaredClass!!.descriptor.let { resultsType ->
+    .instruction.fieldRef!!.declaredClass.descriptor.let { resultsType ->
         Fingerprint(
             definingClass = WatchNextResponseModelClassResolverFingerprint.instructionMatches.last().instruction.classRef!!.descriptor,
             accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL),
@@ -202,10 +195,80 @@ private fun watchNextRowsMatch() = WatchNextResponseParserFingerprint.instructio
                     type = protobufListIsModifiableMethod(dexkit).declaredClass!!.descriptor),
                 methodCall(opcode = Opcode.INVOKE_INTERFACE, name = "iterator", location = MatchAfterImmediately()),
                 fieldAccess(opcode = Opcode.IGET_OBJECT,
-                    type = RelatedItemSectionFingerprint.instructionMatches[1].instruction.fieldRef!!.declaredClass!!.descriptor)
+                    type = RelatedItemSectionFingerprint.instructionMatches[1].instruction.fieldRef!!.declaredClass.descriptor)
             )
         ).match()
     }
 
 val watchNextRowsMethod = findMethodDirect { watchNextRowsMatch().method }
 val watchNextSectionsField = findFieldDirect { watchNextRowsMatch().instructionMatches.first().instruction.fieldRef!! }
+
+/**
+ * Makes the layout of a Litho text. Matches the read of the most lines the text can have,
+ * and the read of the text after it.
+ */
+internal object LithoTextLayoutMaxLinesFingerprint : Fingerprint(
+    returnType = "Landroid/text/Layout;",
+    parameters = listOf(),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET, type = "I"),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Ljava/lang/CharSequence;", location = MatchAfterWithin(3)),
+        methodCall(definingClass = "Landroid/text/BoringLayout;", name = "isBoring", location = MatchAfterWithin(3)),
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "setMaxLines")
+    )
+)
+
+/**
+ * Makes the layout of a RenderNext text, 21.25+. The parameters include the text and the most lines it can have.
+ * There are two of them, one for each type of the texts.
+ */
+private object RenderNextTextLayoutMaxLinesFingerprint : Fingerprint(
+    returnType = "Landroid/text/Layout;",
+    parameters = listOf(
+        "Ljava/lang/CharSequence;",
+        "Landroid/text/TextPaint;",
+        "I", // Width.
+        $$"Landroid/text/Layout$Alignment;",
+        "Landroid/text/TextDirectionHeuristic;",
+        "Z",
+        "Z",
+        $$"Landroid/text/TextUtils$TruncateAt;",
+        "I", // Max lines.
+        "Z",
+        "L",
+        "L",
+        "Ljava/lang/Integer;"
+    ),
+    filters = listOf(
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "setMaxLines")
+    )
+)
+
+/**
+ * The number of lines that RenderNext keeps of a text laid out without a limit, 21.25+.
+ * The parameters are the most lines the text can have, its height measure spec, and its layout.
+ */
+@RequireAppVersion(minVersion = "21.25.000")
+internal object RenderNextTextLineCountFingerprint : Fingerprint(
+    returnType = "I",
+    parameters = listOf("I", "I", "Landroid/text/Layout;"),
+    filters = listOf(
+        methodCall(smali = "Landroid/text/Layout;->getLineForVertical(I)I"),
+        methodCall(smali = "Ljava/lang/Math;->min(II)I")
+    )
+)
+
+internal val lithoLayoutParams = findFieldDirect {
+    val layout = LithoTextLayoutMaxLinesFingerprint.match()
+    val type = layout.instructionMatches[0].instruction.fieldRef!!.declaredClass.descriptor
+    layout.method.declaredClass!!.fields.single { it.typeSign == type }
+}
+
+internal val lithoLayoutText = findFieldDirect {
+    LithoTextLayoutMaxLinesFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.25.000")
+internal val renderNextTextLayouts = findMethodListDirect {
+    RenderNextTextLayoutMaxLinesFingerprint.matchAll().map { it.method }
+}

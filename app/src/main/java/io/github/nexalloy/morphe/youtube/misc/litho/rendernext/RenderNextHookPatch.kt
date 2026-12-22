@@ -8,6 +8,7 @@
 package io.github.nexalloy.morphe.youtube.misc.litho.rendernext
 
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
@@ -15,15 +16,15 @@ import android.text.Layout
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import app.morphe.extension.shared.patches.ElementHostsPatch
-import app.morphe.extension.shared.patches.ElementHostsPatch.BackgroundPaintUnitInterface
-import app.morphe.extension.shared.patches.ElementHostsPatch.ImagePaintUnitInterface
-import app.morphe.extension.shared.patches.ElementHostsPatch.NodeViewInterface
-import app.morphe.extension.shared.patches.ElementHostsPatch.PaintUnitInterface
-import app.morphe.extension.shared.patches.ElementHostsPatch.PaintUnitLayerInterface
-import app.morphe.extension.shared.patches.ElementHostsPatch.PaintUnitsInterface
-import app.morphe.extension.shared.patches.ElementHostsPatch.SinglePaintUnitInterface
-import app.morphe.extension.shared.patches.ElementHostsPatch.TextPaintUnitInterface
+import app.morphe.extension.shared.patches.RenderNextElementsPatch
+import app.morphe.extension.shared.patches.RenderNextElementsPatch.BackgroundPaintUnitInterface
+import app.morphe.extension.shared.patches.RenderNextElementsPatch.ImagePaintUnitInterface
+import app.morphe.extension.shared.patches.RenderNextElementsPatch.NodeViewInterface
+import app.morphe.extension.shared.patches.RenderNextElementsPatch.PaintUnitInterface
+import app.morphe.extension.shared.patches.RenderNextElementsPatch.PaintUnitLayerInterface
+import app.morphe.extension.shared.patches.RenderNextElementsPatch.PaintUnitsInterface
+import app.morphe.extension.shared.patches.RenderNextElementsPatch.SinglePaintUnitInterface
+import app.morphe.extension.shared.patches.RenderNextElementsPatch.TextPaintUnitInterface
 import app.morphe.extension.shared.patches.components.ContextInterface
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.morphe.shared.misc.litho.hosts.lithoHostsPatch
@@ -57,7 +58,7 @@ private fun PatchExecutor.registerPaintUnits() {
     // Some node views draw a single paint unit after the others. 20.26 has no such views.
     val singles = if (is_20_51_or_greater) ::singlePaintUnits.fieldList else emptyList()
     for (field in ::paintUnitLists.fieldList) {
-        ElementHostsPatch.PAINT_UNITS.register(field.declaringClass) { view ->
+        RenderNextElementsPatch.PAINT_UNITS.register(field.declaringClass) { view ->
             object : PaintUnitsInterface, SinglePaintUnitInterface {
                 override fun patch_getPaintUnits() = field.get(view) as? List<*>
                 override fun patch_getPaintUnit() = singles.firstOrNull { it.declaringClass.isInstance(view) }?.get(view)
@@ -70,10 +71,10 @@ private fun PatchExecutor.registerPaintUnits() {
         val units = PaintUnitLayerGetPaintUnitsFingerprint.method
         val renderNode = ::paintLayerRenderNode.field
         val owner = ::paintLayerOwner.field
-        ElementHostsPatch.PAINT_UNITS.register(units.declaringClass) { layer ->
+        RenderNextElementsPatch.PAINT_UNITS.register(units.declaringClass) { layer ->
             PaintUnitsInterface { units.invoke(layer) as? List<*> }
         }
-        ElementHostsPatch.LAYER.register(units.declaringClass) { layer ->
+        RenderNextElementsPatch.LAYER.register(units.declaringClass) { layer ->
             object : PaintUnitLayerInterface {
                 override fun patch_getRenderNode() = renderNode.get(layer)
                 override fun patch_getOwner() = owner.get(layer)
@@ -85,7 +86,7 @@ private fun PatchExecutor.registerPaintUnits() {
     val getNodeId = PaintUnitGetNodeIdFingerprint.method
     val draw = PaintUnitDrawFingerprint.method
     val bounds = if (is_20_51_or_greater) PaintUnitGetBoundsFingerprint.method else null
-    ElementHostsPatch.PAINT_UNIT.register(draw.declaringClass) { unit ->
+    RenderNextElementsPatch.PAINT_UNIT.register(draw.declaringClass) { unit ->
         object : PaintUnitInterface {
             override fun patch_getNodeId() = getNodeId.invoke(unit) as Int
 
@@ -103,7 +104,7 @@ private fun PatchExecutor.registerPaintUnits() {
     val color = ::backgroundPaintUnitColor.field
     val border = ::backgroundPaintUnitBorder.field
     val drawable = ::backgroundPaintUnitDrawable.field
-    ElementHostsPatch.BACKGROUND.register(owner.declaringClass) { unit ->
+    RenderNextElementsPatch.BACKGROUND.register(owner.declaringClass) { unit ->
         object : BackgroundPaintUnitInterface {
             override fun patch_getOwner() = owner.get(unit)
             override fun patch_drawsNothing() = color.getInt(unit) ushr 24 == 0 &&
@@ -118,7 +119,7 @@ private fun PatchExecutor.registerTextUnits() {
     val renderNode = layout.declaringClass.declaredFields.firstOrNull {
         it.type.name == "android.graphics.RenderNode" && !Modifier.isStatic(it.modifiers)
     }?.apply { isAccessible = true }
-    ElementHostsPatch.TEXT.register(layout.declaringClass) { unit ->
+    RenderNextElementsPatch.TEXT.register(layout.declaringClass) { unit ->
         object : TextPaintUnitInterface {
             override fun patch_getText() = if (text == null) patch_getLayout()?.text else text.invoke(unit) as? CharSequence
             override fun patch_getLayout() = layout.get(unit) as? Layout
@@ -137,8 +138,8 @@ private fun PatchExecutor.registerImageUnits() {
         ImageSourceIconFingerprint.hookMethod(scopedHook(::imageSourceIconGetter.method) {
             after {
                 if (innerDepth != 0 || it.hasThrowable()) return@after
-                ElementHostsPatch.setLoadingImageSource(outerParam.args[1])
-                ElementHostsPatch.setLoadingIcon(it.result)
+                RenderNextElementsPatch.setLoadingImageSource(outerParam.args[1])
+                RenderNextElementsPatch.setLoadingIcon(it.result)
             }
         })
         ImageSourceIconFingerprint.method.parameterTypes[1]
@@ -146,7 +147,7 @@ private fun PatchExecutor.registerImageUnits() {
 
     for (field in ::imageDrawables.fieldList) {
         val sources = if (sourceType == null) emptyList() else imageSources(field.declaringClass, sourceType)
-        ElementHostsPatch.IMAGE.register(field.declaringClass) { unit ->
+        RenderNextElementsPatch.IMAGE.register(field.declaringClass) { unit ->
             object : ImagePaintUnitInterface {
                 override fun patch_getDrawable() = field.get(unit) as? Drawable
                 override fun patch_getImageSources() = Array(sources.size) { sources[it](unit) }
@@ -177,7 +178,7 @@ private fun PatchExecutor.registerNodeViews() {
         val processor = NodeViewGetProcessorFingerprint.method
         val keyPath = NodeViewGetKeyPathFingerprint.method
         for (layout in ::nodeViewLayouts.dexMethodList) {
-            ElementHostsPatch.NODE_VIEW.register(classLoader.loadClass(layout.declaredClassName)) { view ->
+            RenderNextElementsPatch.NODE_VIEW.register(classLoader.loadClass(layout.declaredClassName)) { view ->
                 NodeViewInterface { processor.invoke(view)?.let { keyPath.invoke(view, it) as? String } }
             }
         }
@@ -186,8 +187,8 @@ private fun PatchExecutor.registerNodeViews() {
     // The native processor knows the element from 21.13. Remember it for root views and styled texts.
     if (!is_21_13_or_greater) return
     val relayout = NodeTreeProcessorRelayoutNodeFingerprint.method
-    ElementHostsPatch.NODE_TREE_PROCESSOR.register(relayout.declaringClass) { processor ->
-        ElementHostsPatch.NodeTreeProcessorInterface { nodeId -> relayout.invoke(processor, nodeId, null) }
+    RenderNextElementsPatch.NODE_TREE_PROCESSOR.register(relayout.declaringClass) { processor ->
+        RenderNextElementsPatch.NodeTreeProcessorInterface { nodeId -> relayout.invoke(processor, nodeId, null) }
     }
     val setters = ::setMeasuredElements.dexMethodList.toMutableList()
     // 21.28+ also passes the element without a width. 21.17–21.26 have two measured setters.
@@ -195,21 +196,26 @@ private fun PatchExecutor.registerNodeViews() {
     setters.forEach { setter ->
         setter.hookMethod {
             if (setter.isConstructor) {
-                before { ElementHostsPatch.setProcessorElement(it.args[0], it.args[1] as ByteArray) }
+                before { RenderNextElementsPatch.setProcessorElement(it.args[0], it.args[1] as ByteArray) }
             } else {
-                before { ElementHostsPatch.setProcessorElement(it.thisObject, it.args[0] as ByteArray) }
+                before { RenderNextElementsPatch.setProcessorElement(it.thisObject, it.args[0] as ByteArray) }
             }
         }
     }
     NodeTreeProcessorAttachFingerprint.hookMethod {
-        before { ElementHostsPatch.setProcessorRootView(it.thisObject, it.args[0] as View) }
+        before { RenderNextElementsPatch.setProcessorRootView(it.thisObject, it.args[0] as View) }
     }
     ::nodeTreeProcessorNativeCalls.dexMethodList.forEach { method ->
         method.hookMethod {
-            before { ElementHostsPatch.setRunningProcessor(it.thisObject) }
+            before { RenderNextElementsPatch.setRunningProcessor(it.thisObject) }
         }
     }
 }
+
+// Keep the order of the injected calls. Xposed would run separate after-hooks in reverse order.
+private val layoutHooks = mutableListOf<(ViewGroup) -> Unit>()
+private val touchHooks = mutableListOf<(ViewGroup, MotionEvent) -> Boolean>()
+private val textHooks = mutableListOf<(ContextInterface, CharSequence) -> CharSequence>()
 
 /**
  * Calls the hook with the RenderNext view group, the root view of an element or a node view group in it,
@@ -218,9 +224,13 @@ private fun PatchExecutor.registerNodeViews() {
  * @param hook A method that takes a [android.view.ViewGroup] and returns void.
  */
 internal fun PatchExecutor.hookRenderNextLayout(hook: (ViewGroup) -> Unit) {
+    layoutHooks.add(hook)
+    if (layoutHooks.size > 1) return
     ::paintUnitOwnerLayouts.dexMethodList.forEach { method ->
         method.hookMethod {
-            after { if (!it.hasThrowable()) hook(it.thisObject as ViewGroup) }
+            after { param ->
+                if (!param.hasThrowable()) layoutHooks.forEach { it(param.thisObject as ViewGroup) }
+            }
         }
     }
 }
@@ -234,9 +244,44 @@ internal fun PatchExecutor.hookRenderNextLayout(hook: (ViewGroup) -> Unit) {
  */
 internal fun PatchExecutor.hookRenderNextTouch(hook: (ViewGroup, MotionEvent) -> Boolean) {
     if (!is_20_51_or_greater) return
+    // Every touch handler is inserted at the start of the method.
+    touchHooks.add(0, hook)
+    if (touchHooks.size > 1) return
     ::paintUnitOwnerTouches.dexMethodList.forEach { method ->
         method.hookMethod {
-            before { if (hook(it.thisObject as ViewGroup, it.args[0] as MotionEvent)) it.result = true }
+            before { param ->
+                val view = param.thisObject as ViewGroup
+                val event = param.args[0] as MotionEvent
+                if (touchHooks.any { it(view, event) }) param.result = true
+            }
+        }
+    }
+}
+
+/**
+ * Hooks the background colors that RenderNext draws.
+ * The color is hooked every time it is drawn, so a view is invalidated to choose its colors again.
+ */
+internal fun PatchExecutor.hookRenderNextBackgroundColor(hook: (Any, Int) -> Int) {
+    val paint = ::backgroundPaint.field
+    val setColor = Paint::class.java.getMethod("setColor", Int::class.javaPrimitiveType)
+    BackgroundPaintUnitDrawFingerprint.hookMethod(scopedHook(setColor) {
+        before {
+            // The border and drawable can set their own paint colors in the same call.
+            if (innerDepth == 0 && it.thisObject === paint.get(null)) {
+                it.args[0] = hook(outerParam.thisObject, it.args[0] as Int)
+            }
+        }
+    })
+}
+
+/**
+ * Hooks the images that RenderNext draws. Return true to skip drawing the image.
+ */
+internal fun PatchExecutor.hookRenderNextImageDraw(hook: (Any, Canvas) -> Boolean) {
+    ::imagePaintUnitDraws.dexMethodList.forEach { draw ->
+        draw.hookMethod {
+            before { if (hook(it.thisObject, it.args[0] as Canvas)) it.result = null }
         }
     }
 }
@@ -244,17 +289,20 @@ internal fun PatchExecutor.hookRenderNextTouch(hook: (ViewGroup, MotionEvent) ->
 /**
  * Hooks the texts that RenderNext lays out, like [io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString]
  * does for Litho. The extension method gets the context of the whole element, see
- * ElementHostsPatch.getRunningProcessorContext(), and is not called for a text without one.
+ * RenderNextElementsPatch.getRunningProcessorContext(), and is not called for a text without one.
  * The patch must depend on [renderNextHookPatch].
  */
 internal fun PatchExecutor.hookRenderNextSpannableString(hook: (ContextInterface, CharSequence) -> CharSequence) {
     if (!is_21_13_or_greater) return
+    textHooks.add(hook)
+    if (textHooks.size > 1) return
     ::renderNextStyledTexts.dexMethodList.forEach { method ->
         method.hookMethod {
             after {
+                if (it.hasThrowable()) return@after
                 val text = it.result as? CharSequence ?: return@after
-                val context = ElementHostsPatch.getRunningProcessorContext() ?: return@after
-                it.result = hook(context, text)
+                val context = RenderNextElementsPatch.getRunningProcessorContext() ?: return@after
+                it.result = textHooks.fold(text) { current, transform -> transform(context, current) }
             }
         }
     }
