@@ -61,6 +61,7 @@ import io.github.nexalloy.morphe.youtube.misc.engagement.EngagementPanelHook
 import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.litho.node.TreeNodeElementHook
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextSpannableString
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextTouch
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseIdHook
@@ -167,6 +168,7 @@ val HideLayoutComponents = patch(
         SwitchPreference("morphe_hide_comments_filter_bar_options", summary = true),
         SwitchPreference("morphe_hide_comments_gifs_and_images", summary = true),
         SwitchPreference("morphe_hide_comments_none_yet"),
+        SwitchPreference("morphe_hide_comments_preview_comment", summary = true),
         SwitchPreference("morphe_hide_comments_preview_comment_cards", summary = true),
         SwitchPreference("morphe_hide_comments_topics", summary = true),
         SwitchPreference("morphe_hide_comments_visit_the_community_section")
@@ -718,6 +720,10 @@ val HideLayoutComponents = patch(
     // region hide comments carousel and Topics, and disable collapsing of the replies
 
     hookElement(CommentsFilter::onCommentsLoaded)
+
+    // The title of the carousel scrolls its pages while the preview comment is hidden.
+    // Litho uses the touch listener of the view.
+    hookRenderNextTouch(CommentsFilter::onRenderNextTouch)
 
     // endregion
 

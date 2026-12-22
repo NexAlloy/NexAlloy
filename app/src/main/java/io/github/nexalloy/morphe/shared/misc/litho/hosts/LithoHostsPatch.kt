@@ -7,9 +7,9 @@
 
 package io.github.nexalloy.morphe.shared.misc.litho.hosts
 
-import app.morphe.extension.shared.patches.ElementHostsPatch
-import app.morphe.extension.shared.patches.ElementHostsPatch.LithoHostInterface
-import app.morphe.extension.shared.patches.ElementHostsPatch.TextContentInterface
+import app.morphe.extension.shared.patches.LithoHostsPatch
+import app.morphe.extension.shared.patches.LithoHostsPatch.LithoHostInterface
+import app.morphe.extension.shared.patches.LithoHostsPatch.TextContentInterface
 import io.github.nexalloy.patch
 
 /**
@@ -20,11 +20,11 @@ internal val lithoHostsPatch = patch(
 ) {
     val content = ComponentHostTextContentFingerprint.method
     val items = TextContentGetTextItemsFingerprint.method
-    ElementHostsPatch.LITHO_HOST.register(content.declaringClass) { host ->
+    LithoHostsPatch.LITHO_HOST.register(content.declaringClass) { host ->
         LithoHostInterface { content.invoke(host) }
     }
     // Every Litho text content implements this interface, including mounted text drawables.
-    ElementHostsPatch.TEXT_CONTENT.register(items.declaringClass) { text ->
+    LithoHostsPatch.TEXT_CONTENT.register(items.declaringClass) { text ->
         @Suppress("UNCHECKED_CAST")
         TextContentInterface { items.invoke(text) as List<CharSequence> }
     }

@@ -422,6 +422,10 @@ internal val singlePaintUnits = findFieldListDirect {
     SinglePaintUnitOwnerOnDrawFingerprint.matchAll().map { it.instructionMatches[1].instruction.fieldRef!! }
 }
 
+internal val imagePaintUnitDraws = findMethodListDirect {
+    ImagePaintUnitDrawFingerprint.matchAll().map { it.method }
+}
+
 internal val imageDrawables = findFieldListDirect {
     ImagePaintUnitDrawFingerprint.matchAll().map { it.instructionMatches.first().instruction.fieldRef!! }
 }
@@ -493,6 +497,10 @@ internal val paintLayerOwner = findFieldDirect {
     PaintUnitLayerGetPaintUnitsFingerprint().declaredClass!!.fields.first {
         !Modifier.isStatic(it.accessFlags) && it.typeSign == PAINT_UNIT_OWNER_CLASS
     }
+}
+
+internal val backgroundPaint = findFieldDirect {
+    BackgroundPaintUnitDrawFingerprint.instructionMatches.first().instruction.fieldRef!!
 }
 
 internal val backgroundPaintUnitOwner = findFieldDirect {
