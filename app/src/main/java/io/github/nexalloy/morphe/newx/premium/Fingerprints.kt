@@ -24,8 +24,8 @@ internal fun homeNavStateParameterIndex(parameters: List<String>): Int? {
     return states.firstOrNull()
 }
 
-// X 12.54 moved the home navigation bar composable out of com.x.home.tabbed, so anchor on its own title tag.
-// The scaffold siblings also take the home navigation state, but use callbacks that accept arguments.
+// SexAlloy: X 12.54 moved the home navigation bar composable out of com.x.home.tabbed, so anchor on its own title tag.
+// Other home composables also take the home navigation state, but use callbacks that accept arguments.
 internal object HomeNavUpsell : Fingerprint(
     returnType = "V",
     strings = listOf("home_navigation_bar_title"),
