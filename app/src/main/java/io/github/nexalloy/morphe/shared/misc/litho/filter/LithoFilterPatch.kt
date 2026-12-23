@@ -114,12 +114,21 @@ internal fun sharedLithoFilterPatch(
         val decorators = CommandEventDataDecoratorsFingerprint.method
         val dataField = ::listItemDecoratorDataField.field
         val itemField = ::listItemDataField.field
+        val holderField = ::listItemDecoratorHolderField.field
+        val elementItem = ElementItemConstructorFingerprint.declaredClass
         commandEventDataDecorators = { context ->
             (decorators.invoke(context) as? List<*>)?.map { decorator ->
-                if (dataField.declaringClass.isInstance(decorator)) {
+                // The decorator of an element laid out on the main thread is in a holder.
+                // Other items, such as native items, can show more than the element.
+                val held = holderField.declaringClass.isInstance(decorator)
+                if (held || dataField.declaringClass.isInstance(decorator)) {
                     object : LithoFilterPatch.ListItemDecoratorInterface {
-                        override fun patch_getListItem(): Any? =
-                            dataField.get(decorator)?.let { itemField.get(it) }
+                        override fun patch_getListItem(): Any? {
+                            val current = if (held) holderField.get(decorator) else decorator
+                            if (!dataField.declaringClass.isInstance(current)) return null
+                            val item = dataField.get(current)?.let { itemField.get(it) }
+                            return if (!held || elementItem.isInstance(item)) item else null
+                        }
                     }
                 } else decorator
             }

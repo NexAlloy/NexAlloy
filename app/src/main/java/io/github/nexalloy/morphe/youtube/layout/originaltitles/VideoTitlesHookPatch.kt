@@ -81,23 +81,7 @@ internal val videoTitlesHookPatch = patch(
     })
 
     // The playlist panel on the watch page does not use Litho.
-    val titleFields = ::playlistPanelTitleFields.fieldList
-    val videoIdFields = ::playlistPanelVideoIdFields.fieldList
-    ::playlistPanelVideoBindMethods.dexMethodList.forEach { method ->
-        val holderClass = method.toMethod().declaringClass
-        val titleField = titleFields.single { it.declaringClass == holderClass }
-        // Video id is stored in a field of the view holder.
-        val videoIdField = videoIdFields.single { it.declaringClass == holderClass }
-        method.hookMethod {
-            after {
-                if (it.hasThrowable()) return@after
-                RestoreOriginalTitlesPatch.restoreOriginalTitle(
-                    titleField.get(it.thisObject) as? TextView,
-                    videoIdField.get(it.thisObject) as? String
-                )
-            }
-        }
-    }
+    hookPlaylistPanelVideoTitle(RestoreOriginalTitlesPatch::restoreOriginalTitle)
 
     val findViewById = View::class.java.getMethod("findViewById", Int::class.javaPrimitiveType)
 
@@ -171,6 +155,27 @@ internal val videoTitlesHookPatch = patch(
                 }
             }
         })
+    }
+}
+
+/** Calls the extension after the title of a video of the playlist panel is set. */
+internal fun PatchExecutor.hookPlaylistPanelVideoTitle(callback: (TextView?, String?) -> Unit) {
+    val titleFields = ::playlistPanelTitleFields.fieldList
+    val videoIdFields = ::playlistPanelVideoIdFields.fieldList
+    ::playlistPanelVideoBindMethods.dexMethodList.forEach { method ->
+        val holderClass = method.toMethod().declaringClass
+        val titleField = titleFields.single { it.declaringClass == holderClass }
+        // Video id is stored in a field of the view holder.
+        val videoIdField = videoIdFields.single { it.declaringClass == holderClass }
+        method.hookMethod {
+            after {
+                if (it.hasThrowable()) return@after
+                callback(
+                    titleField.get(it.thisObject) as? TextView,
+                    videoIdField.get(it.thisObject) as? String
+                )
+            }
+        }
     }
 }
 

@@ -34,7 +34,7 @@ internal fun PatchExecutor.registerNewXSettings() {
         ).any(::isPatchEnabled)
     ) {
         SettingsRegistry.registerCategory(
-            CONTENT, "piko_newx_category_content_title", "piko_newx_category_content_summary",
+            CONTENT, "piko_newx_category_content_title", null,
             "ic_vector_bulleted_list", 200,
         )
         if (isPatchEnabled(RemoveAds)) {
@@ -58,7 +58,7 @@ internal fun PatchExecutor.registerNewXSettings() {
     }
     if (isPatchEnabled(CustomSharingDomain) || isPatchEnabled(ClearTrackingParams)) {
         SettingsRegistry.registerCategory(
-            LINKS, "piko_newx_category_links_title", "piko_newx_category_links_summary",
+            LINKS, "piko_newx_category_links_title", null,
             "ic_vector_globe_stroke", 450,
         )
         if (isPatchEnabled(CustomSharingDomain)) {

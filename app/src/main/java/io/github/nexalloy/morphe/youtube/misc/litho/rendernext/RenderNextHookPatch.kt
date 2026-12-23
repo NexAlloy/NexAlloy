@@ -51,6 +51,7 @@ internal val renderNextHookPatch = patch(
     registerPaintUnits()
     registerTextUnits()
     registerImageUnits()
+    RenderNextElementsPatch.animationPaintUnitClass = AnimationPaintUnitLoadFingerprint.declaredClass
     registerNodeViews()
 }
 

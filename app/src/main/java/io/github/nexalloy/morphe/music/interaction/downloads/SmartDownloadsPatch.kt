@@ -11,20 +11,19 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsMenuItem
 import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsPatch
-import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsPatch.CommandResolver
+import app.morphe.extension.music.shared.CommandResolvers
+import app.morphe.extension.music.shared.CommandResolvers.CommandResolver
 import app.morphe.extension.music.settings.preference.SmartDownloadsCleanupPreference
 import app.morphe.extension.music.settings.preference.SmartDownloadsStatusPreference
-import app.morphe.extension.shared.settings.preference.SeekBarPreference
-import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.music.video.information.musicVideoInformationPatch
 import io.github.nexalloy.morphe.music.video.information.musicVideoTimeHook
 import io.github.nexalloy.morphe.shared.MediaSessionSetMetadataFingerprint
 import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.hookVoteRequests
 import io.github.nexalloy.morphe.shared.misc.downloads.ResolveCommandFingerprint
-import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
@@ -60,16 +59,8 @@ internal val smartDownloadsPatch = patch(
                     key = "morphe_music_smart_downloads_storage_category",
                     sorting = Sorting.UNSORTED,
                     preferences = setOf(
-                        NonInteractivePreference(
-                            key = "morphe_music_smart_downloads_max_songs",
-                            tag = SeekBarPreference::class.java,
-                            selectable = true
-                        ),
-                        NonInteractivePreference(
-                            key = "morphe_music_smart_downloads_max_storage",
-                            tag = SeekBarPreference::class.java,
-                            selectable = true
-                        ),
+                        seekBarPreference("morphe_music_smart_downloads_max_songs", selectable = true),
+                        seekBarPreference("morphe_music_smart_downloads_max_storage", selectable = true),
                         ListPreference("morphe_music_smart_downloads_storage_mode"),
                         ListPreference("morphe_music_smart_downloads_cleanup_mode"),
                         ListPreference("morphe_music_smart_downloads_inactivity_days"),
@@ -112,7 +103,7 @@ internal val smartDownloadsPatch = patch(
                         reference.get()?.let { resolver ->
                             resolve.invoke(resolver, parseCommand(bytes), HashMap<Any, Any>())
                         }
-                    }.also(SmartDownloadsPatch::setCommandResolver)
+                    }.also(CommandResolvers::setCommandResolver)
                 }
             }
         }
@@ -135,30 +126,4 @@ internal val smartDownloadsPatch = patch(
         SmartDownloadsMenuItem::getSmartDownloadsMenuItems,
         SmartDownloadsMenuItem::onMenuItemClick
     )
-}
-
-/** Adds items to the menu bottom sheet of songs and videos. */
-private fun PatchExecutor.addMenuBottomSheetItems(
-    getItems: (Any?) -> Array<ByteArray>,
-    onClick: (Any?) -> Unit
-) {
-    val menu = ::menuRendererField.field
-    val defaultItem = ::menuItemDefaultInstance.field.get(null)
-    val parseFrom = ProtobufClassParseByteArrayFingerprint.method
-    val addItem = ::addMenuItemMethod.method
-    MusicMenuBottomSheetItemsFingerprint.hookMethod {
-        after {
-            if (it.hasThrowable()) return@after
-            val items = it.result ?: return@after
-            for (bytes in getItems(menu.get(it.thisObject))) {
-                addItem.invoke(items, parseFrom.invoke(null, defaultItem, bytes))
-            }
-        }
-    }
-
-    // The items have no command, so the app only closes the menu when one is clicked.
-    val item = ::menuItemField.field
-    MenuItemClickFingerprint.hookMethod {
-        before { onClick(item.get(it.thisObject)) }
-    }
 }

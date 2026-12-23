@@ -264,7 +264,7 @@ internal val downloadsPatch = patch(
     // region Export to device.
 
     // Add the export items to the menus of the songs and videos the app saved.
-    addExportMenuItems()
+    addMenuBottomSheetItems(ExportMenuItem::getExportMenuItems, ExportMenuItem::onMenuItemClick)
 
     // endregion
 
@@ -291,17 +291,20 @@ private fun PatchExecutor.hookDeclinedOfflinePlayerResponse(
     })
 }
 
-/** Adds the export items to the menus of the songs and videos the app saved. */
-private fun PatchExecutor.addExportMenuItems() {
+/** Adds items to the menu bottom sheet of songs and videos. */
+internal fun PatchExecutor.addMenuBottomSheetItems(
+    getItems: (Any?) -> Array<ByteArray>,
+    onClick: (Any?) -> Unit
+) {
     val menu = ::menuRendererField.field
-    val defaultItem = ::menuItemDefaultInstance.field.get(null)!!
+    val defaultItem = ::menuItemDefaultInstance.field.get(null)
     val parseFrom = ProtobufClassParseByteArrayFingerprint.method
     val addItem = ::addMenuItemMethod.method
     MusicMenuBottomSheetItemsFingerprint.hookMethod {
         after {
             if (it.hasThrowable()) return@after
             val items = it.result ?: return@after
-            for (bytes in ExportMenuItem.getExportMenuItems(menu.get(it.thisObject))) {
+            for (bytes in getItems(menu.get(it.thisObject))) {
                 addItem.invoke(items, parseFrom.invoke(null, defaultItem, bytes))
             }
         }
@@ -310,7 +313,7 @@ private fun PatchExecutor.addExportMenuItems() {
     // The items have no command, so the app only closes the menu when one is clicked.
     val item = ::menuItemField.field
     MenuItemClickFingerprint.hookMethod {
-        before { ExportMenuItem.onMenuItemClick(item.get(it.thisObject)) }
+        before { onClick(item.get(it.thisObject)) }
     }
 }
 

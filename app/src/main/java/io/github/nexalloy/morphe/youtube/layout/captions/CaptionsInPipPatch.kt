@@ -16,13 +16,15 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreferenc
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_29_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_15_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_41_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 
 internal val captionsInPipPatch = patch(
-    description = "Adds options to show captions in picture-in-picture mode and in the miniplayer."
+    description = "Adds options to show captions in picture-in-picture mode and in the miniplayer, " +
+            "and to hide captions while dragging the fullscreen player."
 ) {
     dependsOn(captionsPatch, VersionCheck, PlayerTypeHook)
     PreferenceScreen.CAPTIONS.addPreferences(
@@ -30,16 +32,20 @@ internal val captionsInPipPatch = patch(
             key = "morphe_captions_presentation",
             dependency = CAPTIONS_ENABLED,
             sorting = Sorting.UNSORTED,
-            preferences = setOf(
+            preferences = buildSet {
                 // TODO: Hook caption viewport and native formatting before exposing publisher style overrides.
                 // NonInteractivePreference(
                 //     "morphe_caption_appearance_editor",
                 //     tag = CaptionAppearancePreference::class.java,
                 //     selectable = true,
                 // ),
-                SwitchPreference("morphe_captions_in_pip"),
-                SwitchPreference("morphe_captions_in_miniplayer")
-            )
+                add(SwitchPreference("morphe_captions_in_pip"))
+                add(SwitchPreference("morphe_captions_in_miniplayer"))
+                // Older versions always hide captions while dragging, and do not have community captions.
+                if (is_21_15_or_greater) {
+                    add(SwitchPreference("morphe_hide_captions_on_fullscreen_drag", summary = true))
+                }
+            }
         )
     )
     val overlayName = CaptionsOverlayNameFingerprint.method

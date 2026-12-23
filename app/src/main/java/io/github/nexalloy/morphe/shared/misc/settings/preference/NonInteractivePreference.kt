@@ -5,6 +5,8 @@ package io.github.nexalloy.morphe.shared.misc.settings.preference
 import android.content.Context
 import android.preference.Preference
 import android.preference.PreferenceManager
+import app.morphe.extension.shared.settings.preference.BulletPointPreference
+import app.morphe.extension.shared.settings.preference.SeekBarPreference
 
 
 /**
@@ -39,3 +41,30 @@ class NonInteractivePreference(
         }
     }
 }
+
+/**
+ * A number that is changed with a slider.
+ */
+internal fun seekBarPreference(
+    key: String,
+    titleKey: String = "${key}_title",
+    summaryKey: String? = "${key}_summary",
+    selectable: Boolean = false,
+    dependency: String? = null
+) = NonInteractivePreference(
+    key = key,
+    titleKey = titleKey,
+    summaryKey = summaryKey,
+    tag = SeekBarPreference::class.java,
+    selectable = selectable,
+    dependency = dependency
+)
+
+/**
+ * Text that is shown as a list with bullet points.
+ */
+internal fun bulletPointPreference(key: String) = NonInteractivePreference(
+    key = key,
+    titleKey = null,
+    tag = BulletPointPreference::class.java
+)

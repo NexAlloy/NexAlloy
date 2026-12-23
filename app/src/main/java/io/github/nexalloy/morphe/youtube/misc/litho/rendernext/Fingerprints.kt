@@ -863,3 +863,11 @@ internal val renderNextUiWidthCheck = findMethodDirect {
 internal val renderNextUiConstructor = findMethodDirect {
     RenderNextUiPresenterFingerprint.instructionMatches.last().instruction.methodRef!!
 }
+
+/**
+ * Loads the animation of a RenderNext animation paint unit, such as the like button of a liked Short.
+ */
+internal object AnimationPaintUnitLoadFingerprint : Fingerprint(
+    interfaces = listOf("Landroid/graphics/drawable/Drawable\$Callback;"),
+    strings = listOf("No AnimatedVectorTypeSource provided for AnimatedVectorType.")
+)

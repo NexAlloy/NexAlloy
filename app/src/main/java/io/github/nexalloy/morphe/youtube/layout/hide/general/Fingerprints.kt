@@ -742,7 +742,10 @@ internal object ActionBarMenuBuilderFingerprint : Fingerprint(
     filters = listOf(
         methodCall(smali = "Landroid/util/SparseArray;->size()I"),
         methodCall(smali = "Landroid/view/MenuInflater;->inflate(ILandroid/view/Menu;)V"),
-        methodCall(smali = "Landroid/view/Menu;->add(IIILjava/lang/CharSequence;)Landroid/view/MenuItem;")
+        methodCall(smali = "Landroid/view/Menu;->add(IIILjava/lang/CharSequence;)Landroid/view/MenuItem;"),
+        // The titles of the items added without a title are set after all the items are added.
+        methodCall(smali = "Landroid/view/Menu;->getItem(I)Landroid/view/MenuItem;"),
+        opcode(Opcode.RETURN_VOID)
     )
 )
 
@@ -883,4 +886,56 @@ internal object ChipCloudPresenterBindFingerprint : Fingerprint(
 
 internal val chipCloudPresenterContainerField = findFieldDirect {
     ChipCloudPresenterBindFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+/**
+ * Builds the layouts of Litho texts.
+ */
+internal object LithoTextLayoutFingerprint : Fingerprint(
+    returnType = "Landroid/text/Layout;",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "obtain"),
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "setMaxLines"),
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "build")
+    ),
+    strings = listOf(
+        "TextLayoutBuilder",
+        "Hit bug #35412, retrying with Spannables removed"
+    )
+)
+
+/**
+ * Matches the RenderNext paragraph implementations. Each chooses between a single-line
+ * BoringLayout and a StaticLayout. Only one implementation is present in 21.23.
+ */
+@SkipTest
+internal object RenderNextParagraphLayoutFingerprint : Fingerprint(
+    isStatic = true,
+    returnType = "Landroid/text/Layout;",
+    parameters = listOf(
+        "Ljava/lang/CharSequence;",
+        "Landroid/text/TextPaint;",
+        "I",
+        $$"Landroid/text/Layout$Alignment;",
+        "Landroid/text/TextDirectionHeuristic;",
+        "Z",
+        "Z",
+        $$"Landroid/text/TextUtils$TruncateAt;",
+        "I",
+        "Z",
+        "L",
+        "L",
+        "Ljava/lang/Integer;"
+    ),
+    filters = listOf(
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "obtain"),
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "setMaxLines"),
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "build")
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.13.000")
+internal val renderNextParagraphLayouts = findMethodListDirect {
+    RenderNextParagraphLayoutFingerprint.matchAll().map { it.method }
 }

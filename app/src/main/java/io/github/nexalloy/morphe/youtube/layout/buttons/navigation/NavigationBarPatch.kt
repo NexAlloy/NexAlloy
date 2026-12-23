@@ -3,20 +3,22 @@ package io.github.nexalloy.morphe.youtube.layout.buttons.navigation
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.util.Pair as AndroidPair
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import app.morphe.extension.shared.innertube.BrowseResponseOuterClass.BrowseTab
 import app.morphe.extension.shared.innertube.BrowseResponseOuterClass.TabRenderer
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.ButtonRenderer
+import app.morphe.extension.shared.innertube.GuideResponseOuterClass.Buttons
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarIconOnlyItemRendererBytes
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarItemBytes
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarItemRenderer
-import app.morphe.extension.shared.settings.preference.SeekBarPreference
 import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch
 import app.morphe.extension.youtube.patches.NavigationBarPatch
 import app.morphe.extension.youtube.settings.preference.NavigationButtonsOrderPreference
 import app.morphe.extension.youtube.settings.preference.YouTubeGlassNavigationBarPreference
+import com.google.protobuf.MessageLite
 import de.robv.android.xposed.XposedBridge
 import io.github.nexalloy.HookDsl
 import io.github.nexalloy.IScopedHookCallback
@@ -42,6 +44,8 @@ import io.github.nexalloy.morphe.youtube.misc.contexthook.clientContextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsListBottomPaddingFingerprint
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsSetPadding
+import io.github.nexalloy.morphe.youtube.misc.fix.videoactionbar.ProtobufListMakeImmutableFingerprint
+import io.github.nexalloy.morphe.youtube.misc.fix.videoactionbar.protobufListMutableCopyMethod
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBottomBarContainerHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHook
@@ -127,6 +131,7 @@ val NavigationBar = patch(
         SwitchPreference("morphe_hide_notifications_button"),
         // TODO: Provide another settings entry before allowing users to hide the You tab.
         // SwitchPreference("morphe_hide_you_button"),
+        SwitchPreference("morphe_move_you_button_to_toolbar", summary = true),
         SwitchPreference("morphe_hide_account_picture", summary = true),
         SwitchPreference("morphe_hide_account_picture_as_library", summary = true),
         // TODO: Hook the search query view before exposing the search button.
@@ -166,17 +171,10 @@ val NavigationBar = patch(
     // TODO: Port the glass style measurement, translation, padding and tint bridges.
     // val glassPreferences = setOf(
     //     SwitchPreference("morphe_navigation_bar_glass", summary = true),
-    //     NonInteractivePreference(
-    //         key = "morphe_navigation_bar_glass_opacity",
-    //         titleKey = "morphe_glass_opacity_title",
-    //         tag = SeekBarPreference::class.java
-    //     ),
+    //     seekBarPreference("morphe_navigation_bar_glass_opacity", titleKey = "morphe_glass_opacity_title"),
     //     SwitchPreference("morphe_navigation_bar_glass_round", summary = true),
     //     SwitchPreference("morphe_navigation_bar_glass_edge", summary = true),
-    //     NonInteractivePreference(
-    //         key = "morphe_navigation_bar_glass_bottom_margin",
-    //         tag = SeekBarPreference::class.java
-    //     ),
+    //     seekBarPreference("morphe_navigation_bar_glass_bottom_margin"),
     //     // Height, width and button spacing, with a preview.
     //     NonInteractivePreference(
     //         key = "morphe_navigation_bar_glass_height",
@@ -543,6 +541,39 @@ val NavigationBar = patch(
             preferences = toolbarPreferences
         )
     )
+
+    // Work on a private copy of the top bar so the cached guide keeps its original buttons.
+    // Earlier versions pass the renderer and its context as a Pair.
+    val buttonsField = ::toolbarButtonsField.field
+    val mutableCopy = ::protobufListMutableCopyMethod.method
+    val makeImmutable = ProtobufListMakeImmutableFingerprint.method
+    TopBarRendererSecondaryFilterFingerprint.hookMethod {
+        before { param ->
+            val argument = param.args[0]
+            val renderer = if (argument is AndroidPair<*, *>) argument.first else argument
+            if (!buttonsField.declaringClass.isInstance(renderer)) return@before
+            val buttons = buttonsField.get(renderer) as List<*>
+            if (buttons.isEmpty()) return@before
+            val original = buttons.map { Buttons.parseFrom(it!!.callMethod("toByteArray") as ByteArray) }
+            val updated = original.toMutableList<MessageLite>()
+            NavigationBarPatch.modifyToolbarButtons(updated)
+            if (updated == original) return@before
+
+            val copy = parse(renderer!!, renderer.callMethod("toByteArray") as ByteArray)
+            @Suppress("UNCHECKED_CAST")
+            val list = mutableCopy.invoke(null, buttons) as MutableList<Any>
+            list.clear()
+            for (button in updated) {
+                // Keep the native messages for unmodified buttons, including unknown extensions.
+                val index = original.indexOfFirst { it === button }
+                list.add(if (index >= 0) buttons[index]!! else parse(buttons.first()!!, button.toByteArray()))
+            }
+            makeImmutable.invoke(list)
+            buttonsField.set(copy, list)
+            param.args[0] = if (argument is AndroidPair<*, *>) AndroidPair(copy, argument.second) else copy
+        }
+    }
+    hookToolBar(NavigationBarPatch::setToolbarSettingsOnClickListener)
 
     // Some pages have their own toolbar, whose buttons are created with their renderer.
     val toolbarConstructor = ::toolbarButtonConstructor.constructor

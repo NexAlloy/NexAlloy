@@ -15,6 +15,8 @@ import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.layout.theme.lithoColorHookPatch
 import io.github.nexalloy.morphe.shared.layout.theme.lithoColorOverrideHook
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextBackgroundColor
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_21_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
@@ -25,12 +27,13 @@ import org.luckypray.dexkit.wrap.DexMethod
 val seekbarColorPatch = patch(
     description = "Hide the seekbar in video thumbnails",
 ) {
-    dependsOn(VersionCheck, lithoColorHookPatch { is_21_30_or_greater })
+    dependsOn(VersionCheck, renderNextHookPatch, lithoColorHookPatch { is_21_30_or_greater })
 
     setExtensionIsPatchIncluded(SeekbarColorPatch::class.java)
 
     // TODO: Override the player, Shorts and clicked seekbar colors when porting the custom theme.
     lithoColorOverrideHook(SeekbarColorPatch::getLithoColor)
+    hookRenderNextBackgroundColor { _, color -> SeekbarColorPatch.getLithoColor(color) }
 
     if (is_21_21_or_greater) {
         insertLiteralOverride(45787913L, false)

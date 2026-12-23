@@ -509,3 +509,21 @@ internal val navigationBarBlurRecordedField = findFieldDirect {
         filters = listOf(fieldAccess(opcode = Opcode.IGET_BOOLEAN, reference = { recorded }), drawView)
     ).matchOrNull(draw)!!.instructionMatches.first().instruction.fieldRef!!
 }
+
+internal object TopBarRendererSecondaryFilterFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_INTERFACE,
+            smali = "Ljava/util/List;->iterator()Ljava/util/Iterator;"
+        ),
+        literal(120823052L),
+    )
+)
+
+internal val toolbarButtonsField = findFieldDirect {
+    val match = TopBarRendererSecondaryFilterFingerprint.match()
+    val iterator = match.instructionMatches.first().instruction
+    match.method.registerFlow.sourceAt(iterator, iterator.register(0))!!.fieldRef!!
+}

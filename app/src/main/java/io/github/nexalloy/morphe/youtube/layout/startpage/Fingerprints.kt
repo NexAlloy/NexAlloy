@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.youtube.layout.startpage
 
+import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
@@ -75,4 +76,32 @@ val guideMilestoneMethod = findMethodDirect {
         returnType = "I",
         parameters = listOf("I")
     )()
+}
+
+/**
+ * Gives an index to each button of the navigation bar when the buttons are loaded. The buttons
+ * with the same index share their open pages, and Home always has index 0. 21.17+
+ */
+@RequireAppVersion(minVersion = "21.17.000")
+internal object NavigationTabIndexesFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        methodCall(smali = "Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        string(
+            "Reused correlations had assigned Home to non-zero index: ",
+            location = MatchAfterWithin(8)
+        )
+    )
+)
+
+// The list of updated correlations is allocated after Home is inserted and before indexes are read.
+@get:RequireAppVersion(minVersion = "21.17.000")
+internal val navigationTabCountMethod = findMethodDirect {
+    val match = NavigationTabIndexesFingerprint.match()
+    val count = methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf("Ljava/lang/Iterable;", "I"), returnType = "I")
+    match.method.instructions.drop(match.instructionMatches.last().index).first {
+        count.matches(match.method, it)
+    }.methodRef!!
 }

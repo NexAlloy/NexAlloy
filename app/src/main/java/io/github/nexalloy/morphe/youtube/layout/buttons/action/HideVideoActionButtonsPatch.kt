@@ -3,13 +3,12 @@ package io.github.nexalloy.morphe.youtube.layout.buttons.action
 import android.view.View
 import android.view.ViewGroup
 import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
-import app.morphe.extension.shared.settings.preference.SeekBarPreference
 import app.morphe.extension.youtube.patches.QuickActionsMarginPatch
 import app.morphe.extension.youtube.patches.components.QuickActionButtonsFilter
 import app.morphe.extension.youtube.patches.components.VideoActionButtonsFilter
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
-import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -78,11 +77,7 @@ val HideVideoActionButtons = patch(
                 PreferenceCategory(
                     titleKey = "morphe_fullscreen_buttons",
                     preferences = setOf(
-                        NonInteractivePreference(
-                            key = "morphe_quick_actions_top_margin",
-                            tag = SeekBarPreference::class.java,
-                            selectable = true
-                        ),
+                        seekBarPreference("morphe_quick_actions_top_margin", selectable = true),
                         SwitchPreference("morphe_hide_quick_actions", titleKey = "morphe_hide_action_bar_title"),
                         SwitchPreference("morphe_hide_quick_actions_ask_button", titleKey = "morphe_hide_ask_button_title"),
                         SwitchPreference("morphe_hide_quick_actions_comments_button", titleKey = "morphe_hide_comments_button_title"),
