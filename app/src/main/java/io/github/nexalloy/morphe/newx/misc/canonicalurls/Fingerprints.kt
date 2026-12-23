@@ -26,9 +26,10 @@ import io.github.nexalloy.morphe.newx.timeline.ContextualPostModel
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.parameters
-import io.github.nexalloy.morphe.receiverFields
 import kotlinx.serialization.Serializable
 import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.result.FieldData
+import org.luckypray.dexkit.result.InstructionData
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
@@ -174,7 +175,31 @@ internal object ProfileLinkValues : Fingerprint(
 // The builder is an R8-merged lambda. Trace the actual captured profile, including erased fields.
 internal val ProfileUrlPath = findFieldListDirect {
     val match = ProfileLinkValues.match()
-    match.method.receiverFields(match.instructionMatches.first().instruction)
+    match.method.receiverFieldsThroughGetters(match.instructionMatches.first().instruction)
+}
+
+// SexAlloy: X 12.54.1 reads the captured tuple through its plain getter instead of the field.
+// Resolve such getters to their backing field so the runtime path stays a chain of field reads.
+private fun MethodData.receiverFieldsThroughGetters(read: InstructionData): List<FieldData> {
+    var current = read
+    val fields = mutableListOf<FieldData>()
+    while (true) {
+        val receiver = current.register(if (current.fieldRef != null) 1 else 0)
+        if (registerFlow.isReceiverAt(current, receiver)) break
+        current = registerFlow.producerAt(current, receiver) ?: error("No single receiver source in $descriptor")
+        fields += current.fieldRef ?: current.methodRef?.getterField()
+            ?: error("Unsupported receiver source ${current.opcodeEnum} in $descriptor")
+    }
+    return fields.reversed()
+}
+
+private fun MethodData.getterField(): FieldData? {
+    if (paramTypeNames.isNotEmpty() || Modifier.isStatic(modifiers)) return null
+    val code = instructions
+    if (code.size != 2 || code[1].opcodeEnum != Opcode.RETURN_OBJECT) return null
+    val read = code[0].takeIf { it.opcodeEnum == Opcode.IGET_OBJECT } ?: return null
+    if (code[1].register(0) != read.register(0) || !registerFlow.isReceiverAt(read, read.register(1))) return null
+    return read.fieldRef
 }
 
 internal val ProfileLinkConstructors = findMethodListDirect {
