@@ -743,11 +743,28 @@ internal object ActionBarMenuBuilderFingerprint : Fingerprint(
         methodCall(smali = "Landroid/util/SparseArray;->size()I"),
         methodCall(smali = "Landroid/view/MenuInflater;->inflate(ILandroid/view/Menu;)V"),
         methodCall(smali = "Landroid/view/Menu;->add(IIILjava/lang/CharSequence;)Landroid/view/MenuItem;"),
-        // The titles of the items added without a title are set after all the items are added.
+        // Titles and toolbar button visibility are finalized after all menu items are added.
         methodCall(smali = "Landroid/view/Menu;->getItem(I)Landroid/view/MenuItem;"),
         opcode(Opcode.RETURN_VOID)
     )
 )
+
+/**
+ * Item of the menu of a toolbar.
+ */
+internal object ToolbarMenuItemSetShowAsActionFingerprint : Fingerprint(
+    name = "setShowAsAction",
+    returnType = "V",
+    parameters = listOf("I"),
+    filters = listOf(
+        string("SHOW_AS_ACTION_ALWAYS, SHOW_AS_ACTION_IF_ROOM, and SHOW_AS_ACTION_NEVER are mutually exclusive."),
+        fieldAccess(opcode = Opcode.IPUT, definingClass = "this", type = "I")
+    )
+)
+
+internal val toolbarShowAsActionField = findFieldDirect {
+    ToolbarMenuItemSetShowAsActionFingerprint.instructionMatches.last().instruction.fieldRef!!
+}
 
 internal object MetadataHighlightsColumnMeasureFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/apps/youtube/app/player/overlay/fullscreenengagement/layout/MetadataHighlightsColumnLinearLayout;",

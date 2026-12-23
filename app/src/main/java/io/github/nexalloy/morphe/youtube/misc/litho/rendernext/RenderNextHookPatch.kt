@@ -28,9 +28,11 @@ import app.morphe.extension.shared.patches.RenderNextElementsPatch.TextPaintUnit
 import app.morphe.extension.shared.patches.components.ContextInterface
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.morphe.shared.misc.litho.hosts.lithoHostsPatch
+import io.github.nexalloy.morphe.shared.misc.proto.ParsedMessageEncodeFingerprint
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_51_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_13_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_17_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_28_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_32_or_greater
@@ -203,6 +205,21 @@ private fun PatchExecutor.registerNodeViews() {
             }
         }
     }
+    if (is_21_17_or_greater) {
+        val encode = ParsedMessageEncodeFingerprint.method
+        for (setter in ::setParsedElements.dexMethodList) {
+            setter.hookMethod {
+                before {
+                    val element = it.args[0]
+                    if (encode.declaringClass.isInstance(element)) {
+                        val message = RenderNextElementsPatch.ParsedMessageInterface { encode.invoke(element) as ByteArray }
+                        RenderNextElementsPatch.setProcessorParsedElement(it.thisObject, message)
+                    }
+                }
+            }
+        }
+    }
+
     NodeTreeProcessorAttachFingerprint.hookMethod {
         before { RenderNextElementsPatch.setProcessorRootView(it.thisObject, it.args[0] as View) }
     }

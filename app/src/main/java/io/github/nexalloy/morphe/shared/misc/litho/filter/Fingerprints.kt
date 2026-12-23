@@ -85,23 +85,6 @@ object ComponentCreateFingerprint : Fingerprint(
     )
 )
 
-internal object ProtobufBufferEncodeFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "[B",
-    parameters = listOf(),
-    filters = listOf(
-        fieldAccess(
-            opcode = Opcode.IGET_OBJECT,
-//            definingClass = "this",
-            type = "Lcom/google/android/libraries/elements/adl/UpbMessage;"
-        ),
-        methodCall(
-            definingClass = "Lcom/google/android/libraries/elements/adl/UpbMessage;",
-            name = "jniEncode"
-        )
-    )
-)
-
 private object EmptyComponentParentFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.CONSTRUCTOR),
     parameters = listOf(),

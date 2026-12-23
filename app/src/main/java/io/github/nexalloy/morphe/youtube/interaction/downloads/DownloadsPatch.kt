@@ -38,6 +38,8 @@ import io.github.nexalloy.morphe.shared.misc.spoof.plainStreamRequestsPatch
 import io.github.nexalloy.morphe.youtube.layout.flyout.flyoutPatch
 import io.github.nexalloy.morphe.youtube.misc.auth.authHookPatch
 import io.github.nexalloy.morphe.youtube.misc.commandrouter.commandRouterHookPatch
+import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseIdHook
+import io.github.nexalloy.morphe.youtube.misc.navigation.browseIdHookPatch
 import io.github.nexalloy.morphe.youtube.misc.playercontrols.addPlayerTopButton
 import io.github.nexalloy.morphe.youtube.misc.playercontrols.playerTopButtonsPatch
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
@@ -45,6 +47,7 @@ import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
+import org.luckypray.dexkit.wrap.DexMethod
 
 val Downloads = patch(
     name = "Downloads",
@@ -62,10 +65,12 @@ val Downloads = patch(
         elementProtoParserHookPatch,
         flyoutPatch,
         commandRouterHookPatch,
+        browseIdHookPatch,
     )
 
     PreferenceScreen.DOWNLOADS.addPreferences(
         ListPreference("morphe_download_mode"),
+        // TODO: Port the video stream selector and content length lookup before forcing 4K.
         // SwitchPreference("morphe_download_force_4k", summary = true),
         ListPreference(
             "morphe_download_audio_language",
@@ -204,18 +209,24 @@ val Downloads = patch(
         }
     }
 
-    // Unlock the qualities of the playlist, so the quality picker offers the same qualities as a video download.
-    // The Download button Premium accounts get from the server also calls the save method without the endpoint.
-    val playlistDefault = ::playlistOfflineabilityDefaultInstance.field.get(null)!!
-    for (save in ::saveOfflinePlaylistMethods.dexMethodList) {
-        save.hookMethod {
-            before {
-                InAppDownloadsPatch.unlockOfflineability(it.args[1])?.let { bytes ->
-                    it.args[1] = parse(playlistDefault, bytes)
+    // Hook the save methods themselves. The video endpoint can use a video ID or an entity key,
+    // and the playlist button on Premium accounts bypasses the endpoint altogether.
+    fun unlockOfflineability(saves: List<DexMethod>, defaultInstance: Any) {
+        for (save in saves) {
+            save.hookMethod {
+                before {
+                    InAppDownloadsPatch.unlockOfflineability(it.args[1])?.let { bytes ->
+                        it.args[1] = parse(defaultInstance, bytes)
+                    }
                 }
             }
         }
     }
+
+    unlockOfflineability(
+        ::saveOfflinePlaylistMethods.dexMethodList, ::playlistOfflineabilityDefaultInstance.field.get(null)!!
+    )
+    unlockOfflineability(::saveOfflineVideoMethods.dexMethodList, ::offlineabilityDefaultInstance.field.get(null)!!)
 
     // Saving a playlist that is already saved does nothing, so videos added to the playlist since were not saved.
     val id = ::savedPlaylistId.field
@@ -278,18 +289,24 @@ val Downloads = patch(
         }
     }
 
-    // Unlock the qualities of the video, and save the video instead of showing the Premium upsell.
-    val videoDefault = ::offlineabilityDefaultInstance.field.get(null)!!
-    for (save in ::saveOfflineVideoMethods.dexMethodList) {
-        SaveOfflineVideoCallFingerprint.hookMethod(scopedHook(save.toMethod()) {
-            before {
-                if (innerDepth != 0) return@before
-                InAppDownloadsPatch.unlockOfflineability(it.args[1])?.let { bytes ->
-                    it.args[1] = parse(videoDefault, bytes)
-                }
+    // The server selects one of two playlist schedulers. Keep the account and the check
+    // method paired with the scheduler that actually loaded the saved videos.
+    val checks = ::checkOfflinePlaylistsNowMethods.dexMethodList.map { it.toMethod() }.associateBy { it.declaringClass }
+    for (schedule in ::scheduleOfflinePlaylistsCheckMethods.dexMethodList) {
+        val method = schedule.toMethod()
+        val checkNow = checks.getValue(method.declaringClass)
+        method.hookMethod {
+            before { param ->
+                val scheduler = param.thisObject
+                val check = InAppDownloadsPatch.PlaylistsCheck { accountId -> checkNow.invoke(scheduler, accountId) }
+                InAppDownloadsPatch.setPlaylistsCheck(check, param.args[0] as String)
             }
-        })
+        }
     }
+    SyncOfflinePlaylistsCheckFingerprint.hookMethod {
+        before { it.args[2] = InAppDownloadsPatch.syncAllPlaylists(it.args[2] as Boolean) }
+    }
+    addBrowseIdHook(InAppDownloadsPatch::onBrowsePageShown)
 
     // Save the video instead of showing the Premium upsell of the offline upsell endpoint.
     val commandField = ::offlineUpsellCommandField.field

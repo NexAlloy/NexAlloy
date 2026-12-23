@@ -124,3 +124,18 @@ context(bridge: DexKitBridge)
 internal fun defaultInstance(type: ClassData) = type.fields.single {
     Modifier.isStatic(it.modifiers) && Modifier.isFinal(it.modifiers) && it.type.descriptor == type.descriptor
 }
+
+/**
+ * Encodes a parsed message, such as an element, as bytes.
+ */
+internal object ParsedMessageEncodeFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "[B",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            smali = "Lcom/google/android/libraries/elements/adl/UpbMessage;->jniEncode(JJ)[B"
+        )
+    )
+)

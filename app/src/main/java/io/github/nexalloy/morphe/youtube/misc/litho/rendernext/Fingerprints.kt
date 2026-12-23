@@ -377,6 +377,29 @@ private object NodeTreeProcessorSetMeasuredElementFingerprint : Fingerprint(
 )
 
 /**
+ * Passes an element that is already parsed to the native code of a RenderNext node tree processor,
+ * such as the items of a horizontal shelf. Matches the methods with and without the size of the list.
+ */
+private object NodeTreeProcessorSetParsedElementFingerprint : Fingerprint(
+    definingClass = NODE_TREE_PROCESSOR_CLASS,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+) {
+    // Parsed elements are passed to native code as message and arena pointers.
+    override fun matchesMethod(method: MethodData) = method.instructions.any {
+        val reference = it.methodRef ?: return@any false
+        reference.name.startsWith("jniSetElement") &&
+                reference.declaredClass?.descriptor == NODE_TREE_PROCESSOR_CLASS &&
+                reference.parameters.take(4) == listOf("J", "J", "J", "J")
+    }
+}
+
+@get:RequireAppVersion(minVersion = "21.17.000")
+internal val setParsedElements = findMethodListDirect {
+    NodeTreeProcessorSetParsedElementFingerprint.matchAll().map { it.method }
+}
+
+/**
  * Attaches a RenderNext node tree processor to the root view that draws its element.
  */
 @RequireAppVersion(minVersion = "21.13.000")

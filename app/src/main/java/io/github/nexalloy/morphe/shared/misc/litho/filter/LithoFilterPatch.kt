@@ -10,6 +10,7 @@ import io.github.nexalloy.createProxy
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.shared.misc.litho.context.ConversionContext
 import io.github.nexalloy.morphe.shared.misc.litho.context.commandEventDataDecorators
+import io.github.nexalloy.morphe.shared.misc.proto.ParsedMessageEncodeFingerprint
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.new
 import io.github.nexalloy.patch
@@ -78,8 +79,8 @@ internal fun sharedLithoFilterPatch(
 
     ComponentCreateFingerprint.hookMethod {
         val emptyComponentClazz = ::emptyComponentClass.clazz
-        val protoBufferEncodeMethod = ProtobufBufferEncodeFingerprint.method
-        val protoBufferEncodeClass = ProtobufBufferEncodeFingerprint.declaredClass
+        val protoBufferEncodeMethod = ParsedMessageEncodeFingerprint.method
+        val protoBufferEncodeClass = ParsedMessageEncodeFingerprint.declaredClass
         val accessibilityIdMethod = ::AccessibilityIdMethod.method
         val accessibilityTextMethod = ::accessibilityTextMethod.method
         after { param ->

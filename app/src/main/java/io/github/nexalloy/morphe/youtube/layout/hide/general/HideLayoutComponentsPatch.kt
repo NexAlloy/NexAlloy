@@ -954,16 +954,21 @@ val HideLayoutComponents = patch(
         }
     })
 
+    val showAsAction = ::toolbarShowAsActionField.field
+    LayoutComponentsFilter.TOOLBAR_MENU_ITEM.register(showAsAction.declaringClass) { item ->
+        LayoutComponentsFilter.ToolbarMenuItem { showAsAction.getInt(item) }
+    }
+
     ActionBarMenuBuilderFingerprint.hookMethod {
         after {
-            if (!it.hasThrowable()) LayoutComponentsFilter.hideUntitledFlyoutMenuItems(it.args[0] as Menu)
+            if (!it.hasThrowable()) LayoutComponentsFilter.hideToolbarMenuItems(it.args[0] as Menu)
         }
     }
     ::actionBarMenuAddMethods.dexMethodList.forEach { addMethod ->
         ActionBarMenuBuilderFingerprint.hookMethod(scopedHook(addMethod.toMethod()) {
             after {
-                if (innerDepth == 0 && !it.hasThrowable()) {
-                    LayoutComponentsFilter.hideFlyoutMenu(it.thisObject as Menu, it.args[1] as Int, it.args[3] as? CharSequence)
+                if (innerDepth == 0 && !it.hasThrowable() && it.thisObject === outerParam.args[0]) {
+                    LayoutComponentsFilter.onToolbarMenuItemAdded(it.args[1] as Int)
                 }
             }
         })

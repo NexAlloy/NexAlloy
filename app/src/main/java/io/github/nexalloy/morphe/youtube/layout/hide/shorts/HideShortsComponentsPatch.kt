@@ -141,12 +141,20 @@ val HideShortsComponents = patch(
 
     // The header is hidden in the layout, and the app shows it after looking it up.
     val headerId = resourceMappings["id", "reel_static_header_group"]
-    ShortsStaticHeaderFingerprint.hookMethod(scopedHook(
-        View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType)
-    ) {
+    val findById = View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType)
+    ShortsStaticHeaderFingerprint.hookMethod(scopedHook(findById) {
         after {
             if (!it.hasThrowable() && it.args[0] == headerId) {
                 it.result = ShortsFilter.hideShortsHeader(it.result as View?)
+            }
+        }
+    })
+
+    val elementHeaderId = resourceMappings["id", "elements_top_bar_container"]
+    ShortsHeaderElementContainerFingerprint.hookMethod(scopedHook(findById) {
+        after {
+            if (!it.hasThrowable() && it.args[0] == elementHeaderId) {
+                ShortsFilter.hideShortsHeaderElement(it.result as? View ?: return@after)
             }
         }
     })

@@ -20,6 +20,7 @@ import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCreatedFingerprint
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationEnumFingerprint
+import io.github.nexalloy.morphe.youtube.misc.navigation.SearchFragmentOnCreateViewFingerprint
 import io.github.nexalloy.morphe.youtube.misc.toolbar.ToolBarButtonFingerprint
 import java.lang.reflect.Modifier
 
@@ -460,14 +461,17 @@ internal object PivotBarIconTypeLookupFingerprint : Fingerprint(
     parameters = { listOf("I") }
 )
 
-internal val toolbarButtonConstructor = findMethodDirect {
+internal val toolbarButtonRendererField = findFieldDirect {
     val toolbar = ToolBarButtonFingerprint.match()
-    val instructions = toolbar.method.instructions
-    val actionIndex = instructions.indexOfFirst { it.methodRef?.name == "setShowAsAction" }
-    val rendererType = instructions.drop(actionIndex).first {
+    val actionIndex = toolbar.instructionMatches[1].index
+    toolbar.method.instructions.drop(actionIndex).first {
         it.opcodeEnum == Opcode.IGET_OBJECT
-    }.fieldRef!!.type
-    toolbar.method.declaredClass!!.methods.single { method ->
+    }.fieldRef!!
+}
+
+internal val toolbarButtonConstructor = findMethodDirect {
+    val rendererType = toolbarButtonRendererField().type
+    ToolBarButtonFingerprint().declaredClass!!.methods.single { method ->
         method.name == "<init>" && method.paramTypes.withIndex().any { (index, type) ->
             type == rendererType && method.paramTypes.getOrNull(index + 1)?.descriptor == "Ljava/util/List;"
         }
@@ -527,3 +531,21 @@ internal val toolbarButtonsField = findFieldDirect {
     val iterator = match.instructionMatches.first().instruction
     match.method.registerFlow.sourceAt(iterator, iterator.register(0))!!.fieldRef!!
 }
+
+/**
+ * Reads the last query, which the search page shows in its text field, from the arguments of the page.
+ */
+internal object SearchFragmentOnCreateFingerprint : Fingerprint(
+    classFingerprint = SearchFragmentOnCreateViewFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Landroid/os/Bundle;"),
+    filters = listOf(
+        string("query"),
+        methodCall(
+            smali = "Landroid/os/Bundle;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+            location = MatchAfterWithin(3)
+        ),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately())
+    )
+)

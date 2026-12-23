@@ -571,3 +571,57 @@ internal val copyPlaylistSyncModes = findMethodDirect {
 internal val playlistSyncRunnableModes = findFieldDirect {
     syncModeMap(SyncOfflinePlaylistsRunnableFingerprint)
 }
+
+/**
+ * Asks the server now which saved playlists changed, and syncs the changed playlists.
+ * Matches both schedulers of the app, which a server flag picks from.
+ */
+private object CheckOfflinePlaylistsNowFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;"), // Identity of the account
+    filters = listOf(
+        string("forceSync"),
+        string("offline_pas", StringComparisonType.STARTS_WITH)
+    )
+)
+
+internal val checkOfflinePlaylistsNowMethods = findMethodListDirect {
+    CheckOfflinePlaylistsNowFingerprint.matchAll().map { it.method }
+}
+
+/**
+ * Schedules the next check of the saved playlists with the interval of the server,
+ * when the saved videos of an account are loaded. Matches both schedulers of the app.
+ */
+private object ScheduleOfflinePlaylistsCheckFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;"), // Identity of the account
+    filters = listOf(
+        string("offline_pas", StringComparisonType.STARTS_WITH),
+        methodCall(
+            parameters = listOf("Ljava/lang/String;"),
+            returnType = "J"
+        )
+    )
+)
+
+internal val scheduleOfflinePlaylistsCheckMethods = findMethodListDirect {
+    ScheduleOfflinePlaylistsCheckFingerprint.matchAll().map { it.method }
+}
+
+/**
+ * Checks the saved playlists, and syncs the playlists that changed for the server, or all playlists.
+ */
+internal object SyncOfflinePlaylistsCheckFingerprint : Fingerprint(
+    returnType = "I",
+    parameters = listOf(
+        "Ljava/lang/String;", // Identity of the account
+        "L",
+        "Z" // If all playlists are synced
+    ),
+    filters = listOf(
+        string("[Offline] PlaylistSyncCheckRequest failed")
+    )
+)
