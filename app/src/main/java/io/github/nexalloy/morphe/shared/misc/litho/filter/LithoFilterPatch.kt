@@ -10,6 +10,7 @@ import io.github.nexalloy.createProxy
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.shared.misc.litho.context.ConversionContext
 import io.github.nexalloy.morphe.shared.misc.litho.context.commandEventDataDecorators
+import io.github.nexalloy.morphe.shared.misc.proto.ParsedMessageEncodeFingerprint
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.new
 import io.github.nexalloy.patch
@@ -78,8 +79,8 @@ internal fun sharedLithoFilterPatch(
 
     ComponentCreateFingerprint.hookMethod {
         val emptyComponentClazz = ::emptyComponentClass.clazz
-        val protoBufferEncodeMethod = ProtobufBufferEncodeFingerprint.method
-        val protoBufferEncodeClass = ProtobufBufferEncodeFingerprint.declaredClass
+        val protoBufferEncodeMethod = ParsedMessageEncodeFingerprint.method
+        val protoBufferEncodeClass = ParsedMessageEncodeFingerprint.declaredClass
         val accessibilityIdMethod = ::AccessibilityIdMethod.method
         val accessibilityTextMethod = ::accessibilityTextMethod.method
         after { param ->
@@ -114,12 +115,21 @@ internal fun sharedLithoFilterPatch(
         val decorators = CommandEventDataDecoratorsFingerprint.method
         val dataField = ::listItemDecoratorDataField.field
         val itemField = ::listItemDataField.field
+        val holderField = ::listItemDecoratorHolderField.field
+        val elementItem = ElementItemConstructorFingerprint.declaredClass
         commandEventDataDecorators = { context ->
             (decorators.invoke(context) as? List<*>)?.map { decorator ->
-                if (dataField.declaringClass.isInstance(decorator)) {
+                // The decorator of an element laid out on the main thread is in a holder.
+                // Other items, such as native items, can show more than the element.
+                val held = holderField.declaringClass.isInstance(decorator)
+                if (held || dataField.declaringClass.isInstance(decorator)) {
                     object : LithoFilterPatch.ListItemDecoratorInterface {
-                        override fun patch_getListItem(): Any? =
-                            dataField.get(decorator)?.let { itemField.get(it) }
+                        override fun patch_getListItem(): Any? {
+                            val current = if (held) holderField.get(decorator) else decorator
+                            if (!dataField.declaringClass.isInstance(current)) return null
+                            val item = dataField.get(current)?.let { itemField.get(it) }
+                            return if (!held || elementItem.isInstance(item)) item else null
+                        }
                     }
                 } else decorator
             }

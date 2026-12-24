@@ -10,6 +10,7 @@ import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.resourceMappings
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
+import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.proto.parseWithRegistry
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -25,6 +26,7 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_51_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_05_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
+import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.shared.filterPushNotification
 import io.github.nexalloy.morphe.youtube.shared.pushNotificationHookPatch
@@ -38,6 +40,7 @@ val HideShortsComponents = patch(
 ) {
     dependsOn(
         VersionCheck,
+        elementProtoParserHookPatch,
         EngagementPanelHook,
         LayoutReloadObserver,
         LithoFilter,
@@ -138,12 +141,20 @@ val HideShortsComponents = patch(
 
     // The header is hidden in the layout, and the app shows it after looking it up.
     val headerId = resourceMappings["id", "reel_static_header_group"]
-    ShortsStaticHeaderFingerprint.hookMethod(scopedHook(
-        View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType)
-    ) {
+    val findById = View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType)
+    ShortsStaticHeaderFingerprint.hookMethod(scopedHook(findById) {
         after {
             if (!it.hasThrowable() && it.args[0] == headerId) {
                 it.result = ShortsFilter.hideShortsHeader(it.result as View?)
+            }
+        }
+    })
+
+    val elementHeaderId = resourceMappings["id", "elements_top_bar_container"]
+    ShortsHeaderElementContainerFingerprint.hookMethod(scopedHook(findById) {
+        after {
+            if (!it.hasThrowable() && it.args[0] == elementHeaderId) {
+                ShortsFilter.hideShortsHeaderElement(it.result as? View ?: return@after)
             }
         }
     })
@@ -193,6 +204,13 @@ val HideShortsComponents = patch(
     // endregion
 
     filterPushNotification(ShortsFilter::hideShortsNotificationBytes)
+
+    // region Hide the components of the player overlay drawn with RenderNext.
+
+    hookElement(ShortsFilter::hidePlayerOverlayComponents)
+
+    // endregion
+
     hookLithoSpannableString(ShortsFilter::onLithoTextLoaded)
     ShortsPlayerViewCreatedFingerprint.hookMethod {
         before { ShortsActionButtonsPatch.onShortsViewCreated(it.args[0] as View) }
@@ -269,7 +287,7 @@ val HideShortsComponents = patch(
     val responseType = sequenceResponse.method.parameterTypes.first()
     val defaultInstance = responseType.declaredFields.single {
         java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == responseType
-    }.apply { isAccessible = true }.get(null)
+    }.apply { isAccessible = true }.get(null)!!
     val parse = parseWithRegistry()
     sequenceResponse.hookMethod {
         before {

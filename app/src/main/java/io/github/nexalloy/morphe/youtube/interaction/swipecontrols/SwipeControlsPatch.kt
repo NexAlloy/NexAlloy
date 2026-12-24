@@ -7,7 +7,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import app.morphe.extension.shared.settings.preference.ColorPickerWithOpacitySliderPreference
-import app.morphe.extension.shared.settings.preference.SeekBarPreference
 import app.morphe.extension.youtube.settings.preference.PressToSwipeSwitchPreference
 import app.morphe.extension.youtube.settings.preference.SwipeVolumeStepsPreference
 import app.morphe.extension.youtube.settings.preference.SwipeZonePreference
@@ -22,6 +21,7 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -79,16 +79,8 @@ val SwipeControls = patch(
             entriesKey = "morphe_swipe_zone_action_entries",
             entryValuesKey = "morphe_swipe_zone_action_entry_values"
         ),
-        NonInteractivePreference(
-            key = "morphe_swipe_zone_width",
-            tag = SeekBarPreference::class.java,
-            selectable = true
-        ),
-        NonInteractivePreference(
-            key = "morphe_swipe_speed_zone_height",
-            tag = SeekBarPreference::class.java,
-            selectable = true
-        ),
+        seekBarPreference("morphe_swipe_zone_width", selectable = true),
+        seekBarPreference("morphe_swipe_speed_zone_height", selectable = true),
         NonInteractivePreference(
             key = "morphe_swipe_zone_preview",
             summaryKey = null,
@@ -108,30 +100,18 @@ val SwipeControls = patch(
         swipeCategory(
             "morphe_swipe_seek_category",
             SwitchPreference("morphe_swipe_seek", summary = true),
-            NonInteractivePreference(
-                key = "morphe_swipe_seek_sensitivity",
-                tag = SeekBarPreference::class.java,
-                selectable = true
-            )
+            seekBarPreference("morphe_swipe_seek_sensitivity", selectable = true)
         ),
         swipeCategory(
             "morphe_swipe_brightness_category",
-            NonInteractivePreference(
-                key = "morphe_swipe_brightness_sensitivity",
-                tag = SeekBarPreference::class.java,
-                selectable = true
-            ),
+            seekBarPreference("morphe_swipe_brightness_sensitivity", selectable = true),
             SwitchPreference("morphe_swipe_save_and_restore_brightness", summary = true),
             SwitchPreference("morphe_swipe_lowest_value_enable_auto_brightness", summary = true),
             titleKey = "morphe_swipe_zone_label_brightness"
         ),
         swipeCategory(
             "morphe_swipe_volume_category",
-            NonInteractivePreference(
-                key = "morphe_swipe_volume_distance",
-                tag = SeekBarPreference::class.java,
-                selectable = true
-            ),
+            seekBarPreference("morphe_swipe_volume_distance", selectable = true),
             ListPreference(
                 "morphe_swipe_volume_steps",
                 tag = SwipeVolumeStepsPreference::class.java
@@ -141,11 +121,7 @@ val SwipeControls = patch(
         ),
         swipeCategory(
             "morphe_swipe_speed_category",
-            NonInteractivePreference(
-                key = "morphe_swipe_speed_sensitivity",
-                tag = SeekBarPreference::class.java,
-                selectable = true
-            ),
+            seekBarPreference("morphe_swipe_speed_sensitivity", selectable = true),
             ListPreference("morphe_swipe_speed_step", titleKey = "morphe_speed_step_title"),
             titleKey = "morphe_swipe_zone_label_speed"
         ),
@@ -164,10 +140,9 @@ val SwipeControls = patch(
         swipeCategory(
             "morphe_swipe_overlay_category",
             ListPreference("morphe_swipe_overlay_style"),
-            NonInteractivePreference(
-                key = "morphe_swipe_overlay_background_opacity",
+            seekBarPreference(
+                "morphe_swipe_overlay_background_opacity",
                 summaryKey = "morphe_opacity_summary",
-                tag = SeekBarPreference::class.java,
                 selectable = true
             ),
             TextPreference("morphe_swipe_overlay_progress_brightness_color",
@@ -182,11 +157,7 @@ val SwipeControls = patch(
                 tag = ColorPickerWithOpacitySliderPreference::class.java,
                 inputType = InputType.TEXT_CAP_CHARACTERS
             ),
-            NonInteractivePreference(
-                key = "morphe_swipe_text_overlay_size",
-                tag = SeekBarPreference::class.java,
-                selectable = true
-            ),
+            seekBarPreference("morphe_swipe_text_overlay_size", selectable = true),
             TextPreference("morphe_swipe_overlay_timeout", inputType = InputType.NUMBER)
         )
     )

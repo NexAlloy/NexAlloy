@@ -3,21 +3,27 @@ package io.github.nexalloy.morphe.youtube.layout.buttons.navigation
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Bundle
+import android.util.Pair as AndroidPair
+import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import app.morphe.extension.shared.innertube.BrowseResponseOuterClass.BrowseTab
 import app.morphe.extension.shared.innertube.BrowseResponseOuterClass.TabRenderer
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.ButtonRenderer
+import app.morphe.extension.shared.innertube.GuideResponseOuterClass.Buttons
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarIconOnlyItemRendererBytes
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarItemBytes
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarItemRenderer
-import app.morphe.extension.shared.settings.preference.SeekBarPreference
 import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch
 import app.morphe.extension.youtube.patches.NavigationBarPatch
 import app.morphe.extension.youtube.settings.preference.NavigationButtonsOrderPreference
 import app.morphe.extension.youtube.settings.preference.YouTubeGlassNavigationBarPreference
+import com.google.protobuf.MessageLite
 import de.robv.android.xposed.XposedBridge
+import io.github.libxposed.api.XposedInterface
 import io.github.nexalloy.HookDsl
 import io.github.nexalloy.IScopedHookCallback
 import io.github.nexalloy.callMethod
@@ -25,6 +31,7 @@ import io.github.nexalloy.callStaticMethod
 import io.github.nexalloy.createProxy
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
+import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.proto.parseWithRegistry
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
@@ -34,6 +41,7 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScree
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
+import io.github.nexalloy.morphe.youtube.layout.hide.general.ToolbarMenuItemSetShowAsActionFingerprint
 import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCreatedFingerprint
 import io.github.nexalloy.morphe.youtube.misc.auth.authHookPatch
 import io.github.nexalloy.morphe.youtube.misc.contexthook.Endpoint
@@ -42,10 +50,12 @@ import io.github.nexalloy.morphe.youtube.misc.contexthook.clientContextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsListBottomPaddingFingerprint
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsSetPadding
+import io.github.nexalloy.morphe.youtube.misc.fix.videoactionbar.ProtobufListMakeImmutableFingerprint
+import io.github.nexalloy.morphe.youtube.misc.fix.videoactionbar.protobufListMutableCopyMethod
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
+import io.github.nexalloy.morphe.youtube.misc.navigation.PivotBarDispatchTouchEventFingerprint
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBottomBarContainerHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHook
-import io.github.nexalloy.morphe.youtube.misc.navigation.addSearchViewHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.hookNavigationButtonCreated
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
@@ -55,7 +65,9 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_45_or_greater
+import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.youtube.misc.toolbar.ToolBarButtonFingerprint
 import io.github.nexalloy.morphe.youtube.misc.toolbar.hookToolBar
 import io.github.nexalloy.morphe.youtube.misc.toolbar.toolBarHookPatch
 import io.github.nexalloy.patch
@@ -116,6 +128,7 @@ val NavigationBar = patch(
         VersionCheck,
         clientContextHookPatch,
         toolBarHookPatch,
+        elementProtoParserHookPatch,
         authHookPatch,
     )
 
@@ -127,6 +140,7 @@ val NavigationBar = patch(
         SwitchPreference("morphe_hide_notifications_button"),
         // TODO: Provide another settings entry before allowing users to hide the You tab.
         // SwitchPreference("morphe_hide_you_button"),
+        SwitchPreference("morphe_move_you_button_to_toolbar", summary = true),
         SwitchPreference("morphe_hide_account_picture", summary = true),
         SwitchPreference("morphe_hide_account_picture_as_library", summary = true),
         // TODO: Hook the search query view before exposing the search button.
@@ -166,17 +180,10 @@ val NavigationBar = patch(
     // TODO: Port the glass style measurement, translation, padding and tint bridges.
     // val glassPreferences = setOf(
     //     SwitchPreference("morphe_navigation_bar_glass", summary = true),
-    //     NonInteractivePreference(
-    //         key = "morphe_navigation_bar_glass_opacity",
-    //         titleKey = "morphe_glass_opacity_title",
-    //         tag = SeekBarPreference::class.java
-    //     ),
+    //     seekBarPreference("morphe_navigation_bar_glass_opacity", titleKey = "morphe_glass_opacity_title"),
     //     SwitchPreference("morphe_navigation_bar_glass_round", summary = true),
     //     SwitchPreference("morphe_navigation_bar_glass_edge", summary = true),
-    //     NonInteractivePreference(
-    //         key = "morphe_navigation_bar_glass_bottom_margin",
-    //         tag = SeekBarPreference::class.java
-    //     ),
+    //     seekBarPreference("morphe_navigation_bar_glass_bottom_margin"),
     //     // Height, width and button spacing, with a preview.
     //     NonInteractivePreference(
     //         key = "morphe_navigation_bar_glass_height",
@@ -456,7 +463,15 @@ val NavigationBar = patch(
     PreferenceScreen.NAVIGATION.addPreferences(
         SwitchPreference("morphe_clear_search_on_open", summary = true)
     )
-    addSearchViewHook(NavigationBarPatch::clearSearchOnOpen)
+    SearchFragmentOnCreateFingerprint.hookMethod(scopedHook(
+        Bundle::class.java.getMethod("getString", String::class.java, String::class.java)
+    ) {
+        after {
+            if (!it.hasThrowable() && it.args[0] == "query") {
+                it.result = NavigationBarPatch.getOpenedSearchQuery(it.result as String?)
+            }
+        }
+    })
 
     //
     // Navigation search and settings button
@@ -493,8 +508,14 @@ val NavigationBar = patch(
     // The navigation bar handles the touches of its buttons itself, so the long press
     // of the Settings and 'You' buttons is found from the touches of the navigation bar.
     // The touch that ends a long press is replaced, so the button is not tapped.
-    // This runs before the touch hook of the navigation bar hook patch, so it is not seen as a tap either.
-    // TODO: Pass the replacement event to the shared touch hook once the buttons are available.
+    // The shared touch hook must see the replacement event, unless the extension consumes the touch.
+    PivotBarDispatchTouchEventFingerprint.hookMethod {
+        priority = XposedInterface.PRIORITY_DEFAULT + 1
+        before {
+            val event = NavigationBarPatch.navigationBarTouched(it.thisObject as View, it.args[0] as MotionEvent)
+            if (event == null) it.result = true else it.args[0] = event
+        }
+    }
 
     // TODO The translucent theme hands the window a transparent color for the system navigation
     // buttons, so an opaque one is swapped in there instead of turning off the feature flag.
@@ -544,7 +565,53 @@ val NavigationBar = patch(
         )
     )
 
+    // Work on a private copy of the top bar so the cached guide keeps its original buttons.
+    // Earlier versions pass the renderer and its context as a Pair.
+    val buttonsField = ::toolbarButtonsField.field
+    val mutableCopy = ::protobufListMutableCopyMethod.method
+    val makeImmutable = ProtobufListMakeImmutableFingerprint.method
+    TopBarRendererSecondaryFilterFingerprint.hookMethod {
+        before { param ->
+            val argument = param.args[0]
+            val renderer = if (argument is AndroidPair<*, *>) argument.first else argument
+            if (!buttonsField.declaringClass.isInstance(renderer)) return@before
+            val buttons = buttonsField.get(renderer) as List<*>
+            if (buttons.isEmpty()) return@before
+            val original = buttons.map { Buttons.parseFrom(it!!.callMethod("toByteArray") as ByteArray) }
+            val updated = original.toMutableList<MessageLite>()
+            NavigationBarPatch.modifyToolbarButtons(updated)
+            if (updated == original) return@before
+
+            val copy = parse(renderer!!, renderer.callMethod("toByteArray") as ByteArray)
+            @Suppress("UNCHECKED_CAST")
+            val list = mutableCopy.invoke(null, buttons) as MutableList<Any>
+            list.clear()
+            for (button in updated) {
+                // Keep the native messages for unmodified buttons, including unknown extensions.
+                val index = original.indexOfFirst { it === button }
+                list.add(if (index >= 0) buttons[index]!! else parse(buttons.first()!!, button.toByteArray()))
+            }
+            makeImmutable.invoke(list)
+            buttonsField.set(copy, list)
+            param.args[0] = if (argument is AndroidPair<*, *>) AndroidPair(copy, argument.second) else copy
+        }
+    }
+    hookToolBar(NavigationBarPatch::setToolbarSettingsOnClickListener)
+
     // Some pages have their own toolbar, whose buttons are created with their renderer.
+    val rendererField = ::toolbarButtonRendererField.field
+    ToolBarButtonFingerprint.hookMethod(scopedHook(ToolbarMenuItemSetShowAsActionFingerprint.method) {
+        after {
+            if (it.hasThrowable() || it.thisObject !== outerParam.args[0]) return@after
+            // Skip the host-to-module protobuf conversion when the Settings button stays visible.
+            if (!NavigationBarPatch.HIDE_TOOLBAR_SETTINGS_BUTTON) return@after
+            val renderer = rendererField.get(outerParam.thisObject) ?: return@after
+            NavigationBarPatch.hideToolbarSettingsButton(
+                it.thisObject as MenuItem, ButtonRenderer.parseFrom(renderer.callMethod("toByteArray") as ByteArray)
+            )
+        }
+    })
+
     val toolbarConstructor = ::toolbarButtonConstructor.constructor
     val countIdsIndex = toolbarConstructor.parameterTypes.indexOfFirst { it == List::class.java }
     check(countIdsIndex > 0)
@@ -566,6 +633,7 @@ val NavigationBar = patch(
     // TODO: Apply custom toolbar button ordering to the guide and per-page toolbar renderers.
 
     hookToolBar(NavigationBarPatch::hideChatButton)
+    hookElement(NavigationBarPatch::hideShortsChatButton)
     hookToolBar(NavigationBarPatch::hideCreateButton)
     hookToolBar(NavigationBarPatch::hideNotificationButton)
     hookToolBar(NavigationBarPatch::hideSearchButton)

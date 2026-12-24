@@ -25,6 +25,7 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_39_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_25_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.youtube.shared.overrideRelatedVideoOverlay
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 import java.util.function.Supplier
@@ -155,7 +156,6 @@ internal val restoreOldVideoActionBarPatch = patch(
     }
 
     // fix: related video overlay is broken due to patch.
-    insertLiteralOverride(45614162L, RestoreOldVideoActionBarPatch::fixRelatedVideoOverlay)
-    insertLiteralOverride(45661108L, RestoreOldVideoActionBarPatch::fixRelatedVideoOverlay)
+    overrideRelatedVideoOverlay(RestoreOldVideoActionBarPatch::fixRelatedVideoOverlay)
 
 }

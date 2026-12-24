@@ -3,12 +3,12 @@ package io.github.nexalloy.morphe.shared.misc.settings
 import app.morphe.extension.shared.settings.autoexport.AutoExportPreference
 import app.morphe.extension.shared.settings.preference.ClearNewSettingsIndicatorPreference
 import app.morphe.extension.shared.settings.preference.ImportExportPreference
-import app.morphe.extension.shared.settings.preference.SeekBarPreference
 import app.morphe.extension.shared.settings.preference.SortedListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 
@@ -16,11 +16,7 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsorted
 internal fun morpheSettingsPreferences() = arrayOf<BasePreference>(
     customSettingsNamePreference(),
     noTitleUnsortedPreferenceCategory(
-        NonInteractivePreference(
-            key = "morphe_settings_new_indicator_days",
-            tag = SeekBarPreference::class.java,
-            selectable = true
-        ),
+        seekBarPreference("morphe_settings_new_indicator_days", selectable = true),
         NonInteractivePreference(
             key = "morphe_settings_new_indicator_clear",
             tag = ClearNewSettingsIndicatorPreference::class.java,

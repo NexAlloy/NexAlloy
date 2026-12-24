@@ -42,7 +42,6 @@ val AutoCaptions = patch(
                 //         "morphe_caption_known_audio_languages",
                 //         tag = KnownCaptionLanguagesPreference::class.java,
                 //         selectable = true,
-                //         summaryKey = "morphe_caption_known_audio_languages_summary",
                 //     )
                 // },
             )

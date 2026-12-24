@@ -1,7 +1,6 @@
 package io.github.nexalloy.morphe.youtube.misc.aislist
 
 import app.morphe.extension.shared.settings.preference.AiSListAttributionPreference
-import app.morphe.extension.shared.settings.preference.BulletPointPreference
 import app.morphe.extension.youtube.patches.components.AiSListFilter
 import app.morphe.extension.youtube.patches.utils.AiSListSubmitDialog
 import app.morphe.extension.youtube.settings.preference.AiSListStatsPreferenceCategory
@@ -9,6 +8,7 @@ import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.bulletPointPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
@@ -84,11 +84,7 @@ val aiSListPatch = patch(
                 screenInfoPreferenceCategory(
                     key = "morphe_hide_aislist_about_category",
                     preferences = setOf(
-                        NonInteractivePreference(
-                            key = "morphe_hide_aislist_about",
-                            titleKey = null,
-                            tag = BulletPointPreference::class.java
-                        ),
+                        bulletPointPreference("morphe_hide_aislist_about"),
                         NonInteractivePreference(
                             key = "morphe_hide_aislist_attribution",
                             titleKey = null,
