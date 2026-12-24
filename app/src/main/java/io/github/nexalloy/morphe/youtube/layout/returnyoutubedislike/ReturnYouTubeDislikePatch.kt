@@ -7,6 +7,7 @@ import android.text.TextPaint
 import app.morphe.extension.shared.patches.RenderNextElementsPatch
 import app.morphe.extension.youtube.patches.ReturnYouTubeDislikePatch
 import app.morphe.extension.youtube.patches.ReturnYouTubeDislikeVideoDetailsPatch
+import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.hookLikeDislikeButtons
 import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.hookVoteRequests
 import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.returnYouTubeDislikePreferences
@@ -66,6 +67,8 @@ val returnYouTubeDislikePatch = patch(
             ListPreference("morphe_ryd_feed_counts_position")
         )
     )
+
+    setExtensionIsPatchIncluded(ReturnYouTubeDislikePatch::class.java)
 
     // region Inject newVideoLoaded event handler to update dislikes when a new video is loaded.
 
@@ -134,7 +137,7 @@ val returnYouTubeDislikePatch = patch(
     }
 
     // Finds the like counts of the player, and replaces the text shown for hidden likes
-    // when Force RenderNext draws the button with RenderNext.
+    // when Force RenderNext draws the button with RenderNext. Empties them with 'Hide like count'.
     hookEntityPayload(ReturnYouTubeDislikePatch::onLikeCountLoaded)
 
     // Adds a dislikes row to the 'Video details' section of the description.

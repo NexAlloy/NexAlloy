@@ -27,6 +27,7 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.shared.misc.proto.RenderNextEnablementCheckFingerprint
+import io.github.nexalloy.morphe.string
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.result.MethodData
 
@@ -690,7 +691,8 @@ internal object RenderNextUiPresenterFingerprint : Fingerprint(
 
 /**
  * The presenter that draws a RenderNext element in a view of its own.
- * Matches the check that the presentation gives it the services of RenderNext.
+ * Matches the read of the services of RenderNext from their supplier, and the check that the
+ * presentation gives them.
  */
 @RequireAppVersion(minVersion = "21.50.000")
 internal object RenderNextElementsViewPresenterFingerprint : Fingerprint(
@@ -708,6 +710,42 @@ internal object RenderNextElementsViewPresenterFingerprint : Fingerprint(
         opcode(Opcode.IF_NEZ, location = MatchAfterWithin(3))
     )
 )
+
+/**
+ * Gives the services of RenderNext to the presentation of the elements of a list.
+ * Matches the read of the supplier of the services.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object ElementsServicesDecoratorFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("L", "L", "I"),
+    filters = listOf(
+        string("RenderNextPresenter.ELEMENTS_SERVICES_KEY"),
+        fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT),
+        string("RenderNextPresenter.LOCAL_ELEMENTS_SERVICES_KEY")
+    )
+)
+
+/**
+ * Matches the write of the supplier of the services.
+ */
+@RequireAppVersion(minVersion = "21.50.000")
+internal object ElementsServicesDecoratorConstructorFingerprint : Fingerprint(
+    classFingerprint = ElementsServicesDecoratorFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
+    returnType = "V",
+    filters = listOf(
+        fieldAccess(
+            reference = { ElementsServicesDecoratorFingerprint.instructionMatches[1].instruction.fieldRef!! },
+            opcode = Opcode.IPUT_OBJECT
+        )
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val elementsServicesSupplier = findFieldDirect {
+    ElementsServicesDecoratorConstructorFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
 
 /**
  * Builds the configuration of RenderNext from the feature flags of the app.

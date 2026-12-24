@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import app.morphe.extension.youtube.patches.ForceRenderNextPatch
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.atLast
+import io.github.nexalloy.createProxy
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.proto.RenderNextEnablementCheckFingerprint
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -55,7 +56,9 @@ internal val forceRenderNextPatch = patch(
         })
     }
 
-    // The elements drawn in a view of their own, such as the header of the You tab.
+    // The elements that the app draws with RenderNext in a view of their own, such as the
+    // headers of the You tab and of the channels. Their presentation can lack the services
+    // of RenderNext, and then the element stays empty.
     hookElementsServices()
 
     // Enable the features used to draw the elements. Disable native paragraphs even when YouTube
@@ -104,7 +107,7 @@ private fun PatchExecutor.hookElementsServices() {
                 it.args[0] != "RenderNextPresenter.ELEMENTS_SERVICES_KEY") return@after
 
             // NexAlloy: the presenter expects a supplier. Resolve it once and let the extension
-            // replace missing services only when they came from the same context.
+            // replace missing services from the same context or the last created list.
             val original = it.result
             val services = try {
                 if (supplier.isInstance(original)) getter.invoke(original) else null
@@ -127,6 +130,21 @@ private fun PatchExecutor.hookElementsServices() {
             }
         }
     })
+
+    // The lists give the services to their elements with a decorator, which is created with the
+    // list and before any element is presented.
+    val supplierField = ::elementsServicesSupplier.field
+    ElementsServicesDecoratorConstructorFingerprint.hookMethod {
+        after {
+            if (it.hasThrowable()) return@after
+            val decorator = it.thisObject.createProxy { reference ->
+                ForceRenderNextPatch.ElementsServicesDecoratorInterface {
+                    reference.get()?.let { host -> getter.invoke(supplierField.get(host)) }
+                }
+            }
+            ForceRenderNextPatch.setElementsServicesDecorator(decorator)
+        }
+    }
 }
 
 private fun PatchExecutor.hookPresenterViewPool() {

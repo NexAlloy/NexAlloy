@@ -179,6 +179,15 @@ val SettingsHook = patch(
         }
     })
 
+    // Do not leave the snackbars at the height of the closed keyboard.
+    val bottomUiContainer = ::bottomUiContainerField.field
+    BottomUiContainerMarginFingerprint.hookMethod {
+        before {
+            val container = bottomUiContainer.get(it.thisObject) as FrameLayout? ?: return@before
+            it.args[0] = NativeSnackbarPatch.getBottomMargin(container, it.args[0] as Int)
+        }
+    }
+
     // All players share one media session and one background playback. A player that did not start
     // the session can stop them, for example the player of the comment replies panel when the panel is closed.
     // TODO: Track the player at each background-service stop and at media-session stops before 21.42.
