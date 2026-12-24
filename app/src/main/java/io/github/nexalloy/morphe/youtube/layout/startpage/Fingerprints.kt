@@ -7,6 +7,7 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.fieldAccess
+import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
@@ -87,21 +88,36 @@ internal object NavigationTabIndexesFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L"),
     filters = listOf(
+        // NexAlloy: identify the two fields of a saved tab correlation as YouTube reads it.
+        fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Ljava/lang/String;"),
+        methodCall(
+            smali = "Ljava/util/List;->contains(Ljava/lang/Object;)Z",
+            location = MatchAfterImmediately()
+        ),
+        fieldAccess(opcode = Opcode.IGET, type = "I", location = MatchAfterWithin(3)),
         methodCall(smali = "Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
         string(
             "Reused correlations had assigned Home to non-zero index: ",
             location = MatchAfterWithin(8)
-        )
+        ),
+        // The updated list is stored as List on older versions and Object on newer versions.
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this"),
+        opcode(Opcode.RETURN_VOID, location = MatchAfterImmediately())
     )
 )
 
-// The list of updated correlations is allocated after Home is inserted and before indexes are read.
 @get:RequireAppVersion(minVersion = "21.17.000")
-internal val navigationTabCountMethod = findMethodDirect {
-    val match = NavigationTabIndexesFingerprint.match()
-    val count = methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf("Ljava/lang/Iterable;", "I"), returnType = "I")
-    match.method.instructions.drop(match.instructionMatches.last().index).first {
-        count.matches(match.method, it)
-    }.methodRef!!
+internal val navigationTabBrowseId = findFieldDirect {
+    NavigationTabIndexesFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.17.000")
+internal val navigationTabIndex = findFieldDirect {
+    NavigationTabIndexesFingerprint.instructionMatches[2].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.17.000")
+internal val navigationTabCorrelations = findFieldDirect {
+    NavigationTabIndexesFingerprint.instructionMatches[6].instruction.fieldRef!!
 }

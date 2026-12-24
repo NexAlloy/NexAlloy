@@ -3,7 +3,8 @@ package io.github.nexalloy.morphe.youtube.layout.startpage
 import android.content.Intent
 import app.morphe.extension.shared.settings.preference.SortedListPreference
 import app.morphe.extension.youtube.patches.ChangeStartPagePatch
-import io.github.nexalloy.hookMethod
+import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch.HOME_BROWSE_ID
+import io.github.nexalloy.invokeOriginalMethod
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
@@ -27,36 +28,10 @@ val changeStartPagePatch = patch(
         )
     )
 
-    // If the start page opens before the navigation buttons are loaded, its button gets the index of Home.
-    // Only install the collection hook when a browse ID actually changes.
-    val fixIndexes = if (is_21_17_or_greater) {
-        val indexes = NavigationTabIndexesFingerprint.method
-        val count = ::navigationTabCountMethod.method
-        lazy {
-            indexes.hookMethod(scopedHook(
-                LinkedHashMap::class.java.getConstructor() to {
-                    after { outerParam.setObjectExtra("tabIndexes", it.thisObject) }
-                },
-                count to {
-                    before {
-                        @Suppress("UNCHECKED_CAST")
-                        val tabs = outerParam.getObjectExtra("tabIndexes") as? Map<String, Int> ?: return@before
-                        outerParam.setObjectExtra("tabIndexes", null)
-                        // Home was inserted last. Drop the earlier zero before the first index lookup.
-                        if (tabs.values.count { it == 0 } > 1) ChangeStartPagePatch.removeHomeIndex(tabs)
-                    }
-                }
-            ))
-        }
-    } else null
-
     // Hook browseId.
     BrowseIdFingerprint.hookMethod(scopedHook(::browserIdProtoBuilder.member) {
         before {
-            val original = it.args[0] as String
-            val updated = ChangeStartPagePatch.overrideBrowseId(original)
-            if (updated != original) fixIndexes?.value
-            it.args[0] = updated
+            it.args[0] = ChangeStartPagePatch.overrideBrowseId(it.args[0] as String)
         }
     })
 
@@ -77,4 +52,37 @@ val changeStartPagePatch = patch(
             }
         }
     })
+
+    // If the start page opens before the navigation buttons are loaded, its button gets the index of Home.
+    if (is_21_17_or_greater) {
+        val correlations = ::navigationTabCorrelations.field
+        val browseId = ::navigationTabBrowseId.field
+        val index = ::navigationTabIndex.field
+        NavigationTabIndexesFingerprint.hookMethod {
+            after { param ->
+                if (param.hasThrowable()) return@after
+                val tabs = correlations.get(param.thisObject) as List<*>
+                if (tabs.count { index.getInt(it) == 0 } < 2) return@after
+
+                // Morphe removes the reused index before Home is inserted. At method exit we
+                // have the completed list, so keep Home out of the map passed to the extension.
+                val reused = tabs.associateTo(mutableMapOf()) { browseId.get(it) as String to index.getInt(it) }
+                if (reused.remove(HOME_BROWSE_ID) != 0) return@after
+                ChangeStartPagePatch.removeHomeIndex(reused)
+                reused[HOME_BROWSE_ID] = 0
+                val retained = tabs.filter { browseId.get(it) in reused }
+                if (retained.size == tabs.size) return@after
+
+                // Reuse the remaining assignments and let YouTube choose a free index,
+                // respecting the current tab and the version-specific reserved indexes.
+                correlations.set(param.thisObject, retained)
+                try {
+                    param.invokeOriginalMethod()
+                } catch (e: Throwable) {
+                    correlations.set(param.thisObject, tabs)
+                    throw e
+                }
+            }
+        }
+    }
 }
