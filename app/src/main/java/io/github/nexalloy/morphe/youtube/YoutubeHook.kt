@@ -33,6 +33,7 @@ import io.github.nexalloy.morphe.youtube.layout.dearrow.deArrowPatch
 import io.github.nexalloy.morphe.youtube.layout.flyout.addToQueuePatch
 import io.github.nexalloy.morphe.youtube.layout.hide.general.HideLayoutComponents
 import io.github.nexalloy.morphe.youtube.layout.hide.shorts.HideShortsComponents
+import io.github.nexalloy.morphe.youtube.layout.hide.signintotvpopup.disableSignInToTVPopupPatch
 import io.github.nexalloy.morphe.youtube.layout.returnyoutubedislike.returnYouTubeDislikePatch
 import io.github.nexalloy.morphe.youtube.layout.sharesheet.openSystemShareSheetPatch
 import io.github.nexalloy.morphe.youtube.layout.shortsnoresume.DisableShortsResumingOnStartup
@@ -115,6 +116,7 @@ val YouTubePatches = arrayOf(
     postImageDownloadPatch,
     postTranslatePatch,
     HideShortsComponents,
+    disableSignInToTVPopupPatch,
     DisableShortsResumingOnStartup,
     NavigationBar,
     SwipeControls,

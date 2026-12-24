@@ -6,7 +6,6 @@ import android.view.View
 import android.widget.FrameLayout
 import app.morphe.extension.shared.ResourceType
 import app.morphe.extension.shared.ResourceUtils
-import app.morphe.extension.shared.Utils
 import app.morphe.extension.youtube.patches.VersionCheckPatch
 import app.morphe.extension.youtube.shared.NavigationBar
 import io.github.nexalloy.ScopedHook
@@ -23,10 +22,8 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_43_or_greater
 import io.github.nexalloy.morphe.youtube.shared.ActionBarSearchResultsFingerprint
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
-import org.luckypray.dexkit.wrap.DexMethod
 
 private val navigationButtonCreatedHooks = mutableListOf<(NavigationBar.NavigationButton, View) -> Unit>()
-private val searchViewHooks = mutableListOf<(Any, View?) -> Unit>()
 private val bottomBarContainerHooks = mutableListOf<(View) -> Unit>()
 private val browseResponseTabsHooks = mutableListOf<(List<Any>) -> List<Any>>()
 
@@ -39,16 +36,6 @@ private val browseResponseTabsHooks = mutableListOf<(List<Any>) -> List<Any>>()
  */
 fun addBrowseResponseTabsHook(hook: (List<Any>) -> List<Any>) {
     browseResponseTabsHooks.add(hook)
-}
-
-/**
- * Calls the extension method with the page and the view it returns when the search page,
- * where the query is typed, creates its view. The search page is made again every time it is opened.
- *
- * @param hook Receives the page and its view. The view can be null.
- */
-fun addSearchViewHook(hook: (Any, View?) -> Unit) {
-    searchViewHooks.add(hook)
 }
 
 fun addBottomBarContainerHook(hook: (View) -> Unit) {
@@ -168,12 +155,6 @@ val NavigationBarHook = patch(
         gestures.forEach { it.hookMethod(hook) }
     }
 
-    SearchFragmentOnCreateViewFingerprint.hookMethod {
-        after {
-            if (!it.hasThrowable()) searchViewHooks.forEach { hook -> hook(it.thisObject, it.result as View?) }
-        }
-    }
-
     // Hook onto back button pressed.  Needed to fix race problem with
     // Litho filtering based on navigation tab before the tab is updated.
     addBackPressedHook(NavigationBar::onBackPressed)
@@ -190,22 +171,22 @@ val NavigationBarHook = patch(
     })
 
     // Hook the back button visibility.
-    ToolbarLayoutFingerprint.hookMethod(scopedHook(DexMethod("Landroid/view/ViewGroup;->findViewById(I)Landroid/view/View;").toMember()) {
-        val appCompatToolbarClass =
-            classLoader.loadClass(AppCompatToolbarBackButtonFingerprint.dexMethod.className)
-        val getNavigationIcon = AppCompatToolbarBackButtonFingerprint.method
-        val toolbarContainerId = toolbarContainerId
+    val getNavigationIcon = AppCompatToolbarBackButtonFingerprint.method
+    NavigationBar.APP_COMPAT_TOOLBAR.register(getNavigationIcon.declaringClass) { toolbar ->
+        toolbar.createProxy { impl ->
+            NavigationBar.AppCompatToolbarPatchInterface {
+                impl.get()?.let { getNavigationIcon.invoke(it) as Drawable? }
+            }
+        }
+    }
+    val containerId = toolbarContainerId
+    ToolbarLayoutFingerprint.hookMethod(scopedHook(
+        View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType)
+    ) {
         after {
-            if (it.args[0] != toolbarContainerId) return@after
-            val layout = it.result as FrameLayout
-            val toolbar = Utils.getChildView<View>(
-                layout, false
-            ) { it: View -> appCompatToolbarClass.isAssignableFrom(it.javaClass) }
-            NavigationBar.setToolbar(toolbar.createProxy { impl ->
-                NavigationBar.AppCompatToolbarPatchInterface {
-                    getNavigationIcon(impl.get()) as Drawable?
-                }
-            })
+            if (!it.hasThrowable() && it.args[0] == containerId) {
+                NavigationBar.setToolbar(it.result as? FrameLayout ?: return@after)
+            }
         }
     })
 

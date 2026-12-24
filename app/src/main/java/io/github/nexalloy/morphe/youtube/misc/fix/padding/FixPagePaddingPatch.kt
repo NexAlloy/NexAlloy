@@ -1,10 +1,12 @@
 package io.github.nexalloy.morphe.youtube.misc.fix.padding
 
 import android.view.View
+import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
 import app.morphe.extension.youtube.patches.FixPagePaddingPatch
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_07_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_46_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
 import io.github.nexalloy.patch
@@ -41,6 +43,27 @@ internal val fixPagePaddingPatch = patch(
                 if (it.args[1] == 1 && outerParam.getObjectExtra("navigationKeyboardMargin") == true) {
                     it.args[0] = FixPagePaddingPatch.getKeyboardMargin(it.args[0] as Int)
                 }
+            }
+        })
+    }
+
+    // Remember which page lists make room for the navigation bar before their padding is set.
+    if (is_21_30_or_greater) {
+        val withoutRoom = ::pageListWithoutRoomField.field
+        val resultsId = getIdIdentifier("results")
+        val findView = View::class.java.getMethod("findViewById", Int::class.javaPrimitiveType)
+        PageListCreationFingerprint.hookMethod(scopedHook(findView) {
+            after {
+                if (innerDepth != 0 || it.args[0] != resultsId) return@after
+                val list = it.result as? View ?: return@after
+                val args = outerParam.args
+                // Before the page options were extracted into a separate parameter, the flag was passed directly.
+                val noRoom = if (withoutRoom.declaringClass.isInstance(args[0])) {
+                    withoutRoom.getBoolean(args[0])
+                } else {
+                    args.getOrNull(2) as? Boolean ?: return@after
+                }
+                FixPagePaddingPatch.onPageListCreated(list, noRoom)
             }
         })
     }

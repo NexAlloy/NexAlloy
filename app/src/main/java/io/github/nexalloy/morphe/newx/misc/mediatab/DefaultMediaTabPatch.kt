@@ -20,7 +20,7 @@ private const val MEDIA_TAB_FEATURE = "x_lite_profile_photos_videos_tabs_enabled
 
 internal fun registerProfileMediaSettings(galleryEnabled: Boolean) {
     SettingsRegistry.registerCategory(
-        CATEGORY, "piko_newx_category_post_actions_media_title", "piko_newx_category_post_actions_media_summary",
+        CATEGORY, "piko_newx_category_post_actions_media_title", null,
         "ic_vector_post_with_media", 400,
     )
     SettingsRegistry.registerSingleChoice(

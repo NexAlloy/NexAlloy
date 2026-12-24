@@ -85,23 +85,6 @@ object ComponentCreateFingerprint : Fingerprint(
     )
 )
 
-internal object ProtobufBufferEncodeFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "[B",
-    parameters = listOf(),
-    filters = listOf(
-        fieldAccess(
-            opcode = Opcode.IGET_OBJECT,
-//            definingClass = "this",
-            type = "Lcom/google/android/libraries/elements/adl/UpbMessage;"
-        ),
-        methodCall(
-            definingClass = "Lcom/google/android/libraries/elements/adl/UpbMessage;",
-            name = "jniEncode"
-        )
-    )
-)
-
 private object EmptyComponentParentFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.CONSTRUCTOR),
     parameters = listOf(),
@@ -528,4 +511,36 @@ internal val reorderedListItemCountMethod = findMethodDirect {
         returnType = "I",
         parameters = listOf()
     )()
+}
+
+/**
+ * Lays out an element of a list on the main thread, such as the elements a list shows first.
+ * The decorator of the command event data is in a holder, which lets go of the decorator
+ * when the view of the element is recycled.
+ */
+@TargetApp("youtube")
+internal object ElementPresenterDecoratorFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL),
+    returnType = "L",
+    filters = listOf(
+        string("sectionListController"),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            definingClass = { CommandEventDataDecoratorFingerprint().declaredClass!!.descriptor },
+            parameters = listOf("Ljava/lang/Object;", "L", "Ljava/util/Map;"),
+            returnType = "L"
+        ),
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT,
+            name = "<init>",
+            parameters = listOf("L"),
+            returnType = "V",
+            location = MatchAfterWithin(1)
+        )
+    )
+)
+
+@get:TargetApp("youtube")
+internal val listItemDecoratorHolderField = findFieldDirect {
+    ElementPresenterDecoratorFingerprint.instructionMatches.last().instruction.methodRef!!.declaredClass!!.fields.single()
 }

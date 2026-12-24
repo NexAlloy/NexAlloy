@@ -7,8 +7,10 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.fieldAccess
+import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.indexOfFirstInstructionReversedOrThrow
+import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.opcodeEnum
@@ -183,4 +185,29 @@ internal val pageKeyboardInsetsMethod = findMethodDirect {
     match.method.instructions.subList(keyboardBranchIndex + 1, insetIndex).single {
         keyboardInsets.matches(match.method, it)
     }.methodRef!!
+}
+
+/**
+ * 21.30+ Creates the list of a page. The feature flag gives the list one padding for the navigation bar
+ * and the filter bar together.
+ */
+@RequireAppVersion(minVersion = "21.30.000")
+internal object PageListCreationFingerprint : Fingerprint(
+    filters = listOf(
+        literal(45708229L),
+        // If the page has no room for the navigation bar.
+        opcode(Opcode.IF_NEZ, location = MatchAfterWithin(30)),
+        methodCall(
+            definingClass = "Landroid/support/v7/widget/RecyclerView;",
+            name = "addOnAttachStateChangeListener",
+            location = MatchAfterWithin(40)
+        )
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.30.000")
+internal val pageListWithoutRoomField = findFieldDirect {
+    val match = PageListCreationFingerprint.match()
+    val branch = match.instructionMatches[1].instruction
+    match.method.registerFlow.sourceAt(branch, branch.register(0))!!.fieldRef!!
 }

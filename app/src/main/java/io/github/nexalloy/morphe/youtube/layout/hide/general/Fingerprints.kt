@@ -742,9 +742,29 @@ internal object ActionBarMenuBuilderFingerprint : Fingerprint(
     filters = listOf(
         methodCall(smali = "Landroid/util/SparseArray;->size()I"),
         methodCall(smali = "Landroid/view/MenuInflater;->inflate(ILandroid/view/Menu;)V"),
-        methodCall(smali = "Landroid/view/Menu;->add(IIILjava/lang/CharSequence;)Landroid/view/MenuItem;")
+        methodCall(smali = "Landroid/view/Menu;->add(IIILjava/lang/CharSequence;)Landroid/view/MenuItem;"),
+        // Titles and toolbar button visibility are finalized after all menu items are added.
+        methodCall(smali = "Landroid/view/Menu;->getItem(I)Landroid/view/MenuItem;"),
+        opcode(Opcode.RETURN_VOID)
     )
 )
+
+/**
+ * Item of the menu of a toolbar.
+ */
+internal object ToolbarMenuItemSetShowAsActionFingerprint : Fingerprint(
+    name = "setShowAsAction",
+    returnType = "V",
+    parameters = listOf("I"),
+    filters = listOf(
+        string("SHOW_AS_ACTION_ALWAYS, SHOW_AS_ACTION_IF_ROOM, and SHOW_AS_ACTION_NEVER are mutually exclusive."),
+        fieldAccess(opcode = Opcode.IPUT, definingClass = "this", type = "I")
+    )
+)
+
+internal val toolbarShowAsActionField = findFieldDirect {
+    ToolbarMenuItemSetShowAsActionFingerprint.instructionMatches.last().instruction.fieldRef!!
+}
 
 internal object MetadataHighlightsColumnMeasureFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/apps/youtube/app/player/overlay/fullscreenengagement/layout/MetadataHighlightsColumnLinearLayout;",
@@ -883,4 +903,56 @@ internal object ChipCloudPresenterBindFingerprint : Fingerprint(
 
 internal val chipCloudPresenterContainerField = findFieldDirect {
     ChipCloudPresenterBindFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+/**
+ * Builds the layouts of Litho texts.
+ */
+internal object LithoTextLayoutFingerprint : Fingerprint(
+    returnType = "Landroid/text/Layout;",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "obtain"),
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "setMaxLines"),
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "build")
+    ),
+    strings = listOf(
+        "TextLayoutBuilder",
+        "Hit bug #35412, retrying with Spannables removed"
+    )
+)
+
+/**
+ * Matches the RenderNext paragraph implementations. Each chooses between a single-line
+ * BoringLayout and a StaticLayout. Only one implementation is present in 21.23.
+ */
+@SkipTest
+internal object RenderNextParagraphLayoutFingerprint : Fingerprint(
+    isStatic = true,
+    returnType = "Landroid/text/Layout;",
+    parameters = listOf(
+        "Ljava/lang/CharSequence;",
+        "Landroid/text/TextPaint;",
+        "I",
+        $$"Landroid/text/Layout$Alignment;",
+        "Landroid/text/TextDirectionHeuristic;",
+        "Z",
+        "Z",
+        $$"Landroid/text/TextUtils$TruncateAt;",
+        "I",
+        "Z",
+        "L",
+        "L",
+        "Ljava/lang/Integer;"
+    ),
+    filters = listOf(
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "obtain"),
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "setMaxLines"),
+        methodCall(definingClass = $$"Landroid/text/StaticLayout$Builder;", name = "build")
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.13.000")
+internal val renderNextParagraphLayouts = findMethodListDirect {
+    RenderNextParagraphLayoutFingerprint.matchAll().map { it.method }
 }
