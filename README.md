@@ -47,6 +47,7 @@ Features marked *(off by default)* can be enabled in the NexAlloy app. Tap an ap
 - Always use the original audio track
 - Disable or force HDR, and disable VP9 or AV1 video formats
 - Stop captions from turning on automatically
+- Disable popups asking to sign in to or connect to a TV
 - Fix missing avatars and channel images blocked in some regions
 - Change start page and top-left header logo
 - Search inside the current channel
