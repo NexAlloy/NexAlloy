@@ -6,6 +6,7 @@ import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.InstructionData
 import org.luckypray.dexkit.result.MethodData
+import java.lang.reflect.Modifier
 
 @Suppress("NOTHING_TO_INLINE")
 inline fun setExtensionIsPatchIncluded(extension: Class<*>){
@@ -59,13 +60,35 @@ internal fun MethodData.constructorParameterIndex(field: FieldData): Int {
         ?: error("No unique constructor argument for ${field.descriptor} in $descriptor")
 }
 
+// X 12.54.2 reads the captured profile tuple through a getter instead of an inlined field read.
+private fun MethodData.directGetterField(): FieldData {
+    val code = instructions
+    check(Modifier.isFinal(accessFlags) && paramCount == 0 && code.size == 2 &&
+        code[0].opcodeEnum == Opcode.IGET_OBJECT && registerFlow.isReceiverAt(code[0], code[0].register(1)) &&
+        code[1].opcodeEnum == Opcode.RETURN_OBJECT && code[1].register(0) == code[0].register(0)
+    ) { "Not a direct field getter: $descriptor" }
+    return code[0].fieldRef!!
+}
+
 /** Instance fields to follow from this method's receiver to the owner of a matched field read. */
 internal fun MethodData.receiverFields(read: InstructionData): List<FieldData> {
     var current = read
+    var receiver = read.register(1)
     val fields = mutableListOf<FieldData>()
-    while (!registerFlow.isReceiverAt(current, current.register(1))) {
-        current = registerFlow.sourceAt(current, current.register(1))!!
-        fields += current.fieldRef!!
+    while (!registerFlow.isReceiverAt(current, receiver)) {
+        current = registerFlow.producerAt(current, receiver)
+            ?: error("No unique receiver for ${read.fieldRef} in $descriptor")
+        when (current.opcodeEnum) {
+            Opcode.IGET_OBJECT -> {
+                fields += current.fieldRef!!
+                receiver = current.register(1)
+            }
+            Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE -> {
+                fields += current.methodRef!!.directGetterField()
+                receiver = current.register(0)
+            }
+            else -> error("Unexpected receiver source ${current.opcodeEnum} in $descriptor")
+        }
     }
     return fields.reversed()
 }
