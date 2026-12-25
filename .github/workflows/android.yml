@@ -36,6 +36,23 @@ jobs:
         submodules: true
         fetch-depth: 0
 
+    # Before "Plan version", which edits app/build.gradle.kts and would change the cache key.
+    - name: set up JDK
+      uses: actions/setup-java@v5
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        cache: gradle
+        # Only this project's build files. The default also hashes the submodules' build files,
+        # which change with almost every sync and threw the cache away.
+        cache-dependency-path: |
+          *.gradle.kts
+          app/build.gradle.kts
+          piko-extension/build.gradle.kts
+          stub/build.gradle.kts
+          gradle/libs.versions.toml
+          gradle/wrapper/gradle-wrapper.properties
+
     - name: Plan version
       id: plan
       env:
@@ -65,13 +82,6 @@ jobs:
         echo "version=$VERSION" >> "$GITHUB_OUTPUT"
         echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
         echo "Version $VERSION, last release ${LAST:-none}, ${SINCE:-0} changes since, release: $RELEASE"
-
-    - name: set up JDK
-      uses: actions/setup-java@v5
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-        cache: gradle
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
