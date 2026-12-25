@@ -220,6 +220,17 @@ private fun PatchExecutor.registerNodeViews() {
         }
     }
 
+    // An element can be measured too high after one of its texts is measured again.
+    val setMeasuredDimension = View::class.java.getDeclaredMethod(
+        "setMeasuredDimension", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType
+    ).apply { isAccessible = true }
+    RenderNextElementsPatch.ROOT_VIEW.register(RootViewOnMeasureFingerprint.declaredClass) { view ->
+        RenderNextElementsPatch.RootViewInterface { width, height -> setMeasuredDimension.invoke(view, width, height) }
+    }
+    RootViewOnMeasureFingerprint.hookMethod {
+        after { if (!it.hasThrowable()) RenderNextElementsPatch.onRootViewMeasured(it.thisObject as View) }
+    }
+
     NodeTreeProcessorAttachFingerprint.hookMethod {
         before { RenderNextElementsPatch.setProcessorRootView(it.thisObject, it.args[0] as View) }
     }

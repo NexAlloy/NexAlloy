@@ -1,6 +1,7 @@
 package io.github.nexalloy.morphe.youtube.layout.hide.shorts
 
 import android.content.res.Resources
+import android.view.MotionEvent
 import android.view.View
 import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
 import app.morphe.extension.youtube.patches.ShortsActionButtonsPatch
@@ -18,6 +19,8 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.switchesDialogP
 import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
 import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
 import io.github.nexalloy.morphe.youtube.layout.buttons.navigation.NavigationBar
+import io.github.nexalloy.morphe.youtube.misc.commandrouter.CommandRouterExecuteCommandFingerprint
+import io.github.nexalloy.morphe.youtube.misc.commandrouter.commandRouterHookPatch
 import io.github.nexalloy.morphe.youtube.misc.engagement.EngagementPanelHook
 import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.litho.observer.LayoutReloadObserver
@@ -40,6 +43,7 @@ val HideShortsComponents = patch(
 ) {
     dependsOn(
         VersionCheck,
+        commandRouterHookPatch,
         elementProtoParserHookPatch,
         EngagementPanelHook,
         LayoutReloadObserver,
@@ -242,6 +246,37 @@ val HideShortsComponents = patch(
 
     // endregion
 
+    // region Double tap on the sound of a Short likes it instead of opening the page of the sound.
+
+    // NexAlloy: the views inherit dispatchTouchEvent. Hook each declaration once and check the receiver.
+    val touches = if (is_21_51_or_greater) ::shortsPlayerTouchEvents else ::shortsPlayerTouchEventsLegacy
+    val players = touches.dexMethodList.map { it.toMethod().declaringClass }
+    players.groupBy { it.getMethod("dispatchTouchEvent", MotionEvent::class.java) }.forEach { (dispatch, types) ->
+        // The same method handles touches outside Shorts. Avoid allocating an iterator on every event.
+        val playerTypes = types.toTypedArray()
+        dispatch.hookMethod {
+            before {
+                if (playerTypes.none { type -> type.isInstance(it.thisObject) }) return@before
+                if (ShortsFilter.onPlayerTouch(it.thisObject as View, it.args[0] as MotionEvent)) {
+                    it.result = true
+                }
+            }
+        }
+    }
+
+    // Commands of Elements components, such as of the sound label, are run by the command router.
+    CommandRouterExecuteCommandFingerprint.hookMethod {
+        before {
+            val command = it.args[0] ?: return@before
+            @Suppress("UNCHECKED_CAST")
+            val context = it.args[1] as Map<String, Any>?
+            if (ShortsFilter.delaySoundPageBytes({ command.callMethod("toByteArray") as ByteArray }, context)) {
+                it.result = null
+            }
+        }
+    }
+
+    // endregion
 
     // region Disable vertical swiping.
 

@@ -13,6 +13,8 @@ private val toolbarHooks = mutableListOf<(String, View, ImageView) -> Unit>()
 val toolBarHookPatch = patch(
     description = "toolBarHookPatch"
 ) {
+    dependsOn(actionBarMenuHookPatch)
+
     val imageViewField = ::toolbarImageViewField.field
     val drawableMethod = DexMethod(
         "Landroid/content/res/Resources;->getDrawable(I)Landroid/graphics/drawable/Drawable;"

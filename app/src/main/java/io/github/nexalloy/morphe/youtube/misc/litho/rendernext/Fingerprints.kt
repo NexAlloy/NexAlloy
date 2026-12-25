@@ -418,6 +418,25 @@ internal object NodeTreeProcessorAttachFingerprint : Fingerprint(
 )
 
 /**
+ * Applies the layout of an element to its RenderNext root view, which is measured again if its size changed.
+ */
+@RequireAppVersion(minVersion = "21.13.000")
+internal object RootViewApplyLayoutFingerprint : Fingerprint(
+    superclass = "Landroid/view/ViewGroup;",
+    filters = listOf(
+        string("ElementsView.requestLayout")
+    )
+)
+
+@RequireAppVersion(minVersion = "21.13.000")
+internal object RootViewOnMeasureFingerprint : Fingerprint(
+    classFingerprint = RootViewApplyLayoutFingerprint,
+    name = "onMeasure",
+    returnType = "V",
+    parameters = listOf("I", "I")
+)
+
+/**
  * Makes the text of a RenderNext text with its styles, before the text is measured.
  * Matches one method for the texts of a TextType proto and, in some versions,
  * one for the texts of a Paragraph.

@@ -10,6 +10,7 @@ import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
@@ -91,6 +92,24 @@ internal object DoubleTapToLikeLogicLegacyFingerprint : Fingerprint(
 val isDoubleTapField = findFieldDirect {
     DoubleTapToLikeLogicLegacyFingerprint.instructionMatches[3].instruction.fieldRef!!
 }
+
+/**
+ * The views of the Shorts player that give the touches no view over the video handles to the double tap logic.
+ */
+private fun shortsPlayerTouchEvents(logic: Fingerprint) = findMethodListDirect {
+    Fingerprint(
+        name = "onTouchEvent",
+        returnType = "Z",
+        parameters = listOf("Landroid/view/MotionEvent;"),
+        filters = listOf(methodCall(reference = { logic() }))
+    ).matchAll().map { it.method }
+}
+
+@get:RequireAppVersion(minVersion = "21.51.000")
+internal val shortsPlayerTouchEvents = shortsPlayerTouchEvents(DoubleTapToLikeLogicFingerprint)
+
+@get:RequireAppVersion(maxVersion = "21.51.000")
+internal val shortsPlayerTouchEventsLegacy = shortsPlayerTouchEvents(DoubleTapToLikeLogicLegacyFingerprint)
 
 /**
  * 21.23+
