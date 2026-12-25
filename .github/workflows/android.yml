@@ -96,17 +96,8 @@ jobs:
           echo "KEYSTORE_FILE=../key.jks"
         } > signing.properties
 
-    - name: Build Debug
-      run: ./gradlew assembleDebug
-
     - name: Build Release
       run: ./gradlew assembleRelease
-
-    - name: Upload a Debug Artifact
-      uses: actions/upload-artifact@v7
-      with:
-        name: nexalloy-ci-debug-apk
-        path: app/build/outputs/apk/debug
 
     - name: Upload a Release Artifact
       uses: actions/upload-artifact@v7
