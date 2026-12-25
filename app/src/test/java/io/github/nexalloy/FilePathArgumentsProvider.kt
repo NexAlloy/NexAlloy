@@ -23,11 +23,13 @@ class FilePathArgumentsProvider : ArgumentsProvider {
             throw IllegalStateException("APKs folder not found: $testInputPath")
         }
 
+        val onlyApp = System.getProperty("fingerprints.app")
         val paths = Files.walk(testInputPath).use { files ->
             files.filter { path ->
                 Files.isRegularFile(path) && path.normalize().none { it.name.startsWith(".") }
             }.toList()
-        }
+        }.filter { onlyApp == null || FingerprintTestReport.testAppFor(it)?.prefix == onlyApp }
+        check(onlyApp == null || paths.isNotEmpty()) { "No APKs for $onlyApp in $testInputPath" }
         FingerprintTestReport.start(paths)
         return paths.stream().map { Arguments.of(it) }
     }
