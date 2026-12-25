@@ -244,7 +244,7 @@ internal object ListScrolledFingerprint : Fingerprint(
  * Scroll listener of the AI search results, which hides the navigation bar through the bottom bar controller,
  * and through the newer controller if the feature flag is on, whatever the page sets.
  */
-@RequireAppVersion(minVersion = "21.42.000")
+@RequireAppVersion(minVersion = "21.33.000")
 internal object SearchResultsAutoHideNavigationBarFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
@@ -264,9 +264,7 @@ internal object SearchResultsAutoHideNavigationBarFingerprint : Fingerprint(
         literal(45649805L),
         methodCall(returnType = "Z", location = MatchAfterImmediately()),
         opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
-        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("Z", "Z"), returnType = "V"),
-        // Header that follows the scroll.
-        fieldAccess(opcode = Opcode.SGET_OBJECT, type = "Landroid/util/Property;")
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("Z", "Z"), returnType = "V")
     )
 )
 
@@ -482,7 +480,7 @@ internal val toolbarButtonConstructor = findMethodDirect {
 internal val feedScrollBehaviorMethod = findMethodDirect {
     AutoHideNavigationBarOnFeedScrollingFingerprint.instructionMatches[3].instruction.methodRef!!
 }
-@get:RequireAppVersion(minVersion = "21.42.000")
+@get:RequireAppVersion(minVersion = "21.33.000")
 internal val searchScrollHideControllerMethods = findMethodListDirect {
     val reference = SearchResultsAutoHideNavigationBarFingerprint.instructionMatches[3].instruction.methodRef!!
     Fingerprint(
@@ -491,7 +489,7 @@ internal val searchScrollHideControllerMethods = findMethodListDirect {
     ).matchAll().map { it.method }.filterNot { Modifier.isAbstract(it.modifiers) }
         .also { check(it.isNotEmpty()) }
 }
-@get:RequireAppVersion(minVersion = "21.42.000")
+@get:RequireAppVersion(minVersion = "21.33.000")
 internal val searchScrollNewControllerMethod = findMethodDirect {
     SearchResultsAutoHideNavigationBarFingerprint.instructionMatches[7].instruction.methodRef!!
 }

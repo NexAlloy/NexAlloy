@@ -190,8 +190,19 @@ private fun PatchExecutor.registerNodeViews() {
     // The native processor knows the element from 21.13. Remember it for root views and styled texts.
     if (!is_21_13_or_greater) return
     val relayout = NodeTreeProcessorRelayoutNodeFingerprint.method
+    val runtime = ::processorRuntime.field
+    val handle = ::processorHandle.field
+    val scheduleAnimation = ScheduleAnimationFingerprint.method
     RenderNextElementsPatch.NODE_TREE_PROCESSOR.register(relayout.declaringClass) { processor ->
-        RenderNextElementsPatch.NodeTreeProcessorInterface { nodeId -> relayout.invoke(processor, nodeId, null) }
+        object : RenderNextElementsPatch.NodeTreeProcessorInterface {
+            override fun patch_relayoutNode(nodeId: Int) {
+                relayout.invoke(processor, nodeId, null)
+            }
+
+            override fun patch_resumeAnimation() {
+                scheduleAnimation.invoke(runtime.get(processor), handle.getLong(processor))
+            }
+        }
     }
     val setters = ::setMeasuredElements.dexMethodList.toMutableList()
     // 21.28+ also passes the element without a width. 21.17–21.26 have two measured setters.
@@ -234,6 +245,15 @@ private fun PatchExecutor.registerNodeViews() {
     NodeTreeProcessorAttachFingerprint.hookMethod {
         before { RenderNextElementsPatch.setProcessorRootView(it.thisObject, it.args[0] as View) }
     }
+    // The animation of the size of an element can stop if the element is detached from its root view meanwhile.
+    // NexAlloy: the outer method can return without attaching. Resume only after the native attach succeeds.
+    NodeTreeProcessorAttachFingerprint.hookMethod(scopedHook(::attachNodeTreeProcessor.method) {
+        after {
+            if (innerDepth == 0 && !it.hasThrowable()) {
+                RenderNextElementsPatch.onProcessorAttached(outerParam.thisObject)
+            }
+        }
+    })
     ::nodeTreeProcessorNativeCalls.dexMethodList.forEach { method ->
         method.hookMethod {
             before { RenderNextElementsPatch.setRunningProcessor(it.thisObject) }

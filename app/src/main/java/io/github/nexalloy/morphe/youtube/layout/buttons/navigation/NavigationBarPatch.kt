@@ -62,8 +62,8 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_07_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_20_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_33_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
-import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_45_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
@@ -437,7 +437,12 @@ val NavigationBar = patch(
                 it.args[1] = NavigationBarPatch.getBottomUiHeight(adapter, it.args[0] as Enum<*>, it.args[1] as Int)
             }
         }
-        if (is_21_42_or_greater) {
+
+        // The AI search results hide the navigation bar through the controllers whatever the page sets.
+        // If the page is closed while they hide the bar, they also ignore the call to show it again,
+        // and the bar stays hidden in all pages, whatever is scrolled.
+        // The controllers are not called, and the header of the page still follows the scroll.
+        if (is_21_33_or_greater) {
             val skipHide: HookDsl<IScopedHookCallback>.() -> Unit = { before { it.result = null } }
             val controllers = ::searchScrollHideControllerMethods.dexMethodList.map { it.toMethod() } +
                     ::searchScrollNewControllerMethod.method
@@ -445,11 +450,12 @@ val NavigationBar = patch(
                 *controllers.map { it to skipHide }.toTypedArray()
             ))
         }
+
+        // Dismissing the miniplayer moves the navigation bar out of the screen, and the app does not always
+        // move it back, as it believes the bar did not move. Then the bar stays out of the screen in all pages.
         if (is_21_23_or_greater) {
             ::autoHideNavigationBarOnDismissMiniplayerMethods.dexMethodList.forEach { method ->
-                method.hookMethod {
-                    before { if (NavigationBarPatch.disableAutoHidingNavigationBar()) it.result = null }
-                }
+                method.hookMethod { before { it.result = null } }
             }
         }
     }

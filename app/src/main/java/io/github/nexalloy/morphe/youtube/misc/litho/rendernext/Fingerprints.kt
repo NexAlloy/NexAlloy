@@ -344,6 +344,9 @@ private object NodeViewOnLayoutFingerprint : Fingerprint(
     parameters = listOf("Z", "I", "I", "I", "I")
 )
 
+private const val ELEMENTS_RUNTIME_CLASS =
+    "Lcom/google/android/libraries/multiplatform/elements/runtime/ElementsRuntimeImpl;"
+
 internal const val NODE_TREE_PROCESSOR_CLASS =
     "Lcom/google/android/libraries/multiplatform/elements/runtime/NodeTreeProcessorImpl;"
 
@@ -410,11 +413,37 @@ internal object NodeTreeProcessorAttachFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L"),
     filters = listOf(
+        // Runtime of the processor, and the native handle of the processor.
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = ELEMENTS_RUNTIME_CLASS),
+        fieldAccess(opcode = Opcode.IGET_WIDE, definingClass = "this", type = "J"),
         methodCall(
-            definingClass = "Lcom/google/android/libraries/multiplatform/elements/runtime/ElementsRuntimeImpl;",
+            definingClass = ELEMENTS_RUNTIME_CLASS,
             name = "jniAttachNodeTreeProcessor"
         )
     )
+)
+
+@get:RequireAppVersion(minVersion = "21.13.000")
+internal val processorRuntime = findFieldDirect {
+    NodeTreeProcessorAttachFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.13.000")
+internal val processorHandle = findFieldDirect {
+    NodeTreeProcessorAttachFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.13.000")
+internal val attachNodeTreeProcessor = findMethodDirect {
+    NodeTreeProcessorAttachFingerprint.instructionMatches.last().instruction.methodRef!!
+}
+
+@RequireAppVersion(minVersion = "21.13.000")
+internal object ScheduleAnimationFingerprint : Fingerprint(
+    definingClass = ELEMENTS_RUNTIME_CLASS,
+    name = "scheduleAnimation",
+    returnType = "V",
+    parameters = listOf("J")
 )
 
 /**

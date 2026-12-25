@@ -70,6 +70,7 @@ internal val downloadsPatch = patch(
             entryValuesKey = "nexalloy_music_download_mode_entry_values"
         ),
         SwitchPreference("morphe_music_sync_in_app_downloads", summary = true),
+        SwitchPreference("morphe_download_force_1080p", summary = true),
         SwitchPreference("morphe_download_force_4k", summary = true),
         NonInteractivePreference(
             "morphe_export_download_folder",
