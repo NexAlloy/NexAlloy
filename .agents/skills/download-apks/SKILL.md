@@ -35,6 +35,8 @@ python3 .agents/skills/download-apks/scripts/fetch_latest.py com.instagram.andro
 python3 .agents/skills/download-apks/scripts/fetch_latest.py --no-download
 ```
 
+When `play.chsbuffer.work` is down, the script falls back to APKPure. It reads the version from APKPure's redirect without downloading, and downloads a newer build only if `apksigner` verifies it and its certificate matches the newest stored APK. "Up to date" then means APKPure has nothing newer, which can lag behind Play.
+
 ## Choose versions and resolve codes
 
 - For a Morphe version matrix, read the selected upstream checkout's `patches/src/main/kotlin/app/morphe/patches/<app>/shared/Constants.kt`. Download all supported and experimental targets for each affected app, including Reddit, plus the latest APK. Check the [required fingerprint coverage](../merge-upstream-patches/SKILL.md#4-verify) separately.
