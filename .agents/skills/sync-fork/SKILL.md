@@ -69,8 +69,12 @@ Read [test-fingerprints](../test-fingerprints/SKILL.md) for the report and the r
 For each failure, open the fingerprint and its patch, then read the newest APK's bytecode around the old target:
 
 ```sh
-java -jar ~/.local/share/sexalloy/tools/baksmali.jar d <apk> -o captures/smali/<package>
+D=.agents/skills/sync-fork/scripts/disassemble.py
+python3 $D <old apk> <new apk> --class 'Lcom/x/dms/repository/h9;'
+python3 $D <old apk> <new apk> --contains profile_primary_action_buttons_enabled
 ```
+
+It reads every dex file but disassembles only the ones that mention the class or text, writes them to `captures/smali/<apk>/<dex>/`, and prints the matching smali files. Pass text without the surrounding quotes. Later searches reuse what is already there. Avoid `--all`: a full dump of one large app is over 1 GB and takes about a minute. Calling `baksmali.jar d <apk>` directly only covers `classes.dex`.
 
 - YouTube, YouTube Music, and Reddit come from Morphe. Check `morphe-patches/patches/src/main/kotlin/app/morphe/patches` for a newer fingerprint first, since upstream may already have fixed it.
 - X comes from Piko (`piko/patches/src/main/kotlin/app/crimera/patches`). Check Piko first, then the bytecode.
