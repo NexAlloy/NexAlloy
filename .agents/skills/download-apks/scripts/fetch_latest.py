@@ -16,6 +16,14 @@ TEST_APPS = ROOT / "app/src/test/java/io/github/nexalloy/FingerprintTestReport.k
 SPLIT_PACKAGES = {"com.zhiliaoapp.musically": "df_a_dex", "com.ss.android.ugc.trill": "df_a_dex"}
 URL = "https://play.chsbuffer.work/download/{package}/{code}/{split}.apk?device_name=px_9a"
 DEX = re.compile(r"classes(\d*)\.dex")
+# curl: could not resolve, could not connect, timed out.
+HOST_DOWN_EXITS = {6, 7, 28}
+# Cloudflare: the origin server behind it is down or unreachable.
+HOST_DOWN_STATUSES = {"520", "521", "522", "523", "524", "530"}
+
+
+class HostDown(Exception):
+    """The download host itself is unreachable, so every other app would fail the same way."""
 
 
 def packages():
@@ -40,7 +48,16 @@ def manifest(apk):
 
 def download(package, code, split, out):
     url = URL.format(package=package, code=code, split=split)
-    subprocess.run(["curl", "--fail", "--location", "--silent", "--show-error", "--max-time", "1800", "--output", str(out), url], check=True)
+    curl = subprocess.run(
+        ["curl", "--fail", "--location", "--silent", "--show-error", "--connect-timeout", "20", "--max-time", "1800",
+         "--write-out", "%{http_code}", "--output", str(out), url],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if curl.returncode == 0:
+        return
+    error = curl.stderr.strip() or f"curl exited with {curl.returncode}"
+    if curl.returncode in HOST_DOWN_EXITS or curl.stdout in HOST_DOWN_STATUSES:
+        raise HostDown(error)
+    raise RuntimeError(error)
 
 
 def dex_number(name):
@@ -105,12 +122,17 @@ parser.add_argument("--no-download", action="store_true", help="Only relink what
 args = parser.parse_args()
 
 failed = []
+host_down = False
 for package in args.packages or packages():
-    if not args.no_download:
+    if host_down:
+        failed.append(package)
+        print(f"{package}: skipped, download host is down", file=sys.stderr, flush=True)
+    elif not args.no_download:
         try:
             new = fetch(args.store, package)
             print(f"{package}: {'new ' + new.name if new else 'up to date'}", flush=True)
         except Exception as e:
+            host_down = isinstance(e, HostDown)
             failed.append(package)
             print(f"{package}: download failed: {e}", file=sys.stderr, flush=True)
     link(args.store, args.binaries, package, args.keep)
