@@ -24,6 +24,8 @@ git fetch origin && git fetch upstream
 git submodule update --init
 ```
 
+In a new worktree that you will throw away, add `--depth 1` to the submodule command: it fetches about 30 MB instead of 630 MB. Keep full history in `sync/`, where pins get bumped and compared.
+
 If an open pull request from a `sync/` branch exists (`gh pr list --repo neyako/SexAlloy --state open --search "head:sync/"`), check out that branch and update the same pull request. Otherwise start `sync/<YYYY-MM-DD>` from `origin/main`. Never commit to `main` directly: every push to `main` publishes a build to users.
 
 ## 2. Decide whether there is work

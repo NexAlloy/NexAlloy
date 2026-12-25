@@ -33,7 +33,6 @@ jobs:
     steps:
     - uses: actions/checkout@v6
       with:
-        submodules: true
         fetch-depth: 0
 
     - name: Plan version
@@ -75,6 +74,11 @@ jobs:
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
+
+    # Not through checkout: fetch-depth 0 applies to submodules too, and the build never reads
+    # their history (almost 600 MB in morphe-patches).
+    - name: Check out submodules
+      run: git submodule update --init --depth 1 --jobs 4
 
     - name: Write key
       env:
