@@ -8,15 +8,18 @@ private val searchResultsHooks = mutableListOf<() -> Unit>()
 fun addBrowseIdHook(hook: (String?) -> Unit) { browseIdHooks += hook }
 fun addSearchResultsHook(hook: () -> Unit) { searchResultsHooks += hook }
 
+internal fun showBrowseId(browseId: String?) = browseIdHooks.forEach { it(browseId) }
+internal fun showSearchResults() = searchResultsHooks.forEach { it() }
+
 internal val browseIdHookPatch = patch {
     val getBrowseId = ::browserIdMethod.method
     BrowseFragmentTargetFingerprint.hookMethod {
         after {
             val browseId = getBrowseId.invoke(null, it.args[0]) as String?
-            browseIdHooks.forEach { hook -> hook(browseId) }
+            showBrowseId(browseId)
         }
     }
     SearchResultsFragmentOnCreateViewFingerprint.hookMethod {
-        before { searchResultsHooks.forEach { hook -> hook() } }
+        before { showSearchResults() }
     }
 }

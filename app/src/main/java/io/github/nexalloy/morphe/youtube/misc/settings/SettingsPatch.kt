@@ -27,13 +27,21 @@ import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.layout.buttons.overlay.PlayerOverlayButtonsSettings
 import io.github.nexalloy.morphe.youtube.misc.commandrouter.commandRouterHookPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.accessibility.fixAccessibilityPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.contentprovider.fixContentProviderPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.darktheme.fixDarkThemeSwitchPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.delayedping.fixDelayedPingCrashPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.guidecache.fixGuideCachePatch
+import io.github.nexalloy.morphe.youtube.misc.fix.likebutton.fixLikeButtonPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.location.fixLocationSettingPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.mediasession.fixMediaSessionStopPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.pipchatbar.fixPipChatBarPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.playbackspeed.fixPlaybackSpeedWhilePlayingPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.preference.fixPreferenceIconPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.searchfocus.fixSearchFocusPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
-import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_45_or_greater
 import io.github.nexalloy.morphe.youtube.shared.YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE
 import io.github.nexalloy.patch
@@ -47,9 +55,18 @@ val SettingsHook = patch(
         PlayerOverlayButtonsSettings,
         commandRouterHookPatch,
         VersionCheck,
-        fixGuideCachePatch,
         fixAccessibilityPatch,
+        fixPlaybackSpeedWhilePlayingPatch,
+        fixPreferenceIconPatch,
+        fixLikeButtonPatch,
+        fixContentProviderPatch,
+        fixDelayedPingCrashPatch,
+        fixLocationSettingPatch,
+        fixSearchFocusPatch,
+        fixGuideCachePatch,
+        fixPipChatBarPatch,
         fixPagePaddingPatch,
+        fixMediaSessionStopPatch,
         fixDarkThemeSwitchPatch,
         initializationPatch()
     )
@@ -186,16 +203,6 @@ val SettingsHook = patch(
             val container = bottomUiContainer.get(it.thisObject) as FrameLayout? ?: return@before
             it.args[0] = NativeSnackbarPatch.getBottomMargin(container, it.args[0] as Int)
         }
-    }
-
-    // All players share one media session and one background playback. A player that did not start
-    // the session can stop them, for example the player of the comment replies panel when the panel is closed.
-    // TODO: Track the player at each background-service stop and at media-session stops before 21.42.
-    // TODO: Prepare background playback while the main activity pauses, excluding inline feed videos,
-    // and start the session if the watch player took over playback from the feed.
-    // 21.42+ has an A/B flag that does the same for the session stop only.
-    if (is_21_42_or_greater) {
-        insertLiteralOverride(45857115L, true)
     }
 
     PreferenceScreen.close()
