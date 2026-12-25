@@ -94,8 +94,16 @@ every component of the relative path at any depth:
 - Prefix a folder name with `.` to exclude all its descendants.
 - Put inactive APKs in a `.disabled/` subfolder to leave the rest of an app active.
 
-When testing one application, you can prefix the other application folders
-with `.`. For example, this layout tests only the visible YouTube APKs:
+To test one application, pass its package name from the table above:
+
+```sh
+./gradlew :app:testDebugUnitTest --tests io.github.nexalloy.FingerprintsKtTest -PfingerprintApp=com.zing.zalo
+```
+
+The report then holds that application only. Run without the property before you call a change done.
+
+You can also hide the other application folders with `.`. For example, this layout tests only the
+visible YouTube APKs:
 
 ```text
 app/binaries/

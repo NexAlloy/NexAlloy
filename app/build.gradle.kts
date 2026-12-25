@@ -156,7 +156,11 @@ tasks.withType<Test> {
         .withPathSensitivity(PathSensitivity.RELATIVE)
     val fingerprintReport = layout.buildDirectory.file("reports/fingerprints/$name.json")
     systemProperty("fingerprints.report", fingerprintReport.get().asFile.absolutePath)
-    inputs.files(fileTree("binaries")).withPropertyName("fingerprintApks")
+    // -PfingerprintApp=com.zing.zalo tests that package's APKs only.
+    val fingerprintApp = providers.gradleProperty("fingerprintApp").orNull
+    fingerprintApp?.let { systemProperty("fingerprints.app", it) }
+    inputs.files(fileTree("binaries") { fingerprintApp?.let { include("**/$it*") } })
+        .withPropertyName("fingerprintApks")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.file(fingerprintReport)
 }

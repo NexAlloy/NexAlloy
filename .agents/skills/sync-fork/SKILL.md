@@ -80,7 +80,7 @@ It reads every dex file but disassembles only the ones that mention the class or
 - X comes from Piko (`piko/patches/src/main/kotlin/app/crimera/patches`). Check Piko first, then the bytecode.
 - Every other app is this fork's own code, and Proton VPN and AllTrails have no reachable upstream (`hoo-dles/morphe-patches` is blocked on GitHub). Derive those fixes from the bytecode.
 - Change the matcher so it finds the same method in both linked versions when you can. Add a version branch only when the code really diverged. Follow [DEVELOPMENT.md](../../../DEVELOPMENT.md) and [write-runtime-patches](../write-runtime-patches/SKILL.md).
-- Rerun the test on that app alone (prefix the other folders in `app/binaries/` with `.` and restore them afterwards) until the newest version passes.
+- Rerun the test on that app alone (add `-PfingerprintApp=<package>` to the test command) until the newest version passes, then run the full test once at the end.
 - Fix only what broke. Do not add features or refactor neighbors. If you cannot place a fix confidently, leave the fingerprint as it is and list it in the pull request.
 
 Commit each app's fixes separately, for example "Fix Instagram 460 fingerprints".
