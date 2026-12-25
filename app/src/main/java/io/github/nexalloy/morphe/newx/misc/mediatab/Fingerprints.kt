@@ -193,19 +193,25 @@ private fun DexKitBridge.resolvePaddingAccessor(index: Int): MethodData {
     }
 }
 
-private object PostActionDispatcher : Fingerprint(
+private object PostActionCallback : Fingerprint(
     definingClass = URT_POST,
     name = "invoke",
     parameters = listOf(OBJECT),
     returnType = OBJECT,
-    filters = listOf(
-        methodCall(
-            definingClass = URT_POST,
-            parameters = listOf("L", MODEL, "L", "L", "L", "L", "L"),
-            returnType = "V",
-        ),
-    ),
-)
+    filters = listOf(methodCall(definingClass = URT_POST, returnType = "V")),
+) {
+    override fun matchesMethod(method: MethodData) = method.invokes.any { it.isPostActionDispatcher() }
+}
+
+// The action dispatcher's argument count and the position of the post model can change with R8.
+private fun MethodData.isPostActionDispatcher(): Boolean {
+    if (returnTypeName != "void" || !getTypeSign(className).startsWith(URT_POST)) return false
+    val types = parameters
+    return types.count { it.startsWith(MODEL) } == 1 &&
+        types.any { it.startsWith("Lkotlinx/coroutines/") } &&
+        types.any { it.startsWith("Lcom/x/scribing/post/") } &&
+        types.any { it.startsWith("Lcom/x/cards/api/") }
+}
 
 private val intLikePrimitives = setOf("Z", "B", "S", "C", "I")
 private val navigationOpcodes = setOf(
@@ -244,8 +250,8 @@ private fun MethodData.resolveViewerFlags(constructor: MethodData): Int {
 }
 
 internal val nativePhotoViewerTarget: DexKitBridge.() -> NativePhotoViewerTarget = {
-    val host = PostActionDispatcher.instructionMatches.single().instruction.methodRef!!
-    val post = host.paramTypes[1]
+    val host = PostActionCallback().instructions.mapNotNull { it.methodRef }.single { it.isPostActionDispatcher() }
+    val post = host.paramTypes.single { it.descriptor.startsWith(MODEL) }
     val code = host.instructions
     val allocations = code.filter { it.opcodeEnum == Opcode.NEW_INSTANCE }
     val constructors = allocations.map { it.classRef!! }.distinct()
@@ -304,7 +310,16 @@ private object PhotoItemEvent : Fingerprint(
     filters = listOf(string("ItemDisposed(item="), fieldAccess(definingClass = "this", type = ITEMS)),
 )
 
+// R8 also reduces Compose preview states to a single item field in 12.54.2.
+// Only a real event is cast by a dispatcher. The URT handler itself can read the field without a cast.
+private object PhotoItemEventDispatcher : Fingerprint(
+    isStatic = false,
+    returnType = "V",
+    filters = listOf(checkCast(type = { PhotoItemEvent().declaredClass!! })),
+)
+
 internal val GalleryEventItem = findFieldDirect {
+    PhotoItemEventDispatcher.matchAll()
     PhotoItemEvent.instructionMatches.last().instruction.fieldRef!!
 }
 

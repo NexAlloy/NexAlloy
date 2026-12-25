@@ -26,7 +26,7 @@ private val musicVersions = RecommendedVersions(stable = "9.35.54", experimental
 private val redditVersions = RecommendedVersions(stable = "2026.40.0", experimental = "2026.51.0")
 
 // Latest supported Piko NewX target.
-private val xVersions = RecommendedVersions(stable = "12.53.0-prod.01")
+private val xVersions = RecommendedVersions(stable = "12.54.2-prod.01")
 
 class AppPatchInfo(
     val appName: String,
