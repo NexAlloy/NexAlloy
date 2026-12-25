@@ -29,8 +29,8 @@ class FilePathArgumentsProvider : ArgumentsProvider {
                 Files.isRegularFile(path) && path.normalize().none { it.name.startsWith(".") }
             }.toList()
         }.filter { onlyApp == null || FingerprintTestReport.testAppFor(it)?.prefix == onlyApp }
-        check(onlyApp == null || paths.isNotEmpty()) { "No APKs for $onlyApp in $testInputPath" }
         FingerprintTestReport.start(paths)
+        check(onlyApp == null || paths.isNotEmpty()) { "No APKs for $onlyApp in $testInputPath" }
         return paths.stream().map { Arguments.of(it) }
     }
 }
