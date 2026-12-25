@@ -33,7 +33,7 @@ git rev-list --count HEAD..upstream/main
 python3 .agents/skills/download-apks/scripts/fetch_latest.py
 ```
 
-`fetch_latest.py` downloads the newest APK of every app in `FingerprintTestReport.testApps` into the store. It merges TikTok's `df_a_dex` split into the base APK, prints `new <file>` for new versions, and symlinks the two newest versions of each app into `app/binaries/`. A download failure is reported but does not stop the other apps. If a Cloudflare challenge blocks the endpoint, do not try to bypass it.
+`fetch_latest.py` downloads the newest APK of every app in `FingerprintTestReport.testApps` into the store. It merges TikTok's `df_a_dex` split into the base APK, prints `new <file>` for new versions, and symlinks the two newest versions of each app into `app/binaries/`. A download failure is reported but does not stop the other apps, unless the host itself is down (Cloudflare 52x, DNS or connection failure): then the remaining apps are skipped at once, since each would wait about 40 seconds for the same error. If a Cloudflare challenge blocks the endpoint, do not try to bypass it.
 
 Stop here and report "nothing to sync" when upstream has no new commits and no app has a new version.
 
