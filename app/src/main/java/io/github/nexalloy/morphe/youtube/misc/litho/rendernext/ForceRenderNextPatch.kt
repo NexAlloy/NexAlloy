@@ -21,6 +21,7 @@ import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.litho.filter.renderNextFilterPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_50_or_greater
+import io.github.nexalloy.morphe.youtube.misc.sectionlist.SectionListControllerConstructorFingerprint
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
@@ -131,19 +132,25 @@ private fun PatchExecutor.hookElementsServices() {
         }
     })
 
-    // The lists give the services to their elements with a decorator, which is created with the
-    // list and before any element is presented.
+    // NexAlloy: a channel opened from a cold start can create a section list without the
+    // standalone decorator. Both lists have a supplier before the header is presented.
+    fun rememberSupplier(provider: Any?) {
+        if (provider == null) return
+        val decorator = provider.createProxy { reference ->
+            ForceRenderNextPatch.ElementsServicesDecoratorInterface {
+                reference.get()?.let { getter.invoke(it) }
+            }
+        }
+        ForceRenderNextPatch.setElementsServicesDecorator(decorator)
+    }
+
     val supplierField = ::elementsServicesSupplier.field
     ElementsServicesDecoratorConstructorFingerprint.hookMethod {
-        after {
-            if (it.hasThrowable()) return@after
-            val decorator = it.thisObject.createProxy { reference ->
-                ForceRenderNextPatch.ElementsServicesDecoratorInterface {
-                    reference.get()?.let { host -> getter.invoke(supplierField.get(host)) }
-                }
-            }
-            ForceRenderNextPatch.setElementsServicesDecorator(decorator)
-        }
+        after { if (!it.hasThrowable()) rememberSupplier(supplierField.get(it.thisObject)) }
+    }
+    val sectionSupplier = ::sectionListElementsServicesSupplier.field
+    SectionListControllerConstructorFingerprint.hookMethod {
+        after { if (!it.hasThrowable()) rememberSupplier(sectionSupplier.get(it.thisObject)) }
     }
 }
 

@@ -28,6 +28,7 @@ import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.shared.misc.proto.RenderNextEnablementCheckFingerprint
 import io.github.nexalloy.morphe.string
+import io.github.nexalloy.morphe.youtube.misc.sectionlist.SectionListControllerConstructorFingerprint
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.result.MethodData
 
@@ -793,6 +794,14 @@ internal object ElementsServicesDecoratorConstructorFingerprint : Fingerprint(
 @get:RequireAppVersion(minVersion = "21.50.000")
 internal val elementsServicesSupplier = findFieldDirect {
     ElementsServicesDecoratorConstructorFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.50.000")
+internal val sectionListElementsServicesSupplier = findFieldDirect {
+    val supplierType = elementsServicesSupplier().typeSign
+    SectionListControllerConstructorFingerprint().declaredClass!!.fields.single {
+        !Modifier.isStatic(it.modifiers) && it.typeSign == supplierType
+    }
 }
 
 /**
