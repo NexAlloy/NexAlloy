@@ -27,6 +27,7 @@ import io.github.nexalloy.morphe.youtube.misc.litho.observer.LayoutReloadObserve
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_51_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_05_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_19_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
@@ -59,9 +60,18 @@ val HideShortsComponents = patch(
             preferences = buildSet {
                 // 20.26 has no horizontal carousels of Shorts.
                 if (is_20_51_or_greater) {
-                    add(SwitchPreference("morphe_disable_shorts_horizontal_swiping"))
+                    add(
+                        switchesDialogPreference(
+                            key = "morphe_disable_shorts_swiping",
+                            preferences = setOf(
+                                SwitchPreference("morphe_disable_shorts_horizontal_swiping"),
+                                SwitchPreference("morphe_disable_shorts_vertical_swiping")
+                            )
+                        )
+                    )
+                } else {
+                    add(SwitchPreference("morphe_disable_shorts_vertical_swiping"))
                 }
-                add(SwitchPreference("morphe_disable_shorts_vertical_swiping"))
                 add(SwitchPreference("morphe_hide_shorts_live_streams", titleKey = "morphe_hide_live_streams_title"))
                 // 20.26 receives no content type, so posts cannot be found.
                 if (is_20_51_or_greater) {
@@ -108,7 +118,16 @@ val HideShortsComponents = patch(
     )
 
     PreferenceScreen.SHORTS_PLAYER_VIDEO_DETAILS.addPreferences(
-        SwitchPreference("morphe_hide_shorts_header", summary = true),
+        SwitchPreference("morphe_hide_shorts_header", summary = true)
+    )
+    // Older versions receive the top bar as toolbar buttons, which are only Search and More.
+    if (is_21_19_or_greater) {
+        PreferenceScreen.SHORTS_PLAYER_VIDEO_DETAILS.addPreferences(
+            SwitchPreference("morphe_hide_shorts_gemini_button"),
+            SwitchPreference("morphe_hide_shorts_chat_button", titleKey = "morphe_hide_toolbar_chat_button_title")
+        )
+    }
+    PreferenceScreen.SHORTS_PLAYER_VIDEO_DETAILS.addPreferences(
         SwitchPreference("morphe_hide_shorts_join_button", titleKey = "morphe_hide_join_button_title"),
         SwitchPreference("morphe_hide_shorts_subscribe_button", titleKey = "morphe_hide_subscribe_button_title"),
         SwitchPreference("morphe_hide_shorts_ai_button"),
@@ -211,6 +230,7 @@ val HideShortsComponents = patch(
 
     // region Hide the components of the player overlay drawn with RenderNext.
 
+    if (is_21_19_or_greater) hookElement(ShortsFilter::hideTopBarButtons)
     hookElement(ShortsFilter::hidePlayerOverlayComponents)
 
     // endregion

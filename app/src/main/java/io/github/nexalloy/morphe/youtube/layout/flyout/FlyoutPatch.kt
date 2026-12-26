@@ -91,8 +91,10 @@ val flyoutPatch = patch(
 
     FeedFlyoutButtonsInitializerFingerprint.hookMethod(scopedHook(::feedFlyoutButtonTextMethod.method) {
         after {
+            if (it.hasThrowable()) return@after
             val buttonInfo = getSubMessageMethod(null, it.args[0])
             val enumValue = enumMethodCall(null, enumIntField.get(buttonInfo))
+            it.result = FlyoutUtils.hideShortsSaveButton(enumValue as? Enum<*>, it.result as? CharSequence)
             FlyoutUtils.setCurrentButtonInfo(enumValue as? Enum<*>, buttonInfo, it.result as? CharSequence)
         }
     })

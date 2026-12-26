@@ -4,6 +4,7 @@ import app.morphe.extension.shared.patches.components.LithoFilterPatch
 import io.github.nexalloy.morphe.shared.misc.litho.context.conversionContextPatch
 import io.github.nexalloy.morphe.shared.misc.litho.filter.ElementItemConstructorFingerprint
 import io.github.nexalloy.morphe.shared.misc.litho.filter.sharedLithoFilterPatch
+import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.youtube.layout.feedrefresh.keepPagesPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.backtoexitgesture.fixBackToExitGesturePatch
 import io.github.nexalloy.morphe.youtube.misc.fix.descriptioncounts.fixDescriptionCountsPatch
@@ -14,6 +15,7 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_06_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_15_or_greater
+import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.misc.verticalscroll.fixVerticalScrollPatch
 import java.util.Collections
 import org.apache.commons.collections4.map.AbstractReferenceMap.ReferenceStrength.HARD
@@ -37,6 +39,10 @@ val LithoFilter = sharedLithoFilterPatch(
         renderNextHookPatch,
         renderNextFilterPatch,
         keepPagesPatch,
+    )
+
+    PreferenceScreen.MISC.addPreferences(
+        SwitchPreference("morphe_disable_litho_thread_limit", summary = true)
     )
 
     // A filtered item that could not be removed from its list must not add a second gap.

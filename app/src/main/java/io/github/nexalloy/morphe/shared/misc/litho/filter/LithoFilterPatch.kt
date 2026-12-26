@@ -15,6 +15,7 @@ import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.new
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
+import java.util.concurrent.ThreadPoolExecutor
 
 fun addLithoFilter(filter: Filter){
     LithoFilterPatch.addFilter(filter)
@@ -274,6 +275,23 @@ internal fun sharedLithoFilterPatch(
         before {
             it.args[0] = LithoFilterPatch.getExecutorCorePoolSize(it.args[0] as Int)
             it.args[1] = LithoFilterPatch.getExecutorMaxThreads(it.args[1] as Int)
+        }
+    }
+
+    // The host inherits these callbacks. Only observe the Litho executor.
+    val executor = LithoThreadExecutorFingerprint.declaredClass
+    ThreadPoolExecutor::class.java.getDeclaredMethod(
+        "beforeExecute", Thread::class.java, Runnable::class.java
+    ).hookMethod {
+        before { if (executor.isInstance(it.thisObject)) LithoFilterPatch.onLayoutStarted() }
+    }
+    ThreadPoolExecutor::class.java.getDeclaredMethod(
+        "afterExecute", Runnable::class.java, Throwable::class.java
+    ).hookMethod {
+        before {
+            if (executor.isInstance(it.thisObject)) {
+                LithoFilterPatch.onLayoutFinished(it.thisObject as ThreadPoolExecutor)
+            }
         }
     }
 

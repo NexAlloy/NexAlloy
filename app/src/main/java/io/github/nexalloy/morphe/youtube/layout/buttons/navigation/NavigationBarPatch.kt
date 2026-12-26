@@ -141,16 +141,14 @@ val NavigationBar = patch(
         // TODO: Provide another settings entry before allowing users to hide the You tab.
         // SwitchPreference("morphe_hide_you_button"),
         SwitchPreference("morphe_move_you_button_to_toolbar", summary = true),
-        SwitchPreference("morphe_hide_account_picture", summary = true),
-        SwitchPreference("morphe_hide_account_picture_as_library", summary = true),
+        ListPreference("morphe_you_tab_icon"),
         // TODO: Hook the search query view before exposing the search button.
         // SwitchPreference("morphe_show_search_button"),
         SwitchPreference("morphe_show_watch_later_button"),
         SwitchPreference("morphe_show_downloads_button"),
         SwitchPreference("morphe_show_history_button"),
         // TODO: Hook Settings and You button touches for the account switcher.
-        // SwitchPreference("morphe_show_settings_button"),
-        // SwitchPreference("morphe_show_settings_button_type", summary = true),
+        // settingsButtonPreference("morphe_settings_button"),
         // SwitchPreference("morphe_you_button_account_switcher", summary = true),
         NonInteractivePreference(
             "morphe_navigation_buttons_order",
@@ -183,6 +181,7 @@ val NavigationBar = patch(
     //     seekBarPreference("morphe_navigation_bar_glass_opacity", titleKey = "morphe_glass_opacity_title"),
     //     SwitchPreference("morphe_navigation_bar_glass_round", summary = true),
     //     SwitchPreference("morphe_navigation_bar_glass_edge", summary = true),
+    //     SwitchPreference("morphe_navigation_bar_glass_edge_match_player", summary = true),
     //     seekBarPreference("morphe_navigation_bar_glass_bottom_margin"),
     //     // Height, width and button spacing, with a preview.
     //     NonInteractivePreference(
@@ -550,12 +549,7 @@ val NavigationBar = patch(
 //        SwitchPreference("morphe_hide_toolbar_search_button", titleKey = "morphe_hide_search_button_title"),
         // TODO: Hiding the account Settings button requires a working replacement button.
 //        SwitchPreference("morphe_hide_toolbar_settings_button", summary = true),
-//        SwitchPreference("morphe_show_toolbar_settings_button", titleKey = "morphe_show_settings_button_title"),
-//        SwitchPreference(
-//            "morphe_show_toolbar_settings_button_type",
-//            titleKey = "morphe_show_settings_button_type_title",
-//            summaryKey = "morphe_show_settings_button_type_summary"
-//        ),
+        // settingsButtonPreference("morphe_toolbar_settings_button"),
 //        NonInteractivePreference(
 //            "morphe_toolbar_buttons_order",
 //            tag = NavigationButtonsOrderPreference::class.java,

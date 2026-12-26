@@ -4,8 +4,6 @@ import android.view.Display
 import app.morphe.extension.youtube.patches.DisableVideoCodecsPatch
 import app.morphe.extension.youtube.settings.preference.VideoCodecListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 import org.luckypray.dexkit.wrap.DexMethod
@@ -15,10 +13,7 @@ val DisableVideoCodecs = patch(
     description = "Adds options to disable or force HDR, and to disable VP9 or AV1 codecs.",
 ) {
     PreferenceScreen.VIDEO_PICTURE.addPreferences(
-        noTitleUnsortedPreferenceCategory(
-            SwitchPreference("morphe_disable_hdr_video"),
-            SwitchPreference("morphe_force_hdr_video", summary = true),
-        ),
+        ListPreference("morphe_hdr_video"),
         ListPreference(
             key = "morphe_video_codec",
             tag = VideoCodecListPreference::class.java

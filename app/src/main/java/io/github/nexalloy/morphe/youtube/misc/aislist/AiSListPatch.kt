@@ -8,13 +8,14 @@ import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.bulletPointPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.bulletPointPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.screenInfoPreferenceCategory
+import io.github.nexalloy.morphe.shared.misc.settings.preference.switchesDialogPreference
 import io.github.nexalloy.morphe.youtube.layout.flyout.flyoutPatch
 import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
@@ -34,9 +35,8 @@ val aiSListPatch = patch(
             key = "morphe_hide_aislist_screen",
             sorting = Sorting.UNSORTED,
             preferences = setOf(
-                PreferenceCategory(
+                switchesDialogPreference(
                     key = "morphe_hide_aislist_blocklist_category",
-                    sorting = Sorting.UNSORTED,
                     preferences = setOf(
                         SwitchPreference(
                             key = "morphe_hide_aislist_blocklist_home",
@@ -49,9 +49,8 @@ val aiSListPatch = patch(
 
                     )
                 ),
-                PreferenceCategory(
+                switchesDialogPreference(
                     key = "morphe_hide_aislist_warnlist_category",
-                    sorting = Sorting.UNSORTED,
                     preferences = setOf(
                         SwitchPreference(
                             key = "morphe_hide_aislist_warnlist_home",

@@ -15,10 +15,11 @@ import android.widget.ImageView
 import android.widget.TextView
 import app.morphe.extension.shared.ResourceUtils.getDimenIdentifier
 import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
-import app.morphe.extension.shared.patches.components.ContextInterface
 import app.morphe.extension.shared.ResourceUtils.getLayoutIdentifier
+import app.morphe.extension.shared.patches.components.ContextInterface
 import app.morphe.extension.shared.patches.components.LithoFilterPatch
 import app.morphe.extension.shared.settings.preference.BulletPointSwitchPreference
+import app.morphe.extension.shared.settings.preference.ExplainedListPreference
 import app.morphe.extension.youtube.patches.UnwatchedChannelButton
 import app.morphe.extension.youtube.patches.UnwatchedVideosButton
 import app.morphe.extension.youtube.patches.components.CommentsFilter
@@ -34,8 +35,10 @@ import app.morphe.extension.youtube.patches.components.WatchedVideoFilter
 import app.morphe.extension.youtube.patches.spans.SanitizeVideoSubtitleFilter
 import app.morphe.extension.youtube.patches.spans.SearchLinksFilter
 import app.morphe.extension.youtube.settings.preference.FilterNamesPreference
+import app.morphe.extension.youtube.settings.preference.FilterPartialNamesPreference
 import app.morphe.extension.youtube.settings.preference.HTMLPreference
 import app.morphe.extension.youtube.settings.preference.KeywordContentStatsPreferenceCategory
+import de.robv.android.xposed.XposedHelpers
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.ScopedHook
 import io.github.nexalloy.hookMethod
@@ -49,15 +52,15 @@ import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.bulletPointPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.bulletPointPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.screenInfoPreferenceCategory
+import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.switchesDialogPreference
 import io.github.nexalloy.morphe.shared.misc.spans.addSpanFilter
 import io.github.nexalloy.morphe.shared.misc.spans.inclusiveSpanPatch
@@ -149,9 +152,8 @@ val HideLayoutComponents = patch(
                 SwitchPreference("morphe_hide_subscribe_button"),
                 SwitchPreference("morphe_hide_transcript_section"),
                 SwitchPreference("morphe_hide_video_details_section"),
-                PreferenceCategory(
+                switchesDialogPreference(
                     key = "morphe_hide_description_featured_category",
-                    sorting = Sorting.UNSORTED,
                     preferences = setOf(
                         SwitchPreference("morphe_hide_featured_videos_section"),
                         SwitchPreference("morphe_hide_featured_playlists_section"),
@@ -160,9 +162,8 @@ val HideLayoutComponents = patch(
                         SwitchPreference("morphe_hide_channel_links_section")
                     )
                 ),
-                PreferenceCategory(
+                switchesDialogPreference(
                     key = "morphe_hide_description_learning_category",
-                    sorting = Sorting.UNSORTED,
                     preferences = setOf(
                         SwitchPreference("morphe_hide_course_progress_section"),
                         SwitchPreference("morphe_hide_explore_course_section"),
@@ -177,8 +178,14 @@ val HideLayoutComponents = patch(
     PreferenceScreen.COMMENTS_SECTION.addPreferences(
         SwitchPreference("morphe_hide_comments_channel_guidelines"),
         SwitchPreference("morphe_hide_comments_by_members_header"),
-        SwitchPreference("morphe_hide_comments_section"),
-        SwitchPreference("morphe_hide_comments_section_in_home_feed"),
+        switchesDialogPreference(
+            key = "morphe_hide_comments_section_where",
+            titleKey = "morphe_hide_comments_section_title",
+            preferences = setOf(
+                SwitchPreference("morphe_hide_comments_section", titleKey = "morphe_hide_comments_section_in_player_title"),
+                SwitchPreference("morphe_hide_comments_section_in_home_feed")
+            )
+        ),
         SwitchPreference("morphe_hide_comments_community_guidelines"),
         SwitchPreference("morphe_hide_comments_contexts"),
         SwitchPreference("morphe_hide_comments_filter_bar_options", summary = true),
@@ -212,7 +219,7 @@ val HideLayoutComponents = patch(
             NonInteractivePreference(
                 "morphe_hide_comments_carousel_filter_strings",
                 summaryKey = null,
-                tag = FilterNamesPreference::class.java,
+                tag = FilterPartialNamesPreference::class.java,
                 selectable = true
             )
         ),
@@ -270,9 +277,8 @@ val HideLayoutComponents = patch(
                 preferences = setOf(
                     SwitchPreference("morphe_hide_explore_button"),
                     SwitchPreference("morphe_hide_privacy_tos_footer"),
-                    PreferenceCategory(
+                    switchesDialogPreference(
                         key = "morphe_explore_menu_sections_category",
-                        sorting = Sorting.UNSORTED,
                         preferences = setOf(
                             SwitchPreference("morphe_hide_shopping_menu"),
                             SwitchPreference("morphe_hide_music_menu"),
@@ -291,9 +297,8 @@ val HideLayoutComponents = patch(
                             SwitchPreference("morphe_hide_memberships_menu")
                         )
                     ),
-                    PreferenceCategory(
+                    switchesDialogPreference(
                         key = "morphe_explore_menu_apps_category",
-                        sorting = Sorting.UNSORTED,
                         preferences = setOf(
                             SwitchPreference("morphe_hide_youtube_premium_menu"),
                             SwitchPreference("morphe_hide_youtube_studio_menu"),
@@ -450,13 +455,13 @@ val HideLayoutComponents = patch(
             )
         ),
         noTitleUnsortedPreferenceCategory(
-            // SwitchPreference("morphe_hide_account_menu"),
-            // NonInteractivePreference(
-            //     "morphe_hide_account_menu_filter_strings",
-            //     summaryKey = null,
-            //     tag = FilterNamesPreference::class.java,
-            //     selectable = true
-            // ),
+            SwitchPreference("morphe_hide_account_menu"),
+            NonInteractivePreference(
+                "morphe_hide_account_menu_filter_strings",
+                summaryKey = null,
+                tag = FilterPartialNamesPreference::class.java,
+                selectable = true
+            ),
             switchesDialogPreference(
                 key = "morphe_hide_account_menu_items",
                 preferences = setOf(
@@ -498,8 +503,7 @@ val HideLayoutComponents = patch(
         SwitchPreference("morphe_hide_latest_videos_button", summary = true),
         SwitchPreference("morphe_hide_notify_me_button", summary = true),
         SwitchPreference("morphe_hide_show_more_button", summary = true),
-        SwitchPreference("morphe_hide_subscribed_channels_bar"),
-        SwitchPreference("morphe_hide_subscribed_channels_bar_names", summary = true),
+        ListPreference("morphe_subscribed_channels_bar"),
         SwitchPreference("morphe_hide_view_channel_button"),
         SwitchPreference("morphe_hide_visit_channel_button"),
         SwitchPreference("morphe_hide_visit_community_button")
@@ -553,8 +557,7 @@ val HideLayoutComponents = patch(
             sorting = Sorting.UNSORTED,
             preferences = setOf(
                 ListPreference("morphe_post_buttons_layout"),
-                SwitchPreference("morphe_hide_post_like_dislike_buttons", titleKey = "morphe_hide_like_dislike_buttons_title"),
-                SwitchPreference("morphe_hide_post_dislike_button", titleKey = "morphe_hide_dislike_button_title", summary = true),
+                ListPreference("morphe_post_like_dislike_buttons", tag = ExplainedListPreference::class.java),
                 SwitchPreference("morphe_hide_post_comment_button"),
                 SwitchPreference("morphe_hide_post_comments_preview", summary = true),
                 SwitchPreference("morphe_hide_post_share_button", titleKey = "morphe_hide_share_button_title", summary = true)
@@ -1037,7 +1040,23 @@ val HideLayoutComponents = patch(
 
     // endregion
 
-    // TODO: Hide account menu entries by their localized title in the account menu binder.
+    // Hide account menu entries by their localized title in the account menu binder.
+    AccountListFingerprint.hookMethod(scopedHook(::accountTopSetText.method) {
+        after {
+            if (!it.hasThrowable()) LayoutComponentsFilter.hideAccountTopItem(it.thisObject as View, it.args[0] as CharSequence?)
+        }
+    })
+    AccountMenuFingerprint.hookMethod(scopedHook(::accountBottomSetText.method) {
+        after {
+            if (!it.hasThrowable()) LayoutComponentsFilter.hideAccountBottomItemModern(it.args[0] as View, it.args[1] as CharSequence?)
+        }
+    })
+    // For You tab bottom items and tablet menus.
+    AccountMenuLegacyFingerprint.hookMethod(scopedHook(::accountBottomSetTextLegacy.method) {
+        after {
+            if (!it.hasThrowable()) LayoutComponentsFilter.hideAccountBottomItemLegacy(it.args[0] as View, it.args[1] as CharSequence?)
+        }
+    })
 
     // region hide sync button
 
@@ -1118,6 +1137,60 @@ val HideLayoutComponents = patch(
             if (continuation != updated) continuationField.set(continuationData, updated)
         }
     })
+
+    // endregion
+
+    // region fix blank live chat
+
+    // A paused chat drops its first response. Keep the continuation passed to the
+    // actual request so a resume can retry even before any messages have arrived.
+    val chat = ::chatController.field
+    val waiting = ::awaitsFirstResponse.field
+    val state = ::chatState.field
+    val request = ::requestChat.method
+    val resume = LiveChatControllerResumeFingerprint.method
+    val continuationKey = "nexalloy.liveChatContinuation"
+    LiveChatControllerRequestFingerprint.hookMethod(scopedHook(request) {
+        before {
+            if (it.thisObject === chat.get(outerParam.thisObject)) {
+                XposedHelpers.setAdditionalInstanceField(outerParam.thisObject, continuationKey, it.args[0])
+            }
+        }
+    })
+    resume.hookMethod {
+        before { it.setObjectExtra("paused", state.getInt(it.thisObject) == 2) }
+        after {
+            if (it.hasThrowable() || it.getObjectExtra("paused") != true) return@after
+            val owner = it.thisObject
+            synchronized(owner) {
+                if (waiting.getBoolean(owner)) {
+                    val continuation = XposedHelpers.getAdditionalInstanceField(owner, continuationKey)
+                    if (continuation != null) request.invoke(chat.get(owner), continuation)
+                }
+            }
+        }
+    }
+
+    // A panel hidden in landscape can miss the normal resume callback.
+    LiveChatPanelStartFingerprint.hookMethod(scopedHook(::chatIsNotStopped.method) {
+        before { resume.invoke(it.thisObject) }
+    })
+    mapOf(
+        "start" to LiveChatControllerStartFingerprint,
+        "request" to LiveChatControllerRequestFingerprint,
+        "response" to LiveChatControllerResponseFingerprint,
+        "pause" to LiveChatControllerPauseFingerprint,
+        "resume" to LiveChatControllerResumeFingerprint,
+        "stop" to LiveChatControllerStopFingerprint,
+        "error" to LiveChatControllerErrorFingerprint
+    ).forEach { (event, fingerprint) ->
+        fingerprint.hookMethod {
+            before {
+                val owner = it.thisObject
+                CommentsFilter.logLiveChat(event, state.getInt(owner), waiting.getBoolean(owner), chat.get(owner))
+            }
+        }
+    }
 
     // endregion
 

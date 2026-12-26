@@ -37,6 +37,15 @@ internal val fixLithoLayoutLoopPatch = patch(
     // When available, the host flag enables both a concurrent map and a null-safe height lookup.
     insertLiteralOverride(45866719L, true)
 
+    // TODO: Xposed cannot remove just the monitor around item release in RecyclerBinder.unmount.
+    // Deferring the whole unmount would also defer detaching the view.
+
+    // Log how long the main thread waits for a layout thread.
+    LayoutStateFutureFingerprint.hookMethod(scopedHook(::layoutFutureGet.method) {
+        before { FixLithoLayoutLoopPatch.onLayoutWaitStarted() }
+        after { FixLithoLayoutLoopPatch.onLayoutWaitFinished() }
+    })
+
     // A component that dispatches a state update each time it's laid out, such as from its render,
     // makes the layouts loop. Litho reports the 50th state update of a layout as a loop, which is an
     // exception only in its debug builds, and the layouts go on. The report is only logged,

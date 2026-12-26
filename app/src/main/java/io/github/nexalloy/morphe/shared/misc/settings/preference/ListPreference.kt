@@ -33,3 +33,13 @@ class ListPreference(
         }
     }
 }
+
+/**
+ * If a Settings button is shown, and what a tap on it opens.
+ */
+internal fun settingsButtonPreference(key: String) = ListPreference(
+    key = key,
+    titleKey = "morphe_show_settings_button_title",
+    entriesKey = "morphe_settings_button_entries",
+    entryValuesKey = "morphe_settings_button_entry_values"
+)

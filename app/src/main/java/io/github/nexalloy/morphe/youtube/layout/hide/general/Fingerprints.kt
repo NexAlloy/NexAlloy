@@ -8,6 +8,7 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterLast
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.OpcodesFilter.Companion.opcodesToFilters
 import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.StringComparisonType
 import io.github.nexalloy.morphe.checkCast
@@ -17,6 +18,7 @@ import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findFieldListDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
@@ -202,6 +204,149 @@ internal val liveChatContinuationField = findFieldDirect {
     LiveChatControllerStartFingerprint.instructionMatches[2].instruction.fieldRef!!.type.fields.single {
         it.type.descriptor == "Ljava/lang/String;"
     }
+}
+
+/**
+ * Requests the chat of a continuation, when the live chat starts or its chat filter is changed.
+ * The last match is the field that tells if the first response is still awaited.
+ */
+internal object LiveChatControllerRequestFingerprint : Fingerprint(
+    classFingerprint = LiveChatControllerStartFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        methodCall(smali = "Ljava/util/Collections;->singletonList(Ljava/lang/Object;)Ljava/util/List;"),
+        fieldAccess(opcode = Opcode.IPUT, definingClass = "this", type = "I"),
+        // Requests the chat, unless the same request is in progress.
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", location = MatchAfterWithin(5)),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            returnType = "V",
+            parameters = listOf("L"),
+            location = MatchAfterImmediately()
+        ),
+        fieldAccess(
+            opcode = Opcode.IPUT_BOOLEAN,
+            definingClass = "this",
+            location = MatchAfterImmediately()
+        )
+    )
+)
+
+/**
+ * Resumes a paused live chat with the continuations of its last response, which the last match reads.
+ */
+internal object LiveChatControllerResumeFingerprint : Fingerprint(
+    classFingerprint = LiveChatControllerStartFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET, definingClass = "this", type = "I"),
+        // The state of a paused chat.
+        literal(2, location = MatchAfterImmediately()),
+        opcode(Opcode.IF_EQ, location = MatchAfterImmediately()),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = "Ljava/util/List;")
+    )
+)
+
+/**
+ * Pauses a started live chat. The responses of a paused live chat are dropped.
+ */
+internal object LiveChatControllerPauseFingerprint : Fingerprint(
+    classFingerprint = LiveChatControllerStartFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET, definingClass = "this", type = "I"),
+        // The state of a started chat.
+        literal(1, location = MatchAfterImmediately()),
+        // The state of a paused chat.
+        literal(2, location = MatchAfterWithin(5)),
+        fieldAccess(opcode = Opcode.IPUT, definingClass = "this", type = "I", location = MatchAfterImmediately())
+    )
+)
+
+/**
+ * Stops the live chat and clears its messages.
+ */
+internal object LiveChatControllerStopFingerprint : Fingerprint(
+    classFingerprint = LiveChatControllerStartFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Z"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = "Ljava/util/List;"),
+        fieldAccess(opcode = Opcode.IPUT, definingClass = "this", type = "I")
+    )
+)
+
+/**
+ * Shows the messages of a response that was not dropped.
+ */
+internal object LiveChatControllerResponseFingerprint : Fingerprint(
+    classFingerprint = LiveChatControllerStartFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = "Ljava/util/List;")
+    )
+)
+
+/**
+ * Shows an error message with a retry button in the live chat.
+ */
+internal object LiveChatControllerErrorFingerprint : Fingerprint(
+    classFingerprint = LiveChatControllerStartFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/CharSequence;", "Ljava/lang/Runnable;")
+)
+
+/**
+ * Starts the live chat when its panel is shown, unless the panel already shows the same chat and
+ * the live chat controller is not stopped, which the last match checks.
+ */
+internal object LiveChatPanelStartFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"),
+            returnType = "Z"
+        ),
+        methodCall(
+            definingClass = { LiveChatControllerStartFingerprint().declaredClass!!.descriptor },
+            parameters = listOf(),
+            returnType = "Z",
+            location = MatchAfterWithin(5)
+        )
+    )
+)
+
+internal val chatController = findFieldDirect {
+    LiveChatControllerRequestFingerprint.instructionMatches[2].instruction.fieldRef!!
+}
+
+internal val requestChat = findMethodDirect {
+    LiveChatControllerRequestFingerprint.instructionMatches[3].instruction.methodRef!!
+}
+
+internal val awaitsFirstResponse = findFieldDirect {
+    LiveChatControllerRequestFingerprint.instructionMatches.last().instruction.fieldRef!!
+}
+
+internal val chatState = findFieldDirect {
+    LiveChatControllerResumeFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+internal val chatIsNotStopped = findMethodDirect {
+    LiveChatPanelStartFingerprint.instructionMatches.last().instruction.methodRef!!
 }
 
 @get:RequireAppVersion(minVersion = "21.46.000")
@@ -955,4 +1100,75 @@ internal object RenderNextParagraphLayoutFingerprint : Fingerprint(
 @get:RequireAppVersion(minVersion = "21.13.000")
 internal val renderNextParagraphLayouts = findMethodListDirect {
     RenderNextParagraphLayoutFingerprint.matchAll().map { it.method }
+}
+
+private object AccountListParentFingerprint : Fingerprint(
+    filters = listOf(
+        resourceLiteral(ResourceType.LAYOUT, "compact_list_item")
+    )
+)
+
+internal object AccountListFingerprint : Fingerprint(
+    classFingerprint = AccountListParentFingerprint,
+    accessFlags = listOf(AccessFlags.PROTECTED, AccessFlags.FINAL, AccessFlags.SYNTHETIC),
+    returnType = "V",
+    filters = listOf(
+        resourceLiteral(ResourceType.ATTR, "ytCallToAction"),
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, name = "setText")
+    )
+)
+
+private object AccountMenuParentFingerprint : Fingerprint(
+    filters = listOf(
+        resourceLiteral(ResourceType.LAYOUT, "account_compact_link"),
+        opcode(Opcode.CONST_4, location = MatchAfterWithin(5)),
+        opcode(Opcode.INVOKE_VIRTUAL, location = MatchAfterWithin(5)),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately())
+    )
+)
+
+internal object AccountMenuFingerprint : Fingerprint(
+    classFingerprint = AccountMenuParentFingerprint,
+    returnType = "V",
+    filters = opcodesToFilters(
+        Opcode.INVOKE_STATIC,
+        Opcode.MOVE_RESULT_OBJECT,
+        Opcode.INVOKE_STATIC,
+        Opcode.IGET,
+        Opcode.AND_INT_LIT16
+    )
+)
+
+private object AccountMenuLegacyParentFingerprint : Fingerprint(
+    filters = listOf(
+        resourceLiteral(ResourceType.LAYOUT, "compact_link"),
+        opcode(Opcode.CONST_4, location = MatchAfterWithin(5)),
+        opcode(Opcode.INVOKE_VIRTUAL, location = MatchAfterWithin(5)),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately())
+    )
+)
+
+internal object AccountMenuLegacyFingerprint : Fingerprint(
+    classFingerprint = AccountMenuLegacyParentFingerprint,
+    returnType = "V",
+    filters = opcodesToFilters(
+        Opcode.INVOKE_STATIC,
+        Opcode.MOVE_RESULT_OBJECT,
+        Opcode.INVOKE_STATIC,
+        Opcode.IGET,
+        Opcode.AND_INT_LIT16
+    )
+)
+
+
+internal val accountTopSetText = findMethodDirect {
+    AccountListFingerprint.instructionMatches.last().instruction.methodRef!!
+}
+
+internal val accountBottomSetText = findMethodDirect {
+    AccountMenuFingerprint.instructionMatches[2].instruction.methodRef!!
+}
+
+internal val accountBottomSetTextLegacy = findMethodDirect {
+    AccountMenuLegacyFingerprint.instructionMatches[2].instruction.methodRef!!
 }

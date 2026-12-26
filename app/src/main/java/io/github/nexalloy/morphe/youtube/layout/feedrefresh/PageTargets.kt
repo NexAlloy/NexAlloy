@@ -254,3 +254,23 @@ internal val skipPageListenersLegacy = skipListeners(PaneFragmentOnStartLegacyFi
 
 @get:RequireAppVersion(maxVersion = "20.51.000")
 internal val skipPageListenersBefore2051 = skipListeners(PaneFragmentOnResumeBefore2051Fingerprint, 1)
+
+@get:RequireAppVersion(minVersion = "20.51.000")
+internal val savedBackStacks = findFieldDirect {
+    FragmentNavigatorSavedBackStacksFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(maxVersion = "21.50.000")
+internal val paneStack = findFieldDirect {
+    PaneNavigatorBackStackFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(maxVersion = "21.50.000")
+internal val paneStackEntries = findFieldDirect {
+    PaneNavigatorBackStackFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(maxVersion = "21.50.000")
+internal val paneEntryConstructor = findMethodDirect {
+    PaneNavigatorBackStackFingerprint.instructionMatches[3].instruction.methodRef!!
+}

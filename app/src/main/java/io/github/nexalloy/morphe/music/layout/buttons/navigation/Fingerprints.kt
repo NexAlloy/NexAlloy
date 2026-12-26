@@ -301,3 +301,73 @@ internal val topBarButtonRenderer = findFieldDirect {
     val rendererType = parameters[optionalIndex - 1].descriptor
     owner.fields.single { it.type.descriptor == rendererType }
 }
+
+private object MusicActivityPeerFingerprint : Fingerprint(
+    name = "<clinit>",
+    filters = listOf(
+        string("com/google/android/apps/youtube/music/activities/MusicActivityPeer")
+    )
+)
+
+/**
+ * Enables the back callback of the app if there is a page to go back to. Otherwise back closes the app.
+ */
+internal object UpdateBackCallbackFingerprint : Fingerprint(
+    classFingerprint = MusicActivityPeerFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf(), returnType = "Z"),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this"),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            parameters = listOf("Z"),
+            returnType = "V",
+            location = MatchAfterImmediately()
+        ),
+        opcode(Opcode.RETURN_VOID, location = MatchAfterImmediately())
+    )
+)
+
+/**
+ * The back callback of the app, which opens the previous page and then updates itself.
+ */
+internal object BackCallbackFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(reference = { UpdateBackCallbackFingerprint() })
+    ),
+    superclass = {
+        UpdateBackCallbackFingerprint.instructionMatches[2].instruction.methodRef!!.declaredClass!!.descriptor
+    }
+)
+
+/**
+ * Sets the icon of every navigation button, the filled icon for the selected one. The app shows which button
+ * is selected only with its icon, and the tab layout selects a tab only when it is tapped,
+ * so no tab is selected after the app starts.
+ */
+internal object NavigationButtonIconsFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;"),
+    filters = listOf(
+        methodCall(smali = "Ljava/lang/String;->equals(Ljava/lang/Object;)Z"),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        resourceLiteral(ResourceType.ID, "icon"),
+        methodCall(
+            smali = "Landroid/view/View;->findViewById(I)Landroid/view/View;",
+            location = MatchAfterWithin(5)
+        ),
+        checkCast("Landroid/widget/ImageView;", location = MatchAfterWithin(5)),
+        methodCall(smali = "Ljava/util/EnumMap;->containsKey(Ljava/lang/Object;)Z"),
+        methodCall(smali = "Landroid/widget/ImageView;->setImageResource(I)V")
+    )
+)
+
+internal val setBackCallbackEnabled = findMethodDirect {
+    UpdateBackCallbackFingerprint.instructionMatches[2].instruction.methodRef!!
+}

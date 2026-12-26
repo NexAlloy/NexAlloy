@@ -16,24 +16,30 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.morphe.extension.music.patches.NavigationBarPatch
+import app.morphe.extension.music.patches.subscriptions.SubscriptionsFeedPatch
 import app.morphe.extension.music.settings.Settings
 import app.morphe.extension.music.settings.preference.NavigationButtonsOrderPreference
 import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.ResourceUtils
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.ButtonRenderer
 import io.github.nexalloy.callMethod
+import io.github.nexalloy.createProxy
+import io.github.nexalloy.hookMethod
+import io.github.nexalloy.morphe.music.layout.subscriptions.subscriptionsFeedPatch
 import io.github.nexalloy.morphe.music.misc.playservice.is_9_38_or_greater
 import io.github.nexalloy.morphe.music.misc.playservice.is_9_50_or_greater
 import io.github.nexalloy.morphe.music.misc.playservice.versionCheckPatch
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.music.misc.toolbar.MusicActivityOnCreateOptionsMenuFingerprint
 import io.github.nexalloy.morphe.music.misc.toolbar.ToolbarServerButtonsFingerprint
+import io.github.nexalloy.morphe.resourceMappings
 import io.github.nexalloy.morphe.shared.misc.proto.parseWithRegistry
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.settingsButtonPreference
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 import java.lang.reflect.Modifier
@@ -43,7 +49,7 @@ val navigationBarPatch = patch(
     description = "Adds options to hide and change the bottom navigation bar (such as the Upgrade button) "
             + "and the upper navigation toolbar."
 ) {
-    dependsOn(versionCheckPatch)
+    dependsOn(versionCheckPatch, subscriptionsFeedPatch)
 
     PreferenceScreen.NAVIGATION.addPreferences(
         PreferenceScreenPreference(
@@ -61,9 +67,9 @@ val navigationBarPatch = patch(
                         SwitchPreference("morphe_music_hide_navigation_bar_library_button"),
                         SwitchPreference("morphe_music_hide_navigation_bar_upgrade_button"),
                         SwitchPreference("morphe_music_restore_navigation_bar_samples_tab", summary = true),
+                        SwitchPreference("morphe_music_show_navigation_bar_subscriptions_button", summary = true),
                         SwitchPreference("morphe_music_show_navigation_bar_downloads_button"),
-                        SwitchPreference("morphe_music_show_navigation_bar_settings_button", titleKey = "morphe_show_settings_button_title"),
-                        SwitchPreference("morphe_music_show_navigation_bar_settings_button_type", titleKey = "morphe_show_settings_button_type_title", summary = true),
+                        settingsButtonPreference("morphe_music_navigation_bar_settings_button"),
                         NonInteractivePreference(
                             "morphe_music_navigation_buttons_order",
                             titleKey = "morphe_navigation_buttons_order_title",
@@ -109,6 +115,10 @@ val navigationBarPatch = patch(
         )
     )
 
+    PreferenceScreen.NAVIGATION.addPreferences(
+        SwitchPreference("morphe_music_back_opens_home", summary = true)
+    )
+
     // TODO: Port the glass miniplayer with its album color and playback state hooks.
     // PreferenceScreen.MINIPLAYER_GLASS.addPreferences(
     //     SwitchPreference("morphe_music_miniplayer_glass", summary = true),
@@ -152,14 +162,16 @@ val navigationBarPatch = patch(
 
     val tabView = ::navigationTabViewField.field
     val labelId = ResourceUtils.getIdIdentifier("text1")
-    val iconId = ResourceUtils.getIdIdentifier("icon")
+    // The module also defines R.id.icon. Only the host ID identifies the tab icon.
+    val iconId = resourceMappings["id", "icon"]
     TabLayoutTextFingerprint.hookMethod(scopedHook(::navigationAddTabMethod.method) {
         after {
             if (it.hasThrowable()) return@after
             val view = tabView.get(it.args[0]) as? View ?: return@after
             // Ensure the first ImageView has 'layout_weight' to stay properly sized
             // when the TextView is hidden.
-            view.findViewById<ImageView>(iconId)?.let { icon ->
+            val tabIcon = view.findViewById<ImageView>(iconId)
+            tabIcon?.let { icon ->
                 val params = icon.layoutParams as? LinearLayout.LayoutParams ?: return@let
                 if (params.weight == 0f) {
                     params.weight = 0.5f
@@ -173,11 +185,12 @@ val navigationBarPatch = patch(
             // Hide navigation buttons.
             NavigationBarPatch.hideNavigationButton(view)
             NavigationBarPatch.setNavigationSettingsButton(view)
+            tabIcon?.let(NavigationBarPatch::setNavigationSubscriptionsButton)
             // TODO: Register the tab with the glass navigation bar.
         }
     })
 
-    // Region for the Samples, Downloads and Settings buttons in the navigation bar.
+    // Region for the Samples, Subscriptions, Downloads and Settings buttons in the navigation bar.
     // The buttons are created with the factory of the buttons shown before the guide response is loaded.
     val factory = ::navigationButtonFactory.method
     check(factory.parameterTypes[2] == iconTypeLookup.returnType)
@@ -212,12 +225,32 @@ val navigationBarPatch = patch(
     // The glass navigation bar and miniplayer use the floating miniplayer of the app.
     // TODO: Override the floating miniplayer flag on 9.39+ when porting the glass views.
 
-    // The glass navigation bar shows the indicator behind the button the app shows as selected.
-    // TODO: Pass the selected state and the icon view to navigationButtonIconSet.
+    // The host matches the first tab whose pivot ID prefixes the page ID.
+    // Restore the custom icon after the host updates its views, including ImageView subclasses.
+    NavigationButtonIconsFingerprint.hookMethod {
+        after {
+            if (it.hasThrowable()) return@after
+            val page = it.args[0] as? String ?: return@after
+            val selected = NavigationBarPatch.navigationButtons.firstOrNull { page.startsWith(it) } ?: return@after
+            NavigationBarPatch.setSelectedButton(selected, selected)
+            NavigationBarPatch.updateSubscriptionsIcon(selected == SubscriptionsFeedPatch.BROWSE_ID)
+            // TODO: Pass the selected state and the icon view to the glass navigation bar.
+        }
+    }
 
-    // The glass navigation bar leaves the room around the capsule clear, so the page is laid out
-    // behind the bar, down to the bottom of the screen.
-    // TODO: Adjust the content height while measuring the watch layout.
+    // Back opens the Home tab, and closes the app from there if it is used again.
+    val update = UpdateBackCallbackFingerprint.method
+    update.hookMethod(scopedHook(::setBackCallbackEnabled.method) {
+        before {
+            val callback = outerParam.thisObject.createProxy { peer ->
+                NavigationBarPatch.BackCallback { peer.get()?.let { update.invoke(it) } }
+            }
+            it.args[0] = NavigationBarPatch.isBackCallbackEnabled(callback, it.args[0] as Boolean)
+        }
+    })
+    BackCallbackFingerprint.hookMethod {
+        before { if (NavigationBarPatch.onBack()) it.result = null }
+    }
 
     //
     // Toolbar
@@ -235,10 +268,7 @@ val navigationBarPatch = patch(
         SwitchPreference("morphe_music_hide_search_button", titleKey = "morphe_hide_search_button_title"),
         SwitchPreference("morphe_music_hide_sound_search_button"),
         SwitchPreference("morphe_music_hide_voice_search_button"),
-        SwitchPreference(
-            "morphe_music_show_toolbar_settings_button",
-            titleKey = "morphe_show_settings_button_title"
-        ),
+        settingsButtonPreference("morphe_music_toolbar_settings_button"),
         SwitchPreference(
             "morphe_music_show_toolbar_settings_button_type",
             titleKey = "morphe_show_settings_button_type_title",

@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.youtube.layout.feedrefresh
 
+import android.util.SparseArray
 import android.view.ViewGroup
 import app.morphe.extension.youtube.patches.DisableAutoFeedRefreshPatch as Pages
 import io.github.nexalloy.PatchExecutor
@@ -7,6 +8,8 @@ import io.github.nexalloy.ScopedHook
 import io.github.nexalloy.createProxy
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.Fingerprint
+import io.github.nexalloy.morphe.shared.misc.request.buildRequestPatch
+import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest
 import io.github.nexalloy.morphe.youtube.misc.navigation.browseIdHookPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_51_or_greater
@@ -19,9 +22,14 @@ import java.lang.reflect.Method
 import java.util.WeakHashMap
 
 internal val keepPagesPatch = patch(
-    description = "Keeps Home, Subscriptions, the search results and the watch history under the page opened from them."
+    description = "Keeps the pages and the search results under the page opened from them."
 ) {
-    dependsOn(VersionCheck, browseIdHookPatch)
+    dependsOn(VersionCheck, browseIdHookPatch, buildRequestPatch)
+    // The pages with the content of the user are built again if it was edited.
+    hookBuildRequest { url, headers ->
+        Pages.onRequest(url, headers)
+        headers
+    }
     val adapt = pageAdapters()
     adaptTabsBar()
     hookToolbarRows(adapt)
@@ -53,6 +61,11 @@ private class Transactions(executor: PatchExecutor) {
     private val fragmentManager = with(executor) { ::pageFragmentManager.field }
     private val manager = with(executor) { ::transactionManager.field }
     private val actions = with(executor) { ::commitActions.field }
+
+    private val savedStacks = with(executor) {
+        if (is_20_51_or_greater) ::savedBackStacks.field else null
+    }
+    private val paneTabs = if (!is_21_50_or_greater) PaneTabs(executor) else null
 
     private fun host(page: Any) = checkNotNull((page as KeptPage).host.get())
 
@@ -105,9 +118,15 @@ private class Transactions(executor: PatchExecutor) {
             val tag = it.args.getOrNull(2) as String?
             val shown = if (stack != null) {
                 val navigator = outerParam.thisObject
-                Pages.showPage(transaction, id, page, tag, Pages.FragmentNavigator { stack.get(navigator) as List<*> })
+                Pages.showPage(transaction, id, page, tag, object : Pages.FragmentNavigator {
+                    override fun patch_getBackStack() = stack.get(navigator) as List<*>
+
+                    @Suppress("UNCHECKED_CAST")
+                    override fun patch_getSavedBackStacks() =
+                        savedStacks!!.get(navigator) as Map<String, List<*>>
+                })
             } else {
-                Pages.setPaneEntry(outerParam.args[0])
+                Pages.setPaneEntry(paneTabs!!.adapt(outerParam.thisObject), outerParam.args[0])
                 Pages.showPane(transaction, id, page, tag)
             }
             if (shown !== page) restored.set(original to host(shown))
@@ -174,6 +193,38 @@ private fun PatchExecutor.hookInlinePlayback() {
         request.hookMethod {
             before {
                 if (!Pages.allowInlinePlayback()) it.result = failure.invoke(null, IllegalStateException())
+            }
+        }
+    }
+}
+
+// The pane navigator keeps the first and current pages outside each tab's back stack.
+// Wrap the host objects without changing the identity of their page entries.
+private class PaneTabs(executor: PatchExecutor) {
+    private val show = with(executor) { PaneNavigatorShowPaneFingerprint.method }
+    private val tabs = show.declaringClass.declaredFields.single { it.type == SparseArray::class.java }
+        .apply { isAccessible = true }
+    private val stack = with(executor) { ::paneStack.field }
+    private val entries = with(executor) { ::paneStackEntries.field }
+    private val pages = stack.declaringClass.declaredFields.filter { it.type == show.parameterTypes[0] }
+        .onEach { it.isAccessible = true }
+    private val entry = with(executor) {
+        ::paneEntryConstructor.constructor.declaringClass
+            .declaredFields.single { it.type == show.parameterTypes[0] }.apply { isAccessible = true }
+    }
+
+    fun adapt(navigator: Any) = Pages.PaneNavigator {
+        val source = tabs.get(navigator) as SparseArray<*>
+        SparseArray<Pages.PaneNavigatorTab>(source.size()).apply {
+            for (i in 0 until source.size()) {
+                val tab = source.valueAt(i)
+                append(source.keyAt(i), object : Pages.PaneNavigatorTab {
+                    override fun patch_getPageEntry() = pages[0].get(tab)
+                    override fun patch_getOtherPageEntry() = pages[1].get(tab)
+                    override fun patch_getBackStack() = (entries.get(stack.get(tab)) as List<*>).map {
+                        Pages.PaneBackStackEntry { entry.get(it) }
+                    }
+                })
             }
         }
     }
