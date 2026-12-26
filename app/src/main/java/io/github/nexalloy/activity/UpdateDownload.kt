@@ -7,6 +7,7 @@ import android.content.Intent
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.ui.CustomDialog
 import app.morphe.extension.shared.ui.Dim
@@ -35,7 +36,6 @@ internal class UpdateDownload(private val activity: Activity) {
     fun show(release: ReleaseInfo, versionName: String, betaUpdates: Boolean, startImmediately: Boolean) {
         close()
         val asset = release.getApkAsset(betaUpdates)?.takeIf { it.id > 0 }
-        val apk = asset?.let { updateApk(activity, it.id) }
         val updateDialog = if (startImmediately) updateProgressDialog(activity)
         else releaseDialog(activity, release, versionName)
         val dialog = updateDialog.dialog
@@ -57,7 +57,18 @@ internal class UpdateDownload(private val activity: Activity) {
         }
 
         fun startUpdate() {
-            if (asset == null || apk == null) {
+            if (asset == null) {
+                showError(R.string.update_download_failed)
+                return
+            }
+
+            val useIntent = activity.useIntentInstaller
+            val apk = if (useIntent) {
+                activity.externalCacheDir?.let { File(it, "update.apk") }
+            } else {
+                updateApk(activity, asset.id)
+            }
+            if (apk == null) {
                 showError(R.string.update_download_failed)
                 return
             }
@@ -66,7 +77,7 @@ internal class UpdateDownload(private val activity: Activity) {
             button.alpha = 0.6f
             downloadJob = CoroutineScope(Dispatchers.Main).launch {
                 try {
-                    if (!apk.isFile) {
+                    if (useIntent || !apk.isFile) {
                         button.setText(R.string.update_downloading)
                         val request = client.newCall(Request.Builder().url(asset.downloadUrl).build())
                         call = request
@@ -85,8 +96,16 @@ internal class UpdateDownload(private val activity: Activity) {
                 button.setText(R.string.update_installing)
                 val install = {
                     try {
-                        activity.startActivity(Intent(activity, UpdateInstallActivity::class.java)
-                            .putExtra(EXTRA_UPDATE_ASSET_ID, asset.id))
+                        val intent = if (useIntent) {
+                            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.provider", apk)
+                            Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(uri, "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        } else {
+                            Intent(activity, UpdateInstallActivity::class.java)
+                                .putExtra(EXTRA_UPDATE_ASSET_ID, asset.id)
+                        }
+                        activity.startActivity(intent)
                         dialog.dismiss()
                     } catch (e: Exception) {
                         Logger.printException({ "Could not open update installer" }, e)
@@ -173,3 +192,9 @@ internal const val EXTRA_UPDATE_ASSET_ID = "io.github.nexalloy.extra.UPDATE_ASSE
 
 internal fun updateApk(context: Context, assetId: Long): File =
     File(context.cacheDir, "nexalloy-update-$assetId.apk")
+
+internal var Context.useIntentInstaller: Boolean
+    get() = getSharedPreferences("update_settings", Context.MODE_PRIVATE).getBoolean("use_intent", false)
+    set(value) {
+        getSharedPreferences("update_settings", Context.MODE_PRIVATE).edit().putBoolean("use_intent", value).apply()
+    }

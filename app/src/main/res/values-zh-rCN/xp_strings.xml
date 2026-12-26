@@ -19,7 +19,10 @@
     <string name="hide_icon_title">在启动器中隐藏图标</string>
     <string name="hide_icon_summary">还需在 LSPosed 管理器中关闭「强制显示应用图标」。</string>
     <string name="faq_title">常见问题</string>
-    <string name="disable_auto_check_update_title">禁用自动检查更新</string>
+    <string name="update_install_method">安装方式</string>
+    <string name="update_install_session">会话安装器</string>
+    <string name="update_install_intent">原生安装程序</string>
+    <string name="auto_check_update_title">自动检查更新</string>
     <string name="check_beta_updates_title">检查 Nightly 更新</string>
     <string name="module_not_activated_title">模块未启用</string>
     <string name="module_not_activated_summary">请在 LSPosed 管理器的模块列表中启用 NexAlloy。</string>

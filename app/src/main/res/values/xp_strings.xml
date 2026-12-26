@@ -19,7 +19,10 @@
     <string name="hide_icon_title">Hide icon from launcher</string>
     <string name="hide_icon_summary">You must also disable \"Force apps to show launcher icons\" in LSPosed Manager.</string>
     <string name="faq_title">Frequently Asked Questions</string>
-    <string name="disable_auto_check_update_title">Disable auto update check</string>
+    <string name="update_install_method">Installation method</string>
+    <string name="update_install_session">Session installer</string>
+    <string name="update_install_intent">Native installer</string>
+    <string name="auto_check_update_title">Automatically check for updates</string>
     <string name="check_beta_updates_title">Check for Nightly build updates</string>
     <string name="module_not_activated_title">Module not activated</string>
     <string name="module_not_activated_summary">Activate this module in Module Management!</string>
