@@ -336,42 +336,45 @@ abstract class GenerateStringsTask @Inject constructor(
     fun action() {
         val inputDir = inputDirectory.get().asFile
         val pikoDir = pikoInputDirectory.get().asFile
-        fun resourceFiles(variant: String, filename: String): List<File> =
-            subDirs.map { File(inputDir, "$variant/$it/$filename") } +
-                listOf("shared", "newx").map { File(pikoDir, "$variant/$it/$filename") }
         val outputDir = outputDirectory.get().asFile
         val assetsDir = assetsDirectory.get().asFile
-        val defaultNames = readResources(resourceFiles("values", "strings.xml"))
-            .mapTo(hashSetOf()) { it.attributes()["name"] as String }
+
+        fun stringsFor(variant: String) = readResources(
+            subDirs.map { File(inputDir, "$variant/$it/strings.xml") } +
+                listOf("shared", "newx").map { File(pikoDir, "$variant/$it/strings.xml") }
+        )
+
+        val defaultStrings = stringsFor("values")
+        val defaultNames = defaultStrings.mapTo(linkedSetOf()) { it.attributes()["name"] as String }
 
         outputDir.deleteRecursively()
         assetsDir.deleteRecursively()
-        assetsDir.mkdirs()
+        val stringsDir = File(assetsDir, "morphe/strings").apply { mkdirs() }
+        val json = JsonGenerator.Options().disableUnicodeEscaping().build()
+        // Like Morphe's TranslationsJson, store all locales in default key order with null for gaps.
+        File(stringsDir, "keys.json").writeText(json.toJson(defaultNames))
 
         runCatching {
             // Process each variant directory (values, values-xx-rYY, ...)
             val variants = listOf(inputDir, pikoDir).flatMap { it.listFiles().orEmpty().toList() }
                 .filter(File::isDirectory).map(File::getName).toSortedSet()
             variants.forEach { variant ->
-                val genResDir = File(outputDir, variant).apply { mkdirs() }
-
-                val stringFiles = resourceFiles(variant, "strings.xml")
-                val locale = variant.removePrefix("values-")
+                val genResDir = File(outputDir, variant)
                 if (variant == "values") {
-                    writeResources(readResources(stringFiles), File(genResDir, "strings.xml"), "")
+                    writeResources(defaultStrings, File(genResDir, "strings.xml"), "")
                 } else {
-                    val strings = readResources(stringFiles)
-                    val translations = strings
-                        .filter { it.attributes()["name"] in defaultNames }
+                    val strings = stringsFor(variant)
+                    val translations = strings.filter { it.attributes()["name"] in defaultNames }
                         .associate { it.attributes()["name"] as String to resolveString(it.text()) }
-                    File(assetsDir, "morphe/strings/$locale.json").apply {
-                        parentFile.mkdirs()
-                        writeText(JsonGenerator.Options().disableUnicodeEscaping().build().toJson(translations))
+                    if (translations.isNotEmpty()) {
+                        val locale = variant.removePrefix("values-")
+                        val values = defaultNames.map(translations::get).dropLastWhile { it == null }
+                        File(stringsDir, "$locale.json").writeText(json.toJson(values))
+                        writeResources(
+                            strings.filter { it.attributes()["name"] in nativeSettingsLabels },
+                            File(genResDir, "strings.xml"), locale
+                        )
                     }
-                    writeResources(
-                        strings.filter { it.attributes()["name"] in nativeSettingsLabels },
-                        File(genResDir, "strings.xml"), locale
-                    )
                 }
 
                 // Merge arrays.xml from all subdirectories
