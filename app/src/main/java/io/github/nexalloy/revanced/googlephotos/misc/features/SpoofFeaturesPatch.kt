@@ -2,8 +2,8 @@ package io.github.nexalloy.revanced.googlephotos.misc.features
 
 import android.os.Build
 import de.robv.android.xposed.XC_MethodHook
-import de.robv.android.xposed.XposedHelpers
 import io.github.nexalloy.patch
+import io.github.nexalloy.setStaticObjectFieldSafely
 import org.luckypray.dexkit.wrap.DexMethod
 
 val SpoofFeaturesPatch = patch(
@@ -21,7 +21,9 @@ val SpoofFeaturesPatch = patch(
 
     val buildClazz = Build::class.java
     for ((k, v) in buildInfo) {
-        XposedHelpers.setStaticObjectField(buildClazz, k, v)
+        // Use reflection rather than XposedHelpers.setStaticObjectField: the latter reaches the
+        // legacy setStaticFinalField bridge, which segfaults the host process on Android 17.
+        buildClazz.setStaticObjectFieldSafely(k, v)
     }
 
     val featuresToEnable = setOf(

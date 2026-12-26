@@ -123,6 +123,49 @@ fun Class<*>.setStaticObjectFieldIfExist(field: String?, obj: Any?) = apply {
     }
 }
 
+/**
+ * Sets a static object field using plain reflection instead of [setStaticObjectField].
+ *
+ * On Android 17 (SDK 37) writing a `static final` field reaches into the legacy
+ * `XposedHelpers.setStaticFinalField` bridge, which resolves a stale field pointer and faults
+ * with a native `SIGSEGV` — crashing the host process (e.g. Google Photos on launch) rather
+ * than throwing a Java exception. Because the failure is a native signal, it cannot be caught
+ * by [setStaticObjectFieldIfExist].
+ *
+ * This helper writes through [java.lang.reflect.Field] instead:
+ *  1. look the field up with `getDeclaredField`
+ *  2. clear the `final` modifier when the runtime exposes a writable `modifiers` field
+ *  3. write with `Field.set(null, value)`
+ *
+ * Only the write mechanism changes; the same fields and values are used as before, so this is
+ * a drop-in replacement on every supported Android version. Returns `true` when the field was
+ * written and `false` otherwise, and never throws.
+ */
+fun Class<*>.setStaticObjectFieldSafely(field: String?, obj: Any?): Boolean {
+    if (field == null) return false
+    return try {
+        val declaredField = getDeclaredField(field)
+        declaredField.isAccessible = true
+        try {
+            if (Modifier.isFinal(declaredField.modifiers)) {
+                val modifiersField = Field::class.java.getDeclaredField("modifiers")
+                modifiersField.isAccessible = true
+                modifiersField.setInt(
+                    declaredField,
+                    declaredField.modifiers and Modifier.FINAL.inv()
+                )
+            }
+        } catch (_: Throwable) {
+            // Some runtimes expose no writable `modifiers` field; `Field.set` below may still
+            // succeed, so ignore this and attempt the write anyway.
+        }
+        declaredField.set(null, obj)
+        true
+    } catch (_: Throwable) {
+        false
+    }
+}
+
 inline fun <reified T> Class<*>.findFieldByExactType(): Field? =
     findFirstFieldByExactType(this, T::class.java)
 
