@@ -1,6 +1,6 @@
 ---
 name: write-runtime-patches
-description: Implement a known change to NexAlloy DexKit/Xposed hooks or fingerprints. Start with merge-upstream-patches for patch bug triage and Morphe release syncs. During those tasks use this skill only when the identified change needs a different Xposed hook strategy.
+description: Implement or optimize NexAlloy DexKit/Xposed hooks and fingerprints, including high-frequency callbacks implicated in UI jank. Start with merge-upstream-patches for Morphe patch bug triage and release syncs.
 ---
 
 # Write runtime patches
@@ -28,12 +28,12 @@ value it consumes or produces, and the intended call scope. Check the original
 APK's bytecode and use runtime logs to confirm that the chosen hook reaches the
 intended path.
 
-Prefer a business method or the producer of the required value as the injection
-point. Preserve upstream timing, conditions, and value flow when choosing an
-alternative. Avoid a shared low-level method that the hook callback itself can
-call, since that can cause re-entry. For a single call site inside an outer method,
-use `scopedHook` and restrict the receiver when the target has other uses in that
-scope. Preserve meaningful null and exception behavior.
+Prefer an existing dispatcher or a feature-specific method that produces or
+consumes the value. Preserve upstream timing, conditions, value flow, nulls and
+exceptions. Avoid hooking a low-level method the callback can re-enter.
+If no narrower hook preserves the behavior of a single call site, consider
+`scopedHook`. Check the receiver or arguments to distinguish other calls
+within the same scope.
 
 - Distinguish hook installation from execution. Put app-triggered work inside
   `before` or `after`. A scoped hook observes inner calls on the same thread
@@ -46,6 +46,38 @@ scope. Preserve meaningful null and exception behavior.
 - Prefer a private copy of host data. If conversion requires temporarily changing
   shared storage, check concurrent access and restore the original in `finally`.
   For fixed-size batches, verify partial batches, early returns and exceptions.
+
+## Check the cost of a hook
+
+- Check the resolved member's `declaringClass` on each APK. A player can inherit
+  `ViewGroup.dispatchTouchEvent`. Even with a receiver guard or `scopedHook`,
+  every caller still crosses the Xposed bridge. Watch shared getters, touch,
+  layout, drawing, collection operations and protobuf builders.
+- If a getter feeds a branch, trace both outcomes before moving the hook.
+  When moving a superclass hook to the subclass exit, check all return paths
+  and any state cached after the superclass call.
+- Count registrations per resolved member, including loops and delegating
+  overloads. Reuse dispatchers such as YouTube's `insertLiteralOverride`. Filter
+  by ID before checking caller state. Preserve priority, callback order, nested
+  scopes, thread isolation and exceptions.
+- Before dropping a fallback reader, trace the ID at each direct call across
+  all DEX files. A caller may use both readers. Cache the IDs per APK and keep
+  the fallback when resolution is ambiguous.
+- Skip a callback only if it has no effect for the lifetime of the process.
+  Check startup side effects and settings that can change without a restart.
+  Keep any shared hook needed by other callbacks. For deferred hooks, test
+  first use and re-entry.
+- Resolve members and argument positions once. Avoid allocations, logging and
+  serialization before the guard. A libxposed interceptor can read `getArg`
+  without copying the argument array. Call `proceed` once on pass-through.
+- In a diagnostic build, count host calls, callback invocations and useful hits
+  separately. Compare an unhooked method, a pass-through hook and the real
+  handler. Check for other registrations. Timing just the handler misses bridge
+  costs. Timing the whole chain includes the original method and nested calls.
+- Test changes individually and together. Reverse the run order, keep the UI
+  constant and verify the affected phase and jank with uninstrumented release
+  builds and a module-off baseline. For YouTube, use
+  [measure-youtube-jank](../measure-youtube-jank/SKILL.md).
 
 ## Keep matching declarative
 

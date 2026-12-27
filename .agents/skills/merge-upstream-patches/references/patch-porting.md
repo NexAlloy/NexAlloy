@@ -33,8 +33,10 @@ When comparing a patched APK, recheck the register contents at the actual inject
 
 ## 3. Preserve call scope and prefer existing shared hooks
 
-When upstream modifies only one call site but the called method has other uses, use `outerFingerprint.hookMethod(scopedHook(innerMember) { ... })`.
+When upstream modifies a single call site, first look for an existing dispatcher or a feature-specific method that preserves the same timing, conditions and value flow. If neither works, consider `outerFingerprint.hookMethod(scopedHook(innerMember) { ... })`.
 `scopedHook` restricts the inner callback through thread context while the outer method executes. Inside the inner callback, `it` refers to the inner invocation, while `outerParam` provides the outer invocation information.
+
+The inner method is still hooked for every caller. Before hooking an inherited framework method or adding another callback to a common getter, check the [runtime hook costs](../../write-runtime-patches/SKILL.md#check-the-cost-of-a-hook).
 
 The `scopedHook` block configures the hook at registration time. Put work triggered by the app inside `before` or `after`. Resolve an interface call to the concrete implementation the app invokes. The same method can run several times inside one scope. Check the key, resource ID or receiver that identifies the intended call. See [first-run initialization](../../../../app/src/main/java/io/github/nexalloy/morphe/shared/misc/initialization/initializationPatch.kt).
 
