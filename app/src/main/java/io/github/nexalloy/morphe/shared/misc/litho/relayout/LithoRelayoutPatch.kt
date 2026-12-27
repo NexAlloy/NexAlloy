@@ -38,9 +38,14 @@ val lithoRelayoutPatch = patch(
                         // The extension counts relayouts by adapter identity.
                         return componentTreeAdapters.getOrPut(tree) {
                             tree.createProxy { treeReference ->
-                                ComponentTreeInterface {
-                                    treeReference.get()?.let {
-                                        layoutAsync.invoke(it, null, -1, -1, true, null, 3, null, null, false, true)
+                                object : ComponentTreeInterface {
+                                    // Only a state update notifies the list of its item's new size.
+                                    override fun patch_forceLayoutAsync() = forceLayout(3)
+                                    override fun patch_forceStateUpdateAsync() = forceLayout(5)
+
+                                    private fun forceLayout(source: Int) {
+                                        val target = treeReference.get() ?: return
+                                        layoutAsync.invoke(target, null, -1, -1, true, null, source, null, null, false, true)
                                     }
                                 }
                             }

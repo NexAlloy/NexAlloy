@@ -210,7 +210,12 @@ private fun PatchExecutor.registerNodeViews() {
     setters.forEach { setter ->
         setter.hookMethod {
             if (setter.isConstructor) {
-                before { RenderNextElementsPatch.setProcessorElement(it.args[0], it.args[1] as ByteArray) }
+                // R8 shares the task constructor with unrelated work on some builds.
+                val processor = relayout.declaringClass
+                before {
+                    val bytes = it.args[1] as? ByteArray ?: return@before
+                    if (processor.isInstance(it.args[0])) RenderNextElementsPatch.setProcessorElement(it.args[0], bytes)
+                }
             } else {
                 before { RenderNextElementsPatch.setProcessorElement(it.thisObject, it.args[0] as ByteArray) }
             }

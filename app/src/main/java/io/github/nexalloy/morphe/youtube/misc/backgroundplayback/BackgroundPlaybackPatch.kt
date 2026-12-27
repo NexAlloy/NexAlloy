@@ -7,6 +7,7 @@ import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.shared.misc.fix.bitmap.fixRecycledBitmapPatch
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.shared.misc.mediasession.mediaSessionHookPatch
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playercontrols.disableNewPlayerControlsFeatureFlag
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
@@ -32,7 +33,7 @@ val BackgroundPlayback = patch(
     name = "Remove background playback restrictions",
     description = "Removes restrictions on background playback, including playing kids videos in the background.",
 ) {
-    dependsOn(PlayerTypeHook, VideoInformationPatch, VersionCheck, fixRecycledBitmapPatch)
+    dependsOn(PlayerTypeHook, VideoInformationPatch, VersionCheck, fixRecycledBitmapPatch, mediaSessionHookPatch)
 
     PreferenceScreen.SHORTS.addPreferences(
         SwitchPreference("morphe_shorts_disable_background_playback")

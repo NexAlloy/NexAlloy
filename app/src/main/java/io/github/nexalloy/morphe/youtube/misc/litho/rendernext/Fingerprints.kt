@@ -15,6 +15,7 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.anyInstruction
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
@@ -364,11 +365,39 @@ private object NodeTreeProcessorSetElementFingerprint : Fingerprint(
     parameters = listOf("[B", ELEMENTS_RETAINED_STATE_CLASS)
 )
 
-// NexAlloy: 21.41.525 inlines the setter and passes the processor and bytes to a Runnable.
-private object SetElementTaskConstructorFingerprint : Fingerprint(
-    interfaces = listOf("Ljava/lang/Runnable;"),
-    name = "<init>",
-    parameters = listOf(NODE_TREE_PROCESSOR_CLASS, "[B", ELEMENTS_RETAINED_STATE_CLASS, "I")
+/**
+ * The presenter that is the only caller of [NodeTreeProcessorSetElementFingerprint] in some builds,
+ * such as 21.32, 21.40 and 21.41, which inline the method here and don't have it.
+ * Matches the call that passes the element with the width of the list, and the cast of the processor
+ * that the inlined code of the other branch starts with.
+ */
+private object NodeTreeProcessorInlinedSetElementFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("L", "Ljava/lang/Object;"),
+    filters = listOf(
+        string("RenderNextPresenter.ELEMENTS_SERVICES_KEY"),
+        methodCall(
+            opcode = Opcode.INVOKE_INTERFACE,
+            definingClass = NODE_TREE_PROCESSOR_INTERFACE,
+            parameters = listOf("[B", "I", "I", ELEMENTS_RETAINED_STATE_CLASS)
+        ),
+        checkCast(NODE_TREE_PROCESSOR_CLASS, location = MatchAfterWithin(5)),
+        // NexAlloy: the inlined branch forwards the processor and bytes to a Runnable.
+        // 21.40 erases its argument types and calls the constructor with invoke-direct/range.
+        anyInstruction(
+            methodCall(
+                name = "<init>",
+                parameters = listOf(NODE_TREE_PROCESSOR_CLASS, "[B", ELEMENTS_RETAINED_STATE_CLASS, "I"),
+                opcode = Opcode.INVOKE_DIRECT
+            ),
+            methodCall(
+                name = "<init>",
+                parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;", "I", "[I"),
+                opcode = Opcode.INVOKE_DIRECT_RANGE
+            ),
+            location = MatchAfterWithin(12)
+        )
+    )
 )
 
 /**
@@ -558,7 +587,9 @@ internal val setMeasuredElements = findMethodListDirect {
 
 @get:RequireAppVersion(minVersion = "21.28.000")
 internal val setUnmeasuredElement = findMethodDirect {
-    NodeTreeProcessorSetElementFingerprint.matchOrNull()?.method ?: SetElementTaskConstructorFingerprint()
+    // Whether the method without the width is inlined differs by build, and not by version.
+    NodeTreeProcessorSetElementFingerprint.matchOrNull()?.method
+        ?: NodeTreeProcessorInlinedSetElementFingerprint.instructionMatches.last().instruction.methodRef!!
 }
 
 @get:RequireAppVersion(minVersion = "21.13.000")

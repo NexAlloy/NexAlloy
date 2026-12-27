@@ -16,7 +16,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.morphe.extension.music.patches.NavigationBarPatch
-import app.morphe.extension.music.patches.subscriptions.SubscriptionsFeedPatch
 import app.morphe.extension.music.settings.Settings
 import app.morphe.extension.music.settings.preference.NavigationButtonsOrderPreference
 import app.morphe.extension.shared.Logger
@@ -26,6 +25,7 @@ import io.github.nexalloy.callMethod
 import io.github.nexalloy.createProxy
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.music.layout.subscriptions.subscriptionsFeedPatch
+import io.github.nexalloy.morphe.music.misc.playservice.is_9_30_or_greater
 import io.github.nexalloy.morphe.music.misc.playservice.is_9_38_or_greater
 import io.github.nexalloy.morphe.music.misc.playservice.is_9_50_or_greater
 import io.github.nexalloy.morphe.music.misc.playservice.versionCheckPatch
@@ -186,6 +186,7 @@ val navigationBarPatch = patch(
             NavigationBarPatch.hideNavigationButton(view)
             NavigationBarPatch.setNavigationSettingsButton(view)
             tabIcon?.let(NavigationBarPatch::setNavigationSubscriptionsButton)
+            tabIcon?.let(NavigationBarPatch::setNavigationDownloadsButton)
             // TODO: Register the tab with the glass navigation bar.
         }
     })
@@ -225,6 +226,69 @@ val navigationBarPatch = patch(
     // The glass navigation bar and miniplayer use the floating miniplayer of the app.
     // TODO: Override the floating miniplayer flag on 9.39+ when porting the glass views.
 
+    if (Settings.SHOW_NAVIGATION_BAR_DOWNLOADS_BUTTON.get()) {
+        // The app opens the Downloads page in the Library tab, and shows the Library button as selected.
+        // With the Downloads button the page has its own tab.
+        if (is_9_30_or_greater) {
+            // The method returns after the first check if the page is not part of the library.
+            LibraryTabPageFingerprint.hookMethod {
+                before {
+                    if (NavigationBarPatch.isDownloadsButtonPage(it.args[0] as String?)) it.result = false
+                }
+            }
+        } else {
+            // 9.15 inlines both checks on the same set. Only intercept that instance while opening a page.
+            val pages = checkNotNull(::legacyLibraryPages.field.get(null))
+            val contains = pages.javaClass.getMethod("contains", Any::class.java)
+            LibraryTabPageLegacyFingerprint.hookMethod(scopedHook(contains) {
+                before {
+                    if (it.thisObject === pages && NavigationBarPatch.isDownloadsButtonPage(it.args[0] as? String)) {
+                        it.result = false
+                    }
+                }
+            })
+        }
+
+        // The chips of the Downloads page show other pages of the library in the same tab,
+        // so the Downloads button always opens its page and not the last page of the tab.
+        val activeTab = ::activeTabId.field
+        OpenTabFingerprint.hookMethod {
+            before {
+                val id = it.args[0] as String
+                // Bypass the reselect branch without hooking String.equals. The host writes the new ID
+                // between looking up the outgoing page and looking up the incoming one.
+                if (NavigationBarPatch.isDownloadsButtonPage(id) && activeTab.get(it.thisObject) == id) {
+                    it.setObjectExtra("reselectDownloads", true)
+                    activeTab.set(it.thisObject, null)
+                }
+            }
+        }
+        OpenTabFingerprint.hookMethod(scopedHook(::findTabPage.method) {
+            before {
+                if (outerParam.getObjectExtra("outgoingPage") == null) {
+                    outerParam.setObjectExtra("outgoingPage", it)
+                    if (outerParam.getObjectExtra("reselectDownloads") == true) {
+                        it.args[0] = outerParam.args[0]
+                        activeTab.set(outerParam.thisObject, outerParam.args[0])
+                    }
+                }
+            }
+            after {
+                if (it.hasThrowable() || outerParam.getObjectExtra("outgoingPage") === it) return@after
+                val id = outerParam.args[0] as String
+                if (it.args[0] != id) return@after
+                if (NavigationBarPatch.isDownloadsButtonPage(id)) it.result = null
+                if (it.result == null) NavigationBarPatch.openPageOfTab(id)
+            }
+        })
+
+        // The Library button opens the page of the library that was used last, also after a restart.
+        // If that is the Downloads page then open the library, the same as the app does for the old liked page.
+        OpenPageFingerprint.hookMethod {
+            before { it.args[0] = NavigationBarPatch.openLibraryPage(it.args[0], parse) }
+        }
+    }
+
     // The host matches the first tab whose pivot ID prefixes the page ID.
     // Restore the custom icon after the host updates its views, including ImageView subclasses.
     NavigationButtonIconsFingerprint.hookMethod {
@@ -233,7 +297,7 @@ val navigationBarPatch = patch(
             val page = it.args[0] as? String ?: return@after
             val selected = NavigationBarPatch.navigationButtons.firstOrNull { page.startsWith(it) } ?: return@after
             NavigationBarPatch.setSelectedButton(selected, selected)
-            NavigationBarPatch.updateSubscriptionsIcon(selected == SubscriptionsFeedPatch.BROWSE_ID)
+            NavigationBarPatch.updateNavigationIcons(selected)
             // TODO: Pass the selected state and the icon view to the glass navigation bar.
         }
     }

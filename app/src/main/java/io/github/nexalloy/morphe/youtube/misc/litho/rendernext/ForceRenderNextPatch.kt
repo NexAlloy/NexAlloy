@@ -19,13 +19,11 @@ import io.github.nexalloy.atLast
 import io.github.nexalloy.createProxy
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.proto.RenderNextEnablementCheckFingerprint
-import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.litho.filter.renderNextFilterPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_50_or_greater
 import io.github.nexalloy.morphe.youtube.misc.sectionlist.SectionListControllerConstructorFingerprint
-import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 import java.lang.reflect.InvocationTargetException
@@ -43,10 +41,6 @@ internal val forceRenderNextPatch = patch(
     if (!is_21_50_or_greater) return@patch
 
     setExtensionIsPatchIncluded(ForceRenderNextPatch::class.java)
-    PreferenceScreen.MISC.addPreferences(
-        SwitchPreference("morphe_force_rendernext", summary = true)
-    )
-
     // The elements of the lists, such as the feed. The filter checks the bytes first so the
     // elements that a Litho filter hides stay in Litho.
     // NexAlloy: forceRenderNextElement returns its input when forcing is off at startup.

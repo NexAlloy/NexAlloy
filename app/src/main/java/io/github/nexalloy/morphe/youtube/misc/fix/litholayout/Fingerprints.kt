@@ -7,6 +7,7 @@
 
 package io.github.nexalloy.morphe.youtube.misc.fix.litholayout
 
+import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
@@ -16,9 +17,11 @@ import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.newInstance
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.shared.misc.litho.context.ConversionContextToStringFingerprint
 import io.github.nexalloy.morphe.string
 
 internal const val STATE_UPDATE_LOOP_MESSAGE =
@@ -45,6 +48,43 @@ internal object ComponentTreeUpdateStateFingerprint : Fingerprint(
 
 internal val stateUpdateLoopMessageMethod = findMethodDirect {
     ComponentTreeUpdateStateFingerprint.instructionMatches.last().instruction.methodRef!!
+}
+
+/**
+ * Creates the component of a collection, such as a horizontal shelf. The server sets how the height
+ * of a horizontal collection is found. YouTube 21.15+ can use the height of the first item.
+ */
+@RequireAppVersion(minVersion = "21.15.000")
+internal object CollectionComponentFingerprint : Fingerprint(
+    strings = listOf("Span count should be at least 1 for GridCollectionLayout. Provided 0"),
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            type = { ConversionContextToStringFingerprint().declaredClass!!.descriptor }
+        ),
+        // Scroll direction of the collection.
+        methodCall(opcode = Opcode.INVOKE_INTERFACE, returnType = "I", parameters = listOf()),
+        // How the height is found.
+        methodCall(opcode = Opcode.INVOKE_INTERFACE, returnType = "I", parameters = listOf()),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately())
+    )
+)
+
+@get:RequireAppVersion(minVersion = "21.15.000")
+internal val collectionConversionContext = findFieldDirect {
+    CollectionComponentFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.15.000")
+internal val collectionSizingMethods = findMethodListDirect {
+    val sizing = CollectionComponentFingerprint.instructionMatches[2].instruction.methodRef!!
+    Fingerprint(
+        interfaces = listOf(sizing.declaredClass!!.descriptor),
+        name = sizing.name,
+        parameters = listOf(),
+        returnType = "I",
+        custom = { not { accessFlags(AccessFlags.ABSTRACT.modifier) } }
+    ).matchAll().map { it.method }.also { check(it.isNotEmpty()) }
 }
 
 /**

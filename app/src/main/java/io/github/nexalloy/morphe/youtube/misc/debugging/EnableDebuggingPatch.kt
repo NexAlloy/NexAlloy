@@ -74,6 +74,7 @@ val EnableDebugging = enableDebuggingPatch(
     additionalDebugPreferences = listOf(
         ListPreference("morphe_debug_litho"),
         SwitchPreference("morphe_debug_render_next", summary = true),
+        SwitchPreference("morphe_force_rendernext", summary = true),
         SwitchPreference("morphe_debug_save_push_notifications", summary = true),
         NonInteractivePreference(
             "morphe_debug_saved_push_notifications",

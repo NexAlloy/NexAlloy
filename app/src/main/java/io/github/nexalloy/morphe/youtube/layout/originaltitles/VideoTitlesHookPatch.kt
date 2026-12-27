@@ -1,7 +1,5 @@
 package io.github.nexalloy.morphe.youtube.layout.originaltitles
 
-import android.media.MediaMetadata
-import android.media.session.MediaSession
 import android.text.Layout
 import android.view.View
 import android.widget.TextView
@@ -10,8 +8,9 @@ import app.morphe.extension.youtube.patches.originaltitles.RestoreOriginalTitles
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.getResourceId
-import io.github.nexalloy.morphe.shared.MediaSessionSetMetadataFingerprint
 import io.github.nexalloy.morphe.shared.misc.litho.relayout.lithoRelayoutPatch
+import io.github.nexalloy.morphe.shared.misc.mediasession.addSetMetadataWithSessionHook
+import io.github.nexalloy.morphe.shared.misc.mediasession.mediaSessionHookPatch
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
 import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
@@ -36,6 +35,7 @@ internal val videoTitlesHookPatch = patch(
         elementProtoParserHookPatch,
         lithoSpannableStringPatch,
         lithoRelayoutPatch,
+        mediaSessionHookPatch,
         renderNextHookPatch,
         VideoId
     )
@@ -71,14 +71,7 @@ internal val videoTitlesHookPatch = patch(
     hookBackgroundPlayVideoId(RestoreOriginalTitlesPatch::newVideoLoaded)
 
     // The title of the media notification.
-    val setMetadata = MediaSession::class.java.getMethod("setMetadata", MediaMetadata::class.java)
-    MediaSessionSetMetadataFingerprint.hookMethod(scopedHook(setMetadata) {
-        before {
-            it.args[0] = RestoreOriginalTitlesPatch.restoreMediaMetadataTitle(
-                it.thisObject as MediaSession, it.args[0] as? MediaMetadata
-            )
-        }
-    })
+    addSetMetadataWithSessionHook(RestoreOriginalTitlesPatch::restoreMediaMetadataTitle)
 
     // The playlist panel on the watch page does not use Litho.
     hookPlaylistPanelVideoTitle(RestoreOriginalTitlesPatch::restoreOriginalTitle)

@@ -7,8 +7,6 @@
 
 package io.github.nexalloy.morphe.music.interaction.downloads
 
-import android.media.MediaMetadata
-import android.media.session.MediaSession
 import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsMenuItem
 import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsPatch
 import app.morphe.extension.music.shared.CommandResolvers
@@ -18,9 +16,10 @@ import app.morphe.extension.music.settings.preference.SmartDownloadsStatusPrefer
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.music.video.information.musicVideoInformationPatch
 import io.github.nexalloy.morphe.music.video.information.musicVideoTimeHook
-import io.github.nexalloy.morphe.shared.MediaSessionSetMetadataFingerprint
 import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.hookVoteRequests
 import io.github.nexalloy.morphe.shared.misc.downloads.ResolveCommandFingerprint
+import io.github.nexalloy.morphe.shared.misc.mediasession.addSetMetadataWithSessionHook
+import io.github.nexalloy.morphe.shared.misc.mediasession.mediaSessionHookPatch
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
@@ -29,7 +28,6 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScree
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.patch
-import io.github.nexalloy.scopedHook
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
@@ -38,7 +36,7 @@ internal val smartDownloadsPatch = patch(
     description = "Adds an option to automatically download the songs that are played often, " +
             "and to remove them when they are no longer played.",
 ) {
-    dependsOn(downloadsPatch, musicVideoInformationPatch)
+    dependsOn(downloadsPatch, musicVideoInformationPatch, mediaSessionHookPatch)
 
     PreferenceScreen.PLAYER.addPreferences(
         PreferenceScreenPreference(
@@ -80,10 +78,10 @@ internal val smartDownloadsPatch = patch(
     musicVideoTimeHook(SmartDownloadsPatch::onVideoTimeUpdate)
 
     // Title, artist and cover of the playing song.
-    val setMetadata = MediaSession::class.java.getMethod("setMetadata", MediaMetadata::class.java)
-    MediaSessionSetMetadataFingerprint.hookMethod(scopedHook(setMetadata) {
-        before { SmartDownloadsPatch.onSetMetadata(it.args[0] as? MediaMetadata) }
-    })
+    addSetMetadataWithSessionHook { _, metadata ->
+        SmartDownloadsPatch.onSetMetadata(metadata)
+        metadata
+    }
 
     // Like, dislike and remove like button clicks.
     hookVoteRequests(SmartDownloadsPatch::onLikeClicked)

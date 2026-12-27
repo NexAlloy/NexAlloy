@@ -83,6 +83,7 @@ val SwipeControls = patch(
         seekBarPreference("morphe_swipe_speed_zone_height", selectable = true),
         NonInteractivePreference(
             key = "morphe_swipe_zone_preview",
+            titleKey = null,
             summaryKey = null,
             tag = SwipeZonePreference::class.java
         )

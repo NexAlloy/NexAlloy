@@ -23,7 +23,7 @@ import io.github.nexalloy.patch
 
 val copyTextPatch = patch(
     name = "Copy text",
-    description = "Adds options to copy the video title and comments, and to select text of video descriptions " +
+    description = "Adds options to copy the video title, comments and posts, and to select text of video descriptions " +
             "and posts, by tapping and holding them."
 ) {
     dependsOn(
@@ -35,6 +35,7 @@ val copyTextPatch = patch(
 
     PreferenceScreen.GENERAL.addPreferences(
         SwitchPreference("morphe_copy_video_title", summary = true),
+        SwitchPreference("morphe_copy_post_text", summary = true),
         SwitchPreference("morphe_copy_select_text", summary = true)
     )
 

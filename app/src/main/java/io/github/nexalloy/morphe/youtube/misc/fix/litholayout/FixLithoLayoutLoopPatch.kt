@@ -8,9 +8,13 @@
 package io.github.nexalloy.morphe.youtube.misc.fix.litholayout
 
 import app.morphe.extension.youtube.patches.FixLithoLayoutLoopPatch
+import io.github.nexalloy.ScopedHook
+import io.github.nexalloy.morphe.shared.misc.litho.context.ConversionContext
+import io.github.nexalloy.morphe.shared.misc.litho.context.conversionContextPatch
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_51_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_15_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_28_or_greater
 import io.github.nexalloy.patch
@@ -26,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal val fixLithoLayoutLoopPatch = patch(
     description = "Fixes the high CPU usage of Litho layouts that are calculated again in a loop.",
 ) {
-    dependsOn(VersionCheck)
+    dependsOn(VersionCheck, conversionContextPatch)
 
     insertLiteralOverride(45532131L) // Layouts on the main thread.
     insertLiteralOverride(45650902L) // Interruptible layouts.
@@ -57,6 +61,27 @@ internal val fixLithoLayoutLoopPatch = patch(
             }
         }
     })
+
+    // The height of the Shorts shelf follows its tallest Short, so all of its Shorts are measured one after
+    // another by a single layout, and again after each of their layouts. A shelf with many Shorts, such as
+    // in the history, keeps the layout threads busy for seconds on a slow device. The page is black until then,
+    // and the shelf is an empty space, as it's measured again only after the layouts of its Shorts.
+    // All the Shorts of the shelf have the same height, so only the first Short is measured.
+    if (is_21_15_or_greater) {
+        val context = ::collectionConversionContext.field
+        val sizing = ScopedHook()
+        ::collectionSizingMethods.dexMethodList.forEach { method ->
+            sizing.hookInnerMethod(method.toMethod(), before = {}, after = { param ->
+                // Only the first call determines the height. Later calls configure the layout.
+                if (!param.hasThrowable() && outerParam.getObjectExtra("collectionSized") == null) {
+                    outerParam.setObjectExtra("collectionSized", true)
+                    val conversion = ConversionContext(checkNotNull(context.get(outerParam.thisObject)))
+                    param.result = FixLithoLayoutLoopPatch.getCollectionSizing(conversion, param.result as Int)
+                }
+            })
+        }
+        CollectionComponentFingerprint.hookMethod(sizing)
+    }
 
     // The measure listeners of the list items change the map of the item heights on the layout threads,
     // and the list changes it on the main thread, partly without a lock. A hash map changed by two threads

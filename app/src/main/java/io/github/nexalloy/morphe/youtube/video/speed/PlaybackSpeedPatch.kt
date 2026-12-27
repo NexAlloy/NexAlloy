@@ -12,6 +12,7 @@ import io.github.nexalloy.morphe.youtube.video.speed.button.PlaybackSpeedButton
 import io.github.nexalloy.morphe.youtube.video.speed.custom.CustomPlaybackSpeed
 import io.github.nexalloy.morphe.youtube.video.speed.remember.RememberPlaybackSpeed
 import io.github.nexalloy.morphe.youtube.video.speed.shorts.ShortsPlaybackSpeedFlyout
+import io.github.nexalloy.morphe.youtube.video.speed.shorts.shortsSpeedLockPatch
 import io.github.nexalloy.patch
 
 /**
@@ -35,6 +36,7 @@ val PlaybackSpeed = patch(
         RememberPlaybackSpeed,
         PlaybackSpeedButton,
         ShortsPlaybackSpeedFlyout,
+        shortsSpeedLockPatch,
     )
 
     setExtensionIsPatchIncluded(VideoInformation::class.java)
