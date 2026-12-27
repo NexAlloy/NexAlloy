@@ -1,6 +1,8 @@
 package io.github.nexalloy.morphe.shared.misc.debugging
 
+import app.morphe.extension.shared.Logger
 import app.morphe.extension.shared.patches.EnableDebuggingPatch
+import app.morphe.extension.shared.settings.SharedSettings
 import app.morphe.extension.shared.settings.preference.ExportLogToClipboardPreference
 import app.morphe.extension.shared.settings.preference.FeatureFlagsManagerPreference
 import io.github.nexalloy.PatchExecutor
@@ -60,6 +62,10 @@ fun enableDebuggingPatch(
             preferences = preferences,
         )
     )
+
+    // NexAlloy: the extension only logs or overrides flags when debugging was enabled
+    // at startup. Keep its startup reminder for an in-progress flag search.
+    if (!Logger.isDebugEnabled() && SharedSettings.FEATURE_FLAGS_BISECT.get().isBlank()) return@patch
 
     // Hook the methods that look up if a feature flag is active.
     ::experimentalBooleanFeatureFlagFingerprint.hookMethod {

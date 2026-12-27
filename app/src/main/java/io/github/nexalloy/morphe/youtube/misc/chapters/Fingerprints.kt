@@ -63,6 +63,16 @@ internal object HeatMapPeakPointFingerprint : Fingerprint (
             ResourceType.DIMEN,
             "ic_marker_decoration_size",
             location = MatchAfterWithin(37)
+        ),
+        // NexAlloy: both branches pass the presence bit to the same marker controller.
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("Z", "Z"), returnType = "V"),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("Z"), returnType = "V",
+            location = MatchAfterImmediately()
+        ),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("Z"), returnType = "V",
+            location = MatchAfterWithin(12)
         )
     )
 )
@@ -87,6 +97,7 @@ val timelineMarkerTitleField = findFieldDirect {
     TimelineMarkerFingerprint().findFieldFromToString("title=")
 }
 
-val heatMapPeakPointIsPresentMethod = findMethodDirect {
-    HeatMapPeakPointFingerprint.instructionMatches.first().instruction.methodRef!!
+val heatMapPeakPointVisibilityMethod = findMethodDirect {
+    HeatMapPeakPointFingerprint.instructionMatches.takeLast(2)
+        .map { it.instruction.methodRef!! }.distinctBy { it.descriptor }.single()
 }

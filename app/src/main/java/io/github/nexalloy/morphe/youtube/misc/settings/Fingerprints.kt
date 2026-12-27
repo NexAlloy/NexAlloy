@@ -59,9 +59,20 @@ internal object BottomUiContainerOnLayoutFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/apps/youtube/app/common/ui/bottomui/BottomUiContainer;",
     name = "onLayout",
     filters = listOf(
-        methodCall(smali = "Landroid/widget/FrameLayout;->onLayout(ZIIII)V")
+        methodCall(smali = "Landroid/widget/FrameLayout;->onLayout(ZIIII)V"),
+        fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT, type = "Landroid/view/View;"),
+        methodCall(smali = "Landroid/view/View;->getTop()I"),
+        fieldAccess(definingClass = "this", opcode = Opcode.IPUT, type = "I")
     )
 )
+
+internal val bottomMessageView = findFieldDirect {
+    BottomUiContainerOnLayoutFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+internal val bottomMessageTop = findFieldDirect {
+    BottomUiContainerOnLayoutFingerprint.instructionMatches[3].instruction.fieldRef!!
+}
 
 /**
  * Sets the bottom margin of the container of the snackbars and the other bottom messages.

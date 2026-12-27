@@ -10,8 +10,11 @@ package io.github.nexalloy.morphe.youtube.misc.litho.rendernext
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
+import app.morphe.extension.shared.Logger
 import app.morphe.extension.youtube.patches.ForceRenderNextPatch
+import app.morphe.extension.youtube.settings.Settings
 import io.github.nexalloy.PatchExecutor
+import io.github.nexalloy.ScopedHook
 import io.github.nexalloy.atLast
 import io.github.nexalloy.createProxy
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
@@ -46,15 +49,20 @@ internal val forceRenderNextPatch = patch(
 
     // The elements of the lists, such as the feed. The filter checks the bytes first so the
     // elements that a Litho filter hides stay in Litho.
-    val check = RenderNextEnablementCheckFingerprint.method
-    ::renderNextEnablementCheckResults.dexMethodList.forEach { converter ->
-        converter.hookMethod(scopedHook(check) {
-            after {
-                if (innerDepth == 0 && !it.hasThrowable()) {
-                    it.result = ForceRenderNextPatch.forceRenderNextElement(it.result as Boolean)
+    // NexAlloy: forceRenderNextElement returns its input when forcing is off at startup.
+    // Keep the presenter fixes below for lists where YouTube chooses RenderNext itself.
+    val force = Settings.FORCE_RENDERNEXT.get()
+    if (force) {
+        val check = RenderNextEnablementCheckFingerprint.method
+        ::renderNextEnablementCheckResults.dexMethodList.forEach { converter ->
+            converter.hookMethod(scopedHook(check) {
+                after {
+                    if (innerDepth == 0 && !it.hasThrowable()) {
+                        it.result = ForceRenderNextPatch.forceRenderNextElement(it.result as Boolean)
+                    }
                 }
-            }
-        })
+            })
+        }
     }
 
     // The elements that the app draws with RenderNext in a view of their own, such as the
@@ -64,18 +72,30 @@ internal val forceRenderNextPatch = patch(
 
     // Enable the features used to draw the elements. Disable native paragraphs even when YouTube
     // chooses RenderNext itself so the patches can still read and replace the laid out text.
-    ::renderNextConfigFlagReaders.dexMethodList.forEach { reader ->
-        RenderNextConfigFingerprint.hookMethod(scopedHook(reader.toMethod()) {
-            after {
-                if (innerDepth != 0 || it.hasThrowable()) return@after
-                val enabled = it.result as Boolean
-                it.result = if (it.args.atLast(2) == TEXT_ENGINE_FLAG) {
-                    ForceRenderNextPatch.disableRenderTextEngineFlag(enabled)
-                } else {
-                    ForceRenderNextPatch.forceRenderConfigFlag(enabled)
+    // NexAlloy: Morphe patches every flag read in RenderNextConfigFingerprint.
+    // With forcing off, forceRenderConfigFlag returns its input. Only TEXT_ENGINE_FLAG
+    // still changes. Keep the per-reader hooks to preserve the order of debug overrides.
+    if (!force && !Logger.isDebugEnabled()) {
+        val config = ScopedHook()
+        RenderNextConfigFingerprint.hookMethod(config)
+        insertLiteralOverride(TEXT_ENGINE_FLAG) { enabled ->
+            if (config.outerParam.get() != null) ForceRenderNextPatch.disableRenderTextEngineFlag(enabled)
+            else enabled
+        }
+    } else {
+        ::renderNextConfigFlagReaders.dexMethodList.forEach { reader ->
+            RenderNextConfigFingerprint.hookMethod(scopedHook(reader.toMethod()) {
+                after {
+                    if (innerDepth != 0 || it.hasThrowable()) return@after
+                    val enabled = it.result as Boolean
+                    it.result = if (it.args.atLast(2) == TEXT_ENGINE_FLAG) {
+                        ForceRenderNextPatch.disableRenderTextEngineFlag(enabled)
+                    } else {
+                        ForceRenderNextPatch.forceRenderConfigFlag(enabled)
+                    }
                 }
-            }
-        })
+            })
+        }
     }
 
     // Some lists, such as the menu of the player, have no presenter for RenderNext elements

@@ -8,7 +8,6 @@
 package io.github.nexalloy.morphe.youtube.misc.litho.rendernext
 
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
@@ -27,6 +26,7 @@ import app.morphe.extension.shared.patches.RenderNextElementsPatch.SinglePaintUn
 import app.morphe.extension.shared.patches.RenderNextElementsPatch.TextPaintUnitInterface
 import app.morphe.extension.shared.patches.components.ContextInterface
 import io.github.nexalloy.PatchExecutor
+import io.github.nexalloy.morphe.shared.layout.theme.hookBackgroundPaint
 import io.github.nexalloy.morphe.shared.misc.litho.hosts.lithoHostsPatch
 import io.github.nexalloy.morphe.shared.misc.proto.ParsedMessageEncodeFingerprint
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
@@ -262,6 +262,7 @@ private fun PatchExecutor.registerNodeViews() {
 }
 
 // Keep the order of the injected calls. Xposed would run separate after-hooks in reverse order.
+private val backgroundHooks = mutableListOf<(Any, Int) -> Int>()
 private val layoutHooks = mutableListOf<(ViewGroup) -> Unit>()
 private val touchHooks = mutableListOf<(ViewGroup, MotionEvent) -> Boolean>()
 private val textHooks = mutableListOf<(ContextInterface, CharSequence) -> CharSequence>()
@@ -312,16 +313,15 @@ internal fun PatchExecutor.hookRenderNextTouch(hook: (ViewGroup, MotionEvent) ->
  * The color is hooked every time it is drawn, so a view is invalidated to choose its colors again.
  */
 internal fun PatchExecutor.hookRenderNextBackgroundColor(hook: (Any, Int) -> Int) {
-    val paint = ::backgroundPaint.field
-    val setColor = Paint::class.java.getMethod("setColor", Int::class.javaPrimitiveType)
-    BackgroundPaintUnitDrawFingerprint.hookMethod(scopedHook(setColor) {
-        before {
-            // The border and drawable can set their own paint colors in the same call.
-            if (innerDepth == 0 && it.thisObject === paint.get(null)) {
-                it.args[0] = hook(outerParam.thisObject, it.args[0] as Int)
-            }
-        }
-    })
+    // NexAlloy: Morphe runs hookRenderNextBackgroundColor before reading the paint
+    // and overrideRenderNextBackgroundColor just before setColor. Both run here in
+    // registration order. Keep the unit-aware hooks (ReturnYouTubeDislike) ahead
+    // of the color-only overrides (SeekbarColor) when adding or moving consumers.
+    backgroundHooks.add(hook)
+    if (backgroundHooks.size > 1) return
+    hookBackgroundPaint(BackgroundPaintUnitDrawFingerprint.method, ::backgroundPaint.field, topLevelOnly = true) { unit, color ->
+        backgroundHooks.fold(color) { current, transform -> transform(unit, current) }
+    }
 }
 
 /**

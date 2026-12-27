@@ -268,18 +268,25 @@ val HideShortsComponents = patch(
 
     // region Double tap on the sound of a Short likes it instead of opening the page of the sound.
 
-    // NexAlloy: the views inherit dispatchTouchEvent. Hook each declaration once and check the receiver.
+    // NexAlloy: defer hooking the inherited ViewGroup.dispatchTouchEvent until the first
+    // Shorts player is constructed. The hook stays installed on return to the feed,
+    // so it must still check the receiver before forwarding touches to ShortsFilter.
     val touches = if (is_21_51_or_greater) ::shortsPlayerTouchEvents else ::shortsPlayerTouchEventsLegacy
     val players = touches.dexMethodList.map { it.toMethod().declaringClass }
+    val api = xposed
     players.groupBy { it.getMethod("dispatchTouchEvent", MotionEvent::class.java) }.forEach { (dispatch, types) ->
-        // The same method handles touches outside Shorts. Avoid allocating an iterator on every event.
         val playerTypes = types.toTypedArray()
-        dispatch.hookMethod {
-            before {
-                if (playerTypes.none { type -> type.isInstance(it.thisObject) }) return@before
-                if (ShortsFilter.onPlayerTouch(it.thisObject as View, it.args[0] as MotionEvent)) {
-                    it.result = true
-                }
+        val install = lazy {
+            api.hook(dispatch).intercept { chain ->
+                val view = chain.thisObject
+                if (playerTypes.any { it.isInstance(view) } &&
+                    ShortsFilter.onPlayerTouch(view as View, chain.getArg(0) as MotionEvent)
+                ) true else chain.proceed()
+            }
+        }
+        types.forEach { type ->
+            type.declaredConstructors.forEach { constructor ->
+                constructor.hookMethod { after { if (!it.hasThrowable()) install.value } }
             }
         }
     }

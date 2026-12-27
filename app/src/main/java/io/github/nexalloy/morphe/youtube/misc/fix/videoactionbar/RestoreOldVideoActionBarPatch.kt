@@ -2,10 +2,14 @@ package io.github.nexalloy.morphe.youtube.misc.fix.videoactionbar
 
 import android.text.Layout
 import android.text.StaticLayout
+import app.morphe.extension.shared.Utils
 import app.morphe.extension.youtube.innertube.NextResponseOuterClass.SecondaryContents
 import app.morphe.extension.youtube.patches.RestoreOldVideoActionBarPatch
 import app.morphe.extension.youtube.patches.RestoreOldVideoActionBarPatch.ConfigInfoInterface
 import app.morphe.extension.youtube.patches.RestoreOldVideoActionBarPatch.RequestInterface
+import app.morphe.extension.youtube.patches.RestoreOldVideoActionBarPatch.VideoActionBarLayout
+import app.morphe.extension.youtube.settings.Settings
+import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.callMethod
 import io.github.nexalloy.morphe.shared.misc.proto.GeneratedRegistryFingerprint
 import io.github.nexalloy.morphe.shared.misc.proto.ProtobufClassParseByteArrayWithRegistryFingerprint
@@ -81,33 +85,13 @@ internal val restoreOldVideoActionBarPatch = patch(
         }
     }
 
-    // The two rows of the Classic Two-Rows layout are two elements, and the server sends one.
-    val sectionsField = ::watchNextSectionsField.field
-    val isModifiable = ::protobufListIsModifiableMethod.method
-    val mutableCopy = ::protobufListMutableCopyMethod.method
-    val makeImmutable = ProtobufListMakeImmutableFingerprint.method
-    val parse = ProtobufClassParseByteArrayWithRegistryFingerprint.method
-    val registry = GeneratedRegistryFingerprint.method.invoke(null)
-    ::watchNextRowsMethod.hookMethod {
-        before {
-            @Suppress("UNCHECKED_CAST")
-            val sections = sectionsField.get(it.args[0]) as MutableList<Any>
-            if (sections.isEmpty()) return@before
-            val first = sections[0]
-            // Serialize only the first section; other patches can change later sections in place.
-            val section = SecondaryContents.parseFrom(first.callMethod("toByteArray") as ByteArray)
-            val bytes = RestoreOldVideoActionBarPatch.getTwoRowsSection(section) ?: return@before
-            val updated = parse.invoke(null, first, bytes, registry)!!
-            if (isModifiable.invoke(sections) as Boolean) {
-                sections[0] = updated
-            } else {
-                @Suppress("UNCHECKED_CAST")
-                val copy = mutableCopy.invoke(null, sections) as MutableList<Any>
-                copy[0] = updated
-                makeImmutable.invoke(copy)
-                sectionsField.set(it.args[0], copy)
-            }
-        }
+    // NexAlloy: mirror RestoreOldVideoActionBarPatch.LAYOUT before installing the
+    // request hooks. These settings take effect on restart.
+    if (Utils.isTablet() || Settings.DISABLE_LAYOUT_UPDATES.get()) return@patch
+    when (Settings.VIDEO_ACTION_BAR_LAYOUT.get()) {
+        VideoActionBarLayout.CLASSIC_TWO_ROWS -> hookTwoRows()
+        VideoActionBarLayout.CLASSIC -> Unit
+        else -> return@patch
     }
 
     if (is_20_39_or_greater) {
@@ -157,5 +141,35 @@ internal val restoreOldVideoActionBarPatch = patch(
 
     // fix: related video overlay is broken due to patch.
     overrideRelatedVideoOverlay(RestoreOldVideoActionBarPatch::fixRelatedVideoOverlay)
+}
 
+private fun PatchExecutor.hookTwoRows() {
+    // The two rows of the Classic Two-Rows layout are two elements, and the server sends one.
+    val sectionsField = ::watchNextSectionsField.field
+    val isModifiable = ::protobufListIsModifiableMethod.method
+    val mutableCopy = ::protobufListMutableCopyMethod.method
+    val makeImmutable = ProtobufListMakeImmutableFingerprint.method
+    val parse = ProtobufClassParseByteArrayWithRegistryFingerprint.method
+    val registry = GeneratedRegistryFingerprint.method.invoke(null)
+    ::watchNextRowsMethod.hookMethod {
+        before {
+            @Suppress("UNCHECKED_CAST")
+            val sections = sectionsField.get(it.args[0]) as MutableList<Any>
+            if (sections.isEmpty()) return@before
+            val first = sections[0]
+            // Serialize only the first section; other patches can change later sections in place.
+            val section = SecondaryContents.parseFrom(first.callMethod("toByteArray") as ByteArray)
+            val bytes = RestoreOldVideoActionBarPatch.getTwoRowsSection(section) ?: return@before
+            val updated = parse.invoke(null, first, bytes, registry)!!
+            if (isModifiable.invoke(sections) as Boolean) {
+                sections[0] = updated
+            } else {
+                @Suppress("UNCHECKED_CAST")
+                val copy = mutableCopy.invoke(null, sections) as MutableList<Any>
+                copy[0] = updated
+                makeImmutable.invoke(copy)
+                sectionsField.set(it.args[0], copy)
+            }
+        }
+    }
 }

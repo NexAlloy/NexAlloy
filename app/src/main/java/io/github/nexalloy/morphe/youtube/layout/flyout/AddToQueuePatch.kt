@@ -56,14 +56,28 @@ val addToQueuePatch = patch(
     // Background Next also needs the notification service navigator and playback wrapper
     // to attach the local queue. Until then the extension defers playback until resume.
     val runnableField = ::feedFlyoutButtonRunnableField.field
-    FeedFlyoutButtonsInitializerFingerprint.hookMethod(scopedHook(::feedFlyoutMenuItemOptionalMethod.method) {
-        before {
-            val menuItem = it.args[0]
-            if (runnableField.declaringClass.isInstance(menuItem)) {
-                runnableField.set(menuItem, AddToQueuePatch.replaceButtonRunnable(runnableField.get(menuItem) as Runnable?))
+    fun replaceRunnable(menuItem: Any?) {
+        if (runnableField.declaringClass.isInstance(menuItem)) {
+            runnableField.set(menuItem, AddToQueuePatch.replaceButtonRunnable(runnableField.get(menuItem) as Runnable?))
+        }
+    }
+
+    // NexAlloy: the initializer returns Optional.of(item) directly. Unwrap its result
+    // here instead of intercepting every Optional.of in the process.
+    val resultType = FeedFlyoutButtonsInitializerFingerprint.method.returnType
+    if (resultType.name == "j\$.util.Optional") {
+        val orElse = resultType.getMethod("orElse", Any::class.java)
+        FeedFlyoutButtonsInitializerFingerprint.hookMethod {
+            after {
+                if (!it.hasThrowable() && it.result != null) replaceRunnable(orElse.invoke(it.result, null))
             }
         }
-    })
+    } else {
+        // Older builds use a different wrapper with no stable accessor.
+        FeedFlyoutButtonsInitializerFingerprint.hookMethod(scopedHook(::feedFlyoutMenuItemOptionalMethod.method) {
+            before { replaceRunnable(it.args[0]) }
+        })
+    }
 
     val messageField = ::contextualMenuItemMessageField.field
     val getSubMessage = ::getSubMessageReference.method

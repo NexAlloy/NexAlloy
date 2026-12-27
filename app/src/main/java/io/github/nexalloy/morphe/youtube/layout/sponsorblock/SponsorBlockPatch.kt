@@ -219,12 +219,12 @@ val SponsorBlock = patch(
     hookVideoId(YouTubeSponsorBlockConfig::setCurrentVideoId)
 
     // Seekbar drawing
-    var rectSetOnce = false
+    val thicknessRect = ::seekbarThicknessRect.field
+    val thumbPaint = ::seekbarThumbPaint.field
     ::seekbarOnDrawFingerprint.hookMethod {
         val sponsorBarRectField = ::SponsorBarRect.field
         before { param ->
             // Set seekbar bounds.
-            rectSetOnce = false
             SponsorBlockViewController.setSeekbar(param.thisObject as View)
             YouTubeSponsorBlockConfig.setSeekbarRectangle(sponsorBarRectField.get(param.thisObject) as Rect)
         }
@@ -235,25 +235,20 @@ val SponsorBlock = patch(
         else
             "Landroid/graphics/RecordingCanvas;->drawCircle(FFFLandroid/graphics/Paint;)V"
     ::seekbarOnDrawFingerprint.hookMethod(
-        scopedHook(
-            // Set the thickness of the segment.
-            DexMethod("Landroid/graphics/Rect;->set(IIII)V").toMethod() to {
-                after { param ->
-                    // Only the first call to Rect.set from onDraw sets the segment thickness.
-                    if (rectSetOnce) return@after
-                    YouTubeSponsorBlockConfig.setSeekbarThickness((param.thisObject as Rect).height())
-                    rectSetOnce = true
+        scopedHook(DexMethod(drawCircle).toMethod()) {
+            before { param ->
+                // The marker loop also draws circles, even when the thumb is a bitmap.
+                if (param.thisObject !== outerParam.args[0] || param.args[3] !== thumbPaint.get(outerParam.thisObject)) {
+                    return@before
                 }
-            },
-            // Find the drawCircle call and draw the segment before it.
-            DexMethod(drawCircle).toMethod() to {
-                before { param ->
-                    YouTubeSponsorBlockConfig.drawSegmentTimeBars(
-                        param.thisObject as Canvas, param.args[1] as Float
-                    )
-                }
-            },
-        )
+                // NexAlloy: read the computed height where it's used, without hooking Rect.set globally.
+                val rect = thicknessRect.get(outerParam.thisObject) as Rect
+                YouTubeSponsorBlockConfig.setSeekbarThickness(rect.height())
+                YouTubeSponsorBlockConfig.drawSegmentTimeBars(
+                    param.thisObject as Canvas, param.args[1] as Float
+                )
+            }
+        }
     )
 
     addPlayerTopButton(PlayerButton.SPONSOR_BLOCK_CREATE_SEGMENT, SponsorBlockButton::initializeTopButton)

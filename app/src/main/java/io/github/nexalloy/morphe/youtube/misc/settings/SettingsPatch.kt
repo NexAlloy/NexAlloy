@@ -2,6 +2,7 @@ package io.github.nexalloy.morphe.youtube.misc.settings
 
 import android.app.Activity
 import android.content.Context
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import app.morphe.extension.shared.ResourceUtils
@@ -45,7 +46,6 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_45_or_greater
 import io.github.nexalloy.morphe.youtube.shared.YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE
 import io.github.nexalloy.patch
-import io.github.nexalloy.scopedHook
 import org.luckypray.dexkit.wrap.DexMethod
 
 val SettingsHook = patch(
@@ -184,17 +184,19 @@ val SettingsHook = patch(
     }
 
     // Show the snackbars right above the navigation bar and the miniplayer.
-    BottomUiContainerOnLayoutFingerprint.hookMethod(scopedHook(
-        FrameLayout::class.java.getDeclaredMethod("onLayout", Boolean::class.javaPrimitiveType,
-            Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
-            Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
-    ) {
+    // NexAlloy: the container caches the message top immediately after super.onLayout.
+    // Keep that cache in sync without intercepting FrameLayout.onLayout app-wide.
+    val messageView = ::bottomMessageView.field
+    val messageTop = ::bottomMessageTop.field
+    BottomUiContainerOnLayoutFingerprint.hookMethod {
         after {
-            if (it.thisObject === outerParam.thisObject) {
-                NativeSnackbarPatch.removeExtraBottomRoom(it.thisObject as FrameLayout)
-            }
+            if (it.hasThrowable()) return@after
+            val container = it.thisObject as FrameLayout
+            NativeSnackbarPatch.removeExtraBottomRoom(container)
+            val message = messageView.get(container) as? View ?: return@after
+            messageTop.setInt(container, message.top)
         }
-    })
+    }
 
     // Do not leave the snackbars at the height of the closed keyboard.
     val bottomUiContainer = ::bottomUiContainerField.field

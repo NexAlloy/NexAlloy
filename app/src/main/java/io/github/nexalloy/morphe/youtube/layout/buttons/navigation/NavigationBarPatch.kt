@@ -19,6 +19,8 @@ import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarIte
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarItemRenderer
 import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch
 import app.morphe.extension.youtube.patches.NavigationBarPatch
+import app.morphe.extension.youtube.patches.NavigationBarPatch.NavigationBarStyle
+import app.morphe.extension.youtube.settings.Settings
 import app.morphe.extension.youtube.settings.preference.NavigationButtonsOrderPreference
 import app.morphe.extension.youtube.settings.preference.YouTubeGlassNavigationBarPreference
 import com.google.protobuf.MessageLite
@@ -290,16 +292,21 @@ val NavigationBar = patch(
                 }
             }
         }
-        val canvases = listOf(
-            Canvas::class.java,
-            Class.forName("android.graphics.RecordingCanvas")
-        )
-        canvases.map { it.getMethod("isHardwareAccelerated") }.distinct().forEach { hardwareAccelerated ->
-            NavigationBarBlurDrawFingerprint.hookMethod(scopedHook(hardwareAccelerated) {
-                after {
-                    it.result = NavigationBarPatch.useNavigationBarBlur(it.result as Boolean)
-                }
-            })
+        // NexAlloy: on Android 14+ the default and translucent styles always
+        // pass the hardware acceleration check through. Style changes restart the app.
+        val style = Settings.NAVIGATION_BAR_STYLE.get()
+        if (Build.VERSION.SDK_INT < 34 || style == NavigationBarStyle.TRANSPARENT || style == NavigationBarStyle.OPAQUE) {
+            val canvases = listOf(
+                Canvas::class.java,
+                Class.forName("android.graphics.RecordingCanvas")
+            )
+            canvases.map { it.getMethod("isHardwareAccelerated") }.distinct().forEach { hardwareAccelerated ->
+                NavigationBarBlurDrawFingerprint.hookMethod(scopedHook(hardwareAccelerated) {
+                    after {
+                        it.result = NavigationBarPatch.useNavigationBarBlur(it.result as Boolean)
+                    }
+                })
+            }
         }
     }
 

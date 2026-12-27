@@ -14,6 +14,7 @@ import io.github.nexalloy.morphe.parametersMatch
 import io.github.nexalloy.morphe.returns
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.strings
+import org.luckypray.dexkit.DexKitBridge
 
 internal val experimentFlagUtilFingerprint = findClassDirect {
     findMethod {
@@ -74,6 +75,29 @@ internal val experimentalIndexedBooleanFeatureFlagFingerprint = findMethodDirect
             parameters("I", "J", "Z")
         }
     }.single()
+}
+
+// NexAlloy: FeatureOverride already intercepts the indexed reader. Exclude only
+// its delegation to the plain reader. Other methods can call both readers.
+// An unresolved ID must fail this lookup so FeatureOverride keeps both hooks.
+@get:TargetApp("youtube")
+@get:RequireAppVersion("21.42.000")
+internal val directBooleanFeatureFlagIds: DexKitBridge.() -> List<Long> = {
+    val plain = experimentalBooleanFeatureFlagFingerprint().descriptor
+    val indexed = experimentalIndexedBooleanFeatureFlagFingerprint().descriptor
+    val callers = findMethod { matcher { addInvoke(plain) } }
+    check(callers.any { it.descriptor == indexed })
+    buildSet {
+        for (caller in callers) {
+            if (caller.descriptor == indexed) continue
+            for (call in caller.instructions) {
+                if (call.methodRef?.descriptor != plain) continue
+                // The final JZ arguments occupy three DEX registers.
+                val id = caller.registerFlow.producerAt(call, call.register(call.registerCount - 3))
+                add(checkNotNull(id?.literal))
+            }
+        }
+    }.toList()
 }
 
 @SuppressLint("NonUniqueDexKitData")

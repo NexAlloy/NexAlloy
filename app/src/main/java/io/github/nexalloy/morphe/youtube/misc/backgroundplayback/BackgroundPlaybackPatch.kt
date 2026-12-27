@@ -3,10 +3,7 @@ package io.github.nexalloy.morphe.youtube.misc.backgroundplayback
 import android.os.Bundle
 import app.morphe.extension.youtube.patches.BackgroundPlaybackPatch
 import io.github.nexalloy.ScopedHook
-import io.github.nexalloy.atLast
 import io.github.nexalloy.hookMethod
-import io.github.nexalloy.morphe.shared.misc.debugging.experimentalBooleanFeatureFlagFingerprint
-import io.github.nexalloy.morphe.shared.misc.debugging.experimentalIndexedBooleanFeatureFlagFingerprint
 import io.github.nexalloy.morphe.shared.misc.fix.bitmap.fixRecycledBitmapPatch
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
@@ -22,7 +19,6 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_21_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_36_or_greater
-import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_46_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_51_or_greater
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
@@ -126,18 +122,14 @@ val BackgroundPlayback = patch(
                 }
             })
         } else if (is_21_30_or_greater) {
-            val accessors = mutableListOf(::experimentalBooleanFeatureFlagFingerprint.method)
-            if (is_21_42_or_greater) accessors += ::experimentalIndexedBooleanFeatureFlagFingerprint.method
-            ::playingWhenBackgroundedMethods.dexMethodList.forEach { method ->
-                accessors.forEach { accessor ->
-                    method.hookMethod(scopedHook(accessor) {
-                        after {
-                            if (it.args.atLast(2) == AUTOMATIC_FOREGROUND_PLAYBACK_RESUME_FLAG && !it.hasThrowable()) {
-                                it.result = override(it.result as Boolean)
-                            }
-                        }
-                    })
-                }
+            // NexAlloy: Morphe overrides this ID only at the matched playback call sites.
+            // The shared reader checks the ID first. Separate caller scopes keep an outer
+            // match active when a different matched method returns.
+            val scopes = ::playingWhenBackgroundedMethods.dexMethodList.map { method ->
+                ScopedHook().also { method.hookMethod(it) }
+            }
+            insertLiteralOverride(AUTOMATIC_FOREGROUND_PLAYBACK_RESUME_FLAG) { original ->
+                if (scopes.any { it.outerParam.get() != null }) override(original) else original
             }
         } else {
             // 21.29 and older read the flag with a single accessor method.

@@ -43,11 +43,10 @@ val chaptersHookPatch = patch {
         }
     })
 
-    HeatMapPeakPointFingerprint.hookMethod(scopedHook(::heatMapPeakPointIsPresentMethod.method) {
-        after {
-            if (it.thisObject === outerParam.args[0]) {
-                ChaptersHookPatch.setHeatMapPeakPoint(it.result as Boolean)
-            }
-        }
-    })
+    // NexAlloy: Morphe captures the result of Optional.isPresent after the marker guard.
+    // We read it from the controller argument to avoid a global Optional hook.
+    // Check that the two branches in HeatMapPeakPointFingerprint remain its only callers.
+    ::heatMapPeakPointVisibilityMethod.hookMethod {
+        before { ChaptersHookPatch.setHeatMapPeakPoint(it.args[0] as Boolean) }
+    }
 }

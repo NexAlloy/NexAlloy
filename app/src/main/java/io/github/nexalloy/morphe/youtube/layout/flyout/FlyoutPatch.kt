@@ -1,6 +1,7 @@
 package io.github.nexalloy.morphe.youtube.layout.flyout
 
 import android.app.Dialog
+import android.view.View
 import android.widget.PopupWindow
 import android.widget.TextView
 import app.morphe.extension.shared.ResourceUtils
@@ -56,15 +57,14 @@ val flyoutPatch = patch(
     }
 
     val innertubeMenuAnchorTag = ResourceUtils.getIdIdentifier("innertube_menu_anchor_tag")
-    FullHistoryFlyoutBufferObjectFingerprint.hookMethod(scopedHook(
-        DexMethod("Landroid/view/View;->getTag(I)Ljava/lang/Object;").toMethod()
-    ) {
-        after {
-            if (it.args[0] == innertubeMenuAnchorTag) {
-                FlyoutUtils.extractFlyoutIdFromObject(wrap(it.result))
-            }
+    // NexAlloy: onClick reads the tag of its view argument before opening the menu.
+    // Read it here so unrelated View.getTag calls never enter Xposed.
+    FullHistoryFlyoutBufferObjectFingerprint.hookMethod {
+        before {
+            val anchor = it.args[0] as View
+            FlyoutUtils.extractFlyoutIdFromObject(wrap(anchor.getTag(innertubeMenuAnchorTag)))
         }
-    })
+    }
 
     FeedBottomSheetFlyoutFingerprint.hookMethod {
         after {

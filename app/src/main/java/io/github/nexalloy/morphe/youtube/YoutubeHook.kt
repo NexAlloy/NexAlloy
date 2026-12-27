@@ -5,11 +5,10 @@ import app.morphe.extension.shared.Utils
 import io.github.libxposed.api.XposedInterface
 import io.github.nexalloy.ExtensionResourceHook
 import io.github.nexalloy.addModuleAssets
-import io.github.nexalloy.atLast
 import io.github.nexalloy.hookExtensionClassLoading
-import io.github.nexalloy.hookMethod
 import io.github.nexalloy.injectHostClassLoaderToSelf
 import io.github.nexalloy.morphe.shared.misc.CheckRecycleBitmapMediaSession
+import io.github.nexalloy.morphe.shared.misc.debugging.directBooleanFeatureFlagIds
 import io.github.nexalloy.morphe.shared.misc.debugging.experimentalBooleanFeatureFlagFingerprint
 import io.github.nexalloy.morphe.shared.misc.debugging.experimentalIndexedBooleanFeatureFlagFingerprint
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
@@ -83,19 +82,23 @@ fun insertLiteralOverride(id: Long, override: (Boolean) -> Boolean) {
 val FeatureOverride = patch {
     dependsOn(VersionCheck)
 
-    val methods = mutableListOf(::experimentalBooleanFeatureFlagFingerprint.method)
-    if (is_21_42_or_greater) {
-        methods += ::experimentalIndexedBooleanFeatureFlagFingerprint.method
+    // NexAlloy: the indexed reader can delegate to the plain reader. On 21.42+
+    // keep both if a direct call uses an overridden ID or any ID is unresolved.
+    // Check new reader signatures here and in directBooleanFeatureFlagIds together.
+    val needsPlainReader = !is_21_42_or_greater || runCatching {
+        ::directBooleanFeatureFlagIds.result.any(overrides::containsKey)
+    }.getOrDefault(true)
+    val methods = buildList {
+        if (needsPlainReader) add(::experimentalBooleanFeatureFlagFingerprint.method)
+        if (is_21_42_or_greater) add(::experimentalIndexedBooleanFeatureFlagFingerprint.method)
     }
     methods.forEach { method ->
-        method.hookMethod {
-            priority = XposedInterface.PRIORITY_DEFAULT - 1
-            after {
-                if (it.hasThrowable()) return@after
-                val id = it.args.atLast(2) as Long
-                val match = overrides[id] ?: return@after
-                it.result = match(it.result as Boolean)
-            }
+        // NexAlloy: read just the flag ID without copying the arguments on every lookup.
+        val flagIndex = method.parameterCount - 2
+        hook(method).setPriority(XposedInterface.PRIORITY_DEFAULT - 1).intercept { chain ->
+            val original = chain.proceed()
+            val override = overrides[chain.getArg(flagIndex) as Long] ?: return@intercept original
+            override(original as Boolean)
         }
     }
 }
@@ -140,5 +143,6 @@ val YouTubePatches = arrayOf(
     channelWhitelistPatch,
     // make sure settingsHook at end to build preferences
     SettingsHook,
+    // NexAlloy: choose readers only after every insertLiteralOverride has registered its ID.
     FeatureOverride
 )

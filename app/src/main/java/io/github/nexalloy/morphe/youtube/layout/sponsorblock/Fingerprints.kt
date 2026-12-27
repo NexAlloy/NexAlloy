@@ -2,8 +2,10 @@ package io.github.nexalloy.morphe.youtube.layout.sponsorblock
 
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
+import io.github.nexalloy.morphe.InstructionLocation.MatchAfterLast
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchBeforeImmediately
+import io.github.nexalloy.morphe.InstructionLocation.MatchBeforeWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
 import io.github.nexalloy.morphe.ResourceType
@@ -66,6 +68,39 @@ val seekbarOnDrawFingerprint = findMethodDirect {
             name = "onDraw"
         }
     }.single()
+}
+
+// The first Rect.set in onDraw uses the rounded thickness as bottom - top.
+// The next rectangle supplies the left and right edges, not the thickness.
+internal val seekbarThicknessRect = findFieldDirect {
+    Fingerprint(
+        classFingerprint = SeekbarFingerprint,
+        name = "onDraw",
+        filters = listOf(
+            methodCall(smali = "Ljava/lang/Math;->round(F)I"),
+            methodCall(smali = "Landroid/graphics/Rect;->set(IIII)V"),
+            fieldAccess(smali = "Landroid/graphics/Rect;->right:I", location = MatchBeforeImmediately()),
+            fieldAccess(smali = "Landroid/graphics/Rect;->left:I", location = MatchBeforeImmediately()),
+            fieldAccess(type = "Landroid/graphics/Rect;", location = MatchBeforeImmediately()),
+            fieldAccess(definingClass = "this", type = "Landroid/graphics/Rect;", location = MatchBeforeImmediately())
+        )
+    ).instructionMatches.last().instruction.fieldRef!!
+}
+
+// NexAlloy: only the last drawCircle uses the seekbar's own thumb paint.
+// Some versions insert a null check between the field read and the call.
+internal val seekbarThumbPaint = findFieldDirect {
+    Fingerprint(
+        classFingerprint = SeekbarFingerprint,
+        name = "onDraw",
+        filters = listOf(
+            methodCall(name = "drawCircle", location = MatchAfterLast()),
+            fieldAccess(
+                definingClass = "this", opcode = Opcode.IGET_OBJECT,
+                type = "Landroid/graphics/Paint;", location = MatchBeforeWithin(1)
+            )
+        )
+    ).instructionMatches.last().instruction.fieldRef!!
 }
 
 internal object AdProgressTextViewVisibilityFingerprint : Fingerprint(

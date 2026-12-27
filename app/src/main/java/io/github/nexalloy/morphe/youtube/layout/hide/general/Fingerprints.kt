@@ -106,6 +106,7 @@ internal object HatsSurveyDisplayFingerprint : Fingerprint(
 )
 
 internal object PanelSubheaderFingerprint : Fingerprint(
+    parameters = listOf("Landroid/view/ViewGroup;", "L"),
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "V",
     filters = listOf(
