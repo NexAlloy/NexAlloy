@@ -10,27 +10,37 @@ concurrency:
 
 jobs:
   build:
-
+    name: Build ${{ matrix.variant }}
+    strategy:
+      matrix:
+        include:
+          - variant: Debug
+            artifact: nexalloy-ci-debug-apk
+            paths: app/build/outputs/apk/debug
+          - variant: Release
+            artifact: nexalloy-ci-release-apk
+            paths: |
+              app/build/outputs/apk/release
+              app/build/outputs/mapping/release/mapping.txt
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
 
     steps:
     - uses: actions/checkout@v6
       with:
         submodules: true
 
-    - name: set up JDK
+    - name: Set up JDK
       uses: actions/setup-java@v5
       with:
         java-version: '17'
         distribution: 'temurin'
-        cache: gradle
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
+    - uses: gradle/actions/setup-gradle@v6
 
     - name: Write key
+      if: matrix.variant == 'Release'
       run: |
         echo KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }} > signing.properties
         echo KEYSTORE_ALIAS=${{ secrets.KEYSTORE_ALIAS }} >> signing.properties
@@ -38,25 +48,28 @@ jobs:
         echo KEYSTORE_FILE=../key.jks >> signing.properties
         echo ${{ secrets.KEYSTORE }} | base64 --decode > key.jks
 
-    - name: Build Debug
-      run: ./gradlew assembleDebug
+    - name: Build ${{ matrix.variant }}
+      run: ./gradlew :app:assemble${{ matrix.variant }}
 
-    - name: Build Release
-      run: ./gradlew assembleRelease
-
-    - name: Upload a Debug Artifact
+    - name: Upload ${{ matrix.variant }} artifact
       uses: actions/upload-artifact@v7
       with:
-        name: nexalloy-ci-debug-apk
-        path: app/build/outputs/apk/debug
+        name: ${{ matrix.artifact }}
+        path: ${{ matrix.paths }}
+        if-no-files-found: error
 
-    - name: Upload a Release Artifact
-      uses: actions/upload-artifact@v7
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/download-artifact@v8
       with:
         name: nexalloy-ci-release-apk
-        path: |
-          app/build/outputs/apk/release
-          app/build/outputs/mapping/release/mapping.txt
+        path: app/build/outputs
 
     - name: Update AutoBuild Release
       run: |

@@ -231,6 +231,7 @@ protobuf {
     }
 }
 
+@CacheableTask
 abstract class GenerateStringsTask @Inject constructor(
 ) : DefaultTask() {
     @get:InputDirectory
