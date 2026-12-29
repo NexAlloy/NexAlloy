@@ -45,7 +45,7 @@ internal fun PatchExecutor.hookLikeDislikeButtons(
 }
 
 /** Hook like/dislike/remove like button clicks to send votes to the API. */
-internal fun PatchExecutor.hookVoteRequests(sendVote: (String, String) -> Unit) {
+internal fun PatchExecutor.hookVoteRequests(sendVote: (String?, String?) -> Unit) {
     val endpointField = ::endpointServiceNameField.field
     val videoIdField = ::voteVideoIdField.field
     val targetField = ::voteTargetField.field
@@ -55,7 +55,8 @@ internal fun PatchExecutor.hookVoteRequests(sendVote: (String, String) -> Unit) 
             if (it.hasThrowable()) return@after
             // NexAlloy: Each request has a fresh parser. Skipping the target assignment leaves it null.
             val target = targetField.get(it.thisObject) ?: return@after
-            sendVote(endpointField.get(it.thisObject) as String, videoIdField.get(target) as String)
+            // Smart downloads falls back to the playing song when the target omits the video ID.
+            sendVote(endpointField.get(it.thisObject) as String?, videoIdField.get(target) as String?)
         }
     }
 }

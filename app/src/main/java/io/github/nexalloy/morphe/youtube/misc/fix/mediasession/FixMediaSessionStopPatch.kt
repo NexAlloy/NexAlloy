@@ -14,10 +14,33 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 
+/**
+ * Fixes https://github.com/MorpheApp/morphe-patches/issues/4762.
+ *
+ * All players share one media session and one background playback. A player that did not start
+ * the session can stop them, for example the player of the comment replies panel when the panel is closed.
+ * The media notification goes away, and the background player service is stopped. When the app goes
+ * to the background, the service is started again from the background, and Android mutes the audio
+ * of a service started from the background (seen on Android 17), while the video keeps playing.
+ *
+ * The player that starts the session is its owner, and a session stop or a background playback stop
+ * from another player is ignored. 21.42+ has an A/B flag that does the same for the session stop only.
+ *
+ * Also fixes https://github.com/MorpheApp/morphe-patches/issues/5761: the background playback is prepared
+ * again while the main activity pauses, before the app goes to the background.
+ * It is not prepared for a video that plays inline in a feed, that has no active media session
+ * (https://github.com/MorpheApp/morphe-patches/issues/6396).
+ *
+ * The app does not start the media session when the watch player takes over the playback of a feed video
+ * that played inline (seen with a Mix): the playback keeps the inline parameters, that disable the session.
+ * The session is started while the main activity pauses, if the watch player is playing a video.
+ */
 internal val fixMediaSessionStopPatch = patch {
     dependsOn(VersionCheck, PlayerTypeHook)
 
     val start = MediaSessionStartFingerprint.method
+    // 21.42+ also keeps the owner in the session. The owner can be a player that played an earlier video,
+    // and then the app ignores the session stop of the current player.
     val owner = if (is_21_42_or_greater) ::sessionOwner.field else null
     val active = ::sessionActive.method
     val current = ::session.field
@@ -81,6 +104,17 @@ internal val fixMediaSessionStopPatch = patch {
         }
     }
 
+    // Android 17 mutes the audio of an app in the background, unless a foreground service of the app
+    // was moved to the foreground while the app was visible. The app moves the background player service
+    // to the foreground after the main activity stops, so the audio of a video that keeps playing
+    // in the background is muted after a few seconds (https://github.com/MorpheApp/morphe-patches/issues/5761).
+    // When the video starts playing, the app prepares the background playback: it binds the service and moves it
+    // to the foreground with the media notification, but only if the video can play in the background
+    // at that moment. When the main activity pauses, the background playback is now prepared again,
+    // and the service is moved to the foreground as when the app goes to the background,
+    // while the activity is still visible.
+    // If the app then goes to the background without continuing the video in the background,
+    // the background playback is stopped.
     val prepare = BackgroundPlaybackPrepareFingerprint.method
     val foreground = BackgroundPlaybackToForegroundFingerprint.method
     val state = ::transitionState.field
@@ -104,14 +138,14 @@ internal val fixMediaSessionStopPatch = patch {
         }
     }
 
+    MainActivityOnPauseFingerprint.hookMethod {
+        before { FixMediaSessionStopPatch.onMainActivityPaused(it.thisObject as Activity) }
+    }
     MainActivityOnResumeFingerprint.hookMethod {
         before { FixMediaSessionStopPatch.onMainActivityResumed() }
     }
     prepare.hookMethod {
         before { if (!FixMediaSessionStopPatch.isBackgroundPlaybackPrepareAllowed()) it.result = null }
-    }
-    MainActivityOnPauseFingerprint.hookMethod {
-        before { FixMediaSessionStopPatch.onMainActivityPaused(it.thisObject as Activity) }
     }
     MainActivityOnStopFingerprint.hookMethod {
         after { if (!it.hasThrowable()) FixMediaSessionStopPatch.onMainActivityStopped() }
