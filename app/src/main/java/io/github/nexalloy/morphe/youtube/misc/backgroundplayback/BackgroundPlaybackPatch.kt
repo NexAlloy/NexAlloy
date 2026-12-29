@@ -41,6 +41,7 @@ val BackgroundPlayback = patch(
 
     PreferenceScreen.PLAYER_BACKGROUND.addPreferences(
         SwitchPreference("morphe_remove_background_playback_restrictions"),
+        SwitchPreference("morphe_media_notification_only_in_background", summary = true),
         ListPreference("morphe_auto_pause_on_screen_lock")
     )
 

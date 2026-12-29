@@ -1,7 +1,6 @@
 package io.github.nexalloy.morphe.youtube.misc.fix.mediasession
 
 import android.app.Activity
-import android.os.Build
 import android.os.Looper
 import app.morphe.extension.youtube.patches.FixMediaSessionStopPatch
 import de.robv.android.xposed.XC_MethodHook.MethodHookParam
@@ -87,9 +86,8 @@ internal val fixMediaSessionStopPatch = patch {
     val state = ::transitionState.field
     val idle = ::transitionIdleState.result
     val isPlaying = ::playing.field
-    if (Build.VERSION.SDK_INT > Build.VERSION_CODES.BAKLAVA) {
-        hookForegroundCheck()
-    }
+    // The background-only notification can prepare playback on pause on every Android version.
+    hookForegroundCheck()
     BackgroundPlaybackConstructorFingerprint.hookMethod {
         after {
             if (it.hasThrowable()) return@after
@@ -106,6 +104,12 @@ internal val fixMediaSessionStopPatch = patch {
         }
     }
 
+    MainActivityOnResumeFingerprint.hookMethod {
+        before { FixMediaSessionStopPatch.onMainActivityResumed() }
+    }
+    prepare.hookMethod {
+        before { if (!FixMediaSessionStopPatch.isBackgroundPlaybackPrepareAllowed()) it.result = null }
+    }
     MainActivityOnPauseFingerprint.hookMethod {
         before { FixMediaSessionStopPatch.onMainActivityPaused(it.thisObject as Activity) }
     }

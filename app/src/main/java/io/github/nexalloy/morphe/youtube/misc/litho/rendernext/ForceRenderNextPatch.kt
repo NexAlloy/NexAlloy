@@ -109,6 +109,27 @@ internal val forceRenderNextPatch = patch(
     // The Shorts player also reads these flags to keep its overlay.
     insertLiteralOverride(RENDER_NEXT_UI_FLAG, ForceRenderNextPatch::forceRenderNextUi)
     insertLiteralOverride(RENDER_NEXT_SHORTS_OVERLAY_FLAG, ForceRenderNextPatch::forceRenderNextUi)
+
+    // A touch can remove a touch listener of a list, but the lists read the number of listeners only
+    // once before the loop that calls them, and the app crashes.
+    // Xposed cannot update the loop bound. Finish a shortened loop with its normal result:
+    // false when searching for an interceptor, true when cancelling the other listeners.
+    ::recyclerViewItemTouchListeners.dexMethodList.forEach { method ->
+        val intercepted = method.name == "onInterceptTouchEvent"
+        method.hookMethod {
+            after { param ->
+                val error = param.throwable as? IndexOutOfBoundsException ?: return@after
+                // Leave exceptions thrown inside a listener untouched.
+                val frames = error.stackTrace
+                val get = frames.indexOfFirst { it.className == "java.util.ArrayList" && it.methodName == "get" }
+                if (get < 0) return@after
+                val caller = frames.getOrNull(get + 1) ?: return@after
+                if (caller.className == method.declaredClassName && caller.methodName == method.name) {
+                    param.result = intercepted
+                }
+            }
+        }
+    }
 }
 
 private fun PatchExecutor.hookElementsServices() {

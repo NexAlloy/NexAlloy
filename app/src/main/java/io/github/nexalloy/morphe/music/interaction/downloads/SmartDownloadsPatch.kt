@@ -9,24 +9,27 @@ package io.github.nexalloy.morphe.music.interaction.downloads
 
 import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsMenuItem
 import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsPatch
-import app.morphe.extension.music.shared.CommandResolvers
-import app.morphe.extension.music.shared.CommandResolvers.CommandResolver
+import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsToolbarButton
 import app.morphe.extension.music.settings.preference.SmartDownloadsCleanupPreference
 import app.morphe.extension.music.settings.preference.SmartDownloadsStatusPreference
+import app.morphe.extension.music.shared.CommandResolvers
+import app.morphe.extension.music.shared.CommandResolvers.CommandResolver
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.music.misc.toolbar.addToolbarButton
 import io.github.nexalloy.morphe.music.video.information.musicVideoInformationPatch
 import io.github.nexalloy.morphe.music.video.information.musicVideoTimeHook
+import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.hookVoteRequests
 import io.github.nexalloy.morphe.shared.misc.downloads.ResolveCommandFingerprint
 import io.github.nexalloy.morphe.shared.misc.mediasession.addSetMetadataWithSessionHook
 import io.github.nexalloy.morphe.shared.misc.mediasession.mediaSessionHookPatch
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
 import io.github.nexalloy.patch
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
@@ -53,6 +56,8 @@ internal val smartDownloadsPatch = patch(
                 SwitchPreference("morphe_music_smart_downloads_wifi_only", summary = true),
                 SwitchPreference("morphe_music_smart_downloads_like_boost", summary = true),
                 SwitchPreference("morphe_music_smart_downloads_battery_guard", summary = true),
+                SwitchPreference("morphe_music_smart_downloads_recommendations", summary = true),
+                SwitchPreference("morphe_music_smart_downloads_toolbar_button", summary = true),
                 PreferenceCategory(
                     key = "morphe_music_smart_downloads_storage_category",
                     sorting = Sorting.UNSORTED,
@@ -73,6 +78,8 @@ internal val smartDownloadsPatch = patch(
             )
         )
     )
+
+    setExtensionIsPatchIncluded(SmartDownloadsPatch::class.java)
 
     // Counts the plays of the songs.
     musicVideoTimeHook(SmartDownloadsPatch::onVideoTimeUpdate)
@@ -124,4 +131,7 @@ internal val smartDownloadsPatch = patch(
         SmartDownloadsMenuItem::getSmartDownloadsMenuItems,
         SmartDownloadsMenuItem::onMenuItemClick
     )
+
+    // Top app bar launcher icon (positioned to the left of the notification icon).
+    addToolbarButton(SmartDownloadsToolbarButton::showToolbarButton)
 }

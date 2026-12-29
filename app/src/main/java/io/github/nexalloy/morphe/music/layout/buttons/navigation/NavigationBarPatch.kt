@@ -30,8 +30,7 @@ import io.github.nexalloy.morphe.music.misc.playservice.is_9_38_or_greater
 import io.github.nexalloy.morphe.music.misc.playservice.is_9_50_or_greater
 import io.github.nexalloy.morphe.music.misc.playservice.versionCheckPatch
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
-import io.github.nexalloy.morphe.music.misc.toolbar.MusicActivityOnCreateOptionsMenuFingerprint
-import io.github.nexalloy.morphe.music.misc.toolbar.ToolbarServerButtonsFingerprint
+import io.github.nexalloy.morphe.music.misc.toolbar.addToolbarButton
 import io.github.nexalloy.morphe.resourceMappings
 import io.github.nexalloy.morphe.shared.misc.proto.parseWithRegistry
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
@@ -349,15 +348,7 @@ val navigationBarPatch = patch(
     )
 
     // Settings button in the top bar.
-    // NexAlloy: the extension adds the item at runtime after the app sets its icons,
-    // and again when a page replaces the menu with buttons from the server.
-    listOf(MusicActivityOnCreateOptionsMenuFingerprint, ToolbarServerButtonsFingerprint).forEach { menuBuilder ->
-        menuBuilder.hookMethod {
-            after {
-                if (!it.hasThrowable()) NavigationBarPatch.showToolbarSettingsButton(it.args[0] as Menu)
-            }
-        }
-    }
+    addToolbarButton(NavigationBarPatch::showToolbarSettingsButton)
 
     // Region for hide history button in the top bar.
     val historyId = ResourceUtils.getIdIdentifier("history_menu_item")

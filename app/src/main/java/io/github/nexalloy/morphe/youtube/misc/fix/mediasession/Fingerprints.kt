@@ -185,6 +185,13 @@ internal object BackgroundPlaybackConstructorFingerprint : Fingerprint(
     )
 )
 
+internal object MainActivityOnResumeFingerprint : Fingerprint(
+    definingClass = YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE,
+    name = "onResume",
+    returnType = "V",
+    parameters = listOf()
+)
+
 internal object MainActivityOnPauseFingerprint : Fingerprint(
     definingClass = YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE,
     name = "onPause",

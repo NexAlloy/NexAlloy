@@ -35,6 +35,7 @@ import io.github.nexalloy.morphe.youtube.misc.fix.guidecache.fixGuideCachePatch
 import io.github.nexalloy.morphe.youtube.misc.fix.likebutton.fixLikeButtonPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.location.fixLocationSettingPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.mediasession.fixMediaSessionStopPatch
+import io.github.nexalloy.morphe.youtube.misc.fix.offlinestartup.fixOfflineStartupPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.pipchatbar.fixPipChatBarPatch
 import io.github.nexalloy.morphe.youtube.misc.fix.playbackspeed.fixPlaybackSpeedWhilePlayingPatch
@@ -67,6 +68,7 @@ val SettingsHook = patch(
         fixPipChatBarPatch,
         fixPagePaddingPatch,
         fixMediaSessionStopPatch,
+        fixOfflineStartupPatch,
         fixDarkThemeSwitchPatch,
         initializationPatch()
     )
