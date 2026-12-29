@@ -8,7 +8,6 @@
 package io.github.nexalloy.morphe.shared.misc.request
 
 import io.github.nexalloy.AllowAbstract
-import io.github.nexalloy.TargetApp
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
@@ -19,7 +18,6 @@ import io.github.nexalloy.morphe.methodCall
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.InstructionData
 
-@TargetApp("youtube")
 internal object BuildRequestFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "Lorg/chromium/net/UrlRequest", // UrlRequest; or UrlRequest$Builder;
@@ -54,13 +52,11 @@ private fun Match.requestUrlGetter(): InstructionData {
     return method.registerFlow.producerAt(builder, builder.register(1))!!
 }
 
-@get:TargetApp("youtube")
 @get:AllowAbstract
 val requestUrlMethod = findMethodDirect {
     BuildRequestFingerprint.match().requestUrlGetter().methodRef!!
 }
 
-@get:TargetApp("youtube")
 internal val requestParameters: DexKitBridge.() -> List<Int> = {
     val match = BuildRequestFingerprint.match()
     val url = match.requestUrlGetter()

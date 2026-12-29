@@ -10,10 +10,14 @@ package io.github.nexalloy.morphe.music.interaction.downloads
 import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsMenuItem
 import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsPatch
 import app.morphe.extension.music.patches.smartdownloads.SmartDownloadsToolbarButton
+import app.morphe.extension.music.patches.smartdownloads.sync.SmartSyncManager
 import app.morphe.extension.music.settings.preference.SmartDownloadsCleanupPreference
+import app.morphe.extension.music.settings.preference.SmartDownloadsRestoreNowPreference
 import app.morphe.extension.music.settings.preference.SmartDownloadsStatusPreference
+import app.morphe.extension.music.settings.preference.SmartDownloadsSyncNowPreference
 import app.morphe.extension.music.shared.CommandResolvers
 import app.morphe.extension.music.shared.CommandResolvers.CommandResolver
+import io.github.nexalloy.morphe.music.layout.playlisttags.libraryItemsHookPatch
 import io.github.nexalloy.morphe.music.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.music.misc.toolbar.addToolbarButton
 import io.github.nexalloy.morphe.music.video.information.musicVideoInformationPatch
@@ -23,6 +27,8 @@ import io.github.nexalloy.morphe.shared.layout.returnyoutubedislike.hookVoteRequ
 import io.github.nexalloy.morphe.shared.misc.downloads.ResolveCommandFingerprint
 import io.github.nexalloy.morphe.shared.misc.mediasession.addSetMetadataWithSessionHook
 import io.github.nexalloy.morphe.shared.misc.mediasession.mediaSessionHookPatch
+import io.github.nexalloy.morphe.shared.misc.request.buildRequestPatch
+import io.github.nexalloy.morphe.shared.misc.request.hookBuildRequest
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
@@ -39,7 +45,7 @@ internal val smartDownloadsPatch = patch(
     description = "Adds an option to automatically download the songs that are played often, " +
             "and to remove them when they are no longer played.",
 ) {
-    dependsOn(downloadsPatch, musicVideoInformationPatch, mediaSessionHookPatch)
+    dependsOn(downloadsPatch, musicVideoInformationPatch, mediaSessionHookPatch, buildRequestPatch, libraryItemsHookPatch)
 
     PreferenceScreen.PLAYER.addPreferences(
         PreferenceScreenPreference(
@@ -71,6 +77,24 @@ internal val smartDownloadsPatch = patch(
                         NonInteractivePreference(
                             key = "morphe_music_smart_downloads_cleanup",
                             tag = SmartDownloadsCleanupPreference::class.java,
+                            selectable = true
+                        )
+                    )
+                ),
+                PreferenceCategory(
+                    key = "morphe_music_smart_downloads_sync_category",
+                    sorting = Sorting.UNSORTED,
+                    preferences = setOf(
+                        SwitchPreference("morphe_music_smart_downloads_cloud_sync", summary = true),
+                        ListPreference("morphe_music_smart_downloads_sync_schedule"),
+                        NonInteractivePreference(
+                            key = "morphe_music_smart_downloads_sync_now",
+                            tag = SmartDownloadsSyncNowPreference::class.java,
+                            selectable = true
+                        ),
+                        NonInteractivePreference(
+                            key = "morphe_music_smart_downloads_restore_now",
+                            tag = SmartDownloadsRestoreNowPreference::class.java,
                             selectable = true
                         )
                     )
@@ -124,6 +148,12 @@ internal val smartDownloadsPatch = patch(
                 removeTrack.invoke(controller, videoId, playlistId)
             }
         }
+    }
+
+    // The account the cloud backup is made for.
+    hookBuildRequest { url, headers ->
+        if (url != null && headers != null) SmartSyncManager.setRequestHeaders(url, headers)
+        headers
     }
 
     // Pin item of the song menus.

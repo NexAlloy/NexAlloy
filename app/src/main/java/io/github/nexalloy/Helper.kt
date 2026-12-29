@@ -29,6 +29,8 @@ fun <T> Array<T>.atLast(index: Int) = this[this.size - index]
 
 private val proxyRef = WeakHashMap<Any, Any>()
 
+internal fun Any.boundProxy(): Any? = synchronized(proxyRef) { proxyRef[this] }
+
 /*
  * Bind a proxy to the implement's lifecycle via WeakHashMap.
  *

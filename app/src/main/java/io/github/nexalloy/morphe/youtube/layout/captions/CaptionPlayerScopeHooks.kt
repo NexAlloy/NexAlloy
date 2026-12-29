@@ -81,12 +81,25 @@ internal class CaptionPlayer(
         if (session != null && (epoch == null || !VideoInformation.isForegroundCaptionPlayer(controller))) return
         val visibility = if (enabled) ManualVisibility.ON else ManualVisibility.OFF
         val video = VideoInformation.getVideoId().takeIf { isVideoId(it) }
+        if (!shorts) AutoCaptionsPatch.saveChannelVisibility(video, enabled)
         synchronized(choices) { choices[session ?: manager] = Choice(manager, this, visibility, video) }
     }
 
+    fun channelVisibility(): ManualVisibility {
+        if (shorts || (session != null && !VideoInformation.isForegroundCaptionPlayer(controller))) {
+            return ManualVisibility.UNSET
+        }
+        return AutoCaptionsPatch.currentChannelVisibility(VideoInformation.getVideoId())
+    }
+
+    fun hasManualChoice(manager: Any): Boolean {
+        val choice = synchronized(choices) { choices[session ?: manager] }
+        return choice?.matches(manager, this) == true
+    }
+
     fun visibility(manager: Any): ManualVisibility {
-        val choice = synchronized(choices) { choices[session ?: manager] } ?: return ManualVisibility.UNSET
-        return if (choice.matches(manager, this)) choice.visibility else ManualVisibility.UNSET
+        val choice = synchronized(choices) { choices[session ?: manager] }
+        return if (choice != null && choice.matches(manager, this)) choice.visibility else channelVisibility()
     }
 
     // Bind a resumed choice to the new epoch once native tracks arrive. A clear can

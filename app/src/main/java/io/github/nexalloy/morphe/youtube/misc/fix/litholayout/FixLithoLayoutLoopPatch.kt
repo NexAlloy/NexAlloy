@@ -7,6 +7,8 @@
 
 package io.github.nexalloy.morphe.youtube.misc.fix.litholayout
 
+import android.view.MotionEvent
+import android.view.View
 import app.morphe.extension.youtube.patches.FixLithoLayoutLoopPatch
 import io.github.nexalloy.ScopedHook
 import io.github.nexalloy.morphe.shared.misc.litho.context.ConversionContext
@@ -17,6 +19,7 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_51_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_15_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_28_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_34_or_greater
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 import java.util.concurrent.ConcurrentHashMap
@@ -110,6 +113,26 @@ internal val fixLithoLayoutLoopPatch = patch(
         after {
             val previous = it.getObjectExtra("previousHeightLookup") as? HeightLookup
             if (previous == null) heightLookup.remove() else heightLookup.set(previous)
+        }
+    }
+
+    // The light over a pressed button is turned off when the finger is lifted, which the app detects with
+    // the window of the activity. A dialog, such as the playback speed menu, has its own window, so there
+    // the light is never turned off and the button stays white.
+    if (is_21_34_or_greater && android.os.Build.VERSION.SDK_INT >= 33) {
+        val turnOff = PressLightTurnOffFingerprint.method
+        val captured = ::pressListenerLight.field
+        // The generated listener is shared. Only handle the instance capturing this light.
+        PressLightTouchFingerprint.hookMethod {
+            after {
+                if (it.hasThrowable()) return@after
+                val event = it.args[1] as MotionEvent
+                if (event.actionMasked != MotionEvent.ACTION_DOWN && event.actionMasked != MotionEvent.ACTION_POINTER_DOWN) return@after
+                val light = captured.get(it.thisObject)
+                if (!turnOff.declaringClass.isInstance(light)) return@after
+                val view = it.args[0] as View
+                if (FixLithoLayoutLoopPatch.shouldTurnOffPressLight(view, event)) turnOff.invoke(light, view)
+            }
         }
     }
 }

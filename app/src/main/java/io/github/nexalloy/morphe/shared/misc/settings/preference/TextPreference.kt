@@ -31,6 +31,8 @@ class TextPreference(
                     InputType.TEXT_PASSWORD ->
                         AndroidInputType.TYPE_CLASS_TEXT or AndroidInputType.TYPE_TEXT_VARIATION_PASSWORD
                     InputType.NUMBER -> AndroidInputType.TYPE_CLASS_NUMBER
+                    InputType.NUMBER_SIGNED ->
+                        AndroidInputType.TYPE_CLASS_NUMBER or AndroidInputType.TYPE_NUMBER_FLAG_SIGNED
                     InputType.NUMBER_DECIMAL ->
                         AndroidInputType.TYPE_CLASS_NUMBER or AndroidInputType.TYPE_NUMBER_FLAG_DECIMAL
                 }

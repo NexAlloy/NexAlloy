@@ -1,10 +1,13 @@
 package io.github.nexalloy.morphe.youtube.layout.captions
 
 import app.morphe.extension.youtube.patches.captions.AutoCaptionsPatch
+import app.morphe.extension.youtube.settings.preference.captions.CaptionChannelMemoryResetPreference
 import app.morphe.extension.youtube.settings.preference.captions.CaptionVisibilityPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
+import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeHook
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
@@ -36,6 +39,12 @@ val AutoCaptions = patch(
             sorting = Sorting.UNSORTED,
             preferences = setOf(
                 ListPreference("morphe_auto_captions_style", tag = CaptionVisibilityPreference::class.java),
+                SwitchPreference("morphe_caption_channel_memory", summary = true),
+                NonInteractivePreference(
+                    key = "morphe_caption_channel_memory_reset",
+                    tag = CaptionChannelMemoryResetPreference::class.java,
+                    selectable = true
+                ),
                 // Known languages use the audio accepted for playback, which is hooked in 21.30+.
                 // if (is_21_30_or_greater) {
                 //     NonInteractivePreference(
@@ -67,7 +76,7 @@ val AutoCaptions = patch(
                 val original = forced.getBoolean(owner)
                 // Forced tracks belong to the current player, independently of the event nonce.
                 val player = playerScope(it.thisObject, null) ?: return@before
-                val shown = AutoCaptionsPatch.showForcedCaptions(player.shorts, original)
+                val shown = AutoCaptionsPatch.showForcedCaptions(player.shorts, original, player.channelVisibility())
                 if (shown != original) {
                     it.setObjectExtra("forcedCaptionOwner", owner)
                     it.setObjectExtra("forcedCaptionValue", original)

@@ -18,6 +18,7 @@ import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarIco
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarItemBytes
 import app.morphe.extension.shared.innertube.GuideResponseOuterClass.PivotBarItemRenderer
 import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch
+import app.morphe.extension.youtube.patches.CommandRouterPatch
 import app.morphe.extension.youtube.patches.NavigationBarPatch
 import app.morphe.extension.youtube.patches.NavigationBarPatch.NavigationBarStyle
 import app.morphe.extension.youtube.settings.Settings
@@ -28,6 +29,7 @@ import de.robv.android.xposed.XposedBridge
 import io.github.libxposed.api.XposedInterface
 import io.github.nexalloy.HookDsl
 import io.github.nexalloy.IScopedHookCallback
+import io.github.nexalloy.boundProxy
 import io.github.nexalloy.callMethod
 import io.github.nexalloy.callStaticMethod
 import io.github.nexalloy.createProxy
@@ -46,6 +48,8 @@ import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.layout.hide.general.ToolbarMenuItemSetShowAsActionFingerprint
 import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCreatedFingerprint
 import io.github.nexalloy.morphe.youtube.misc.auth.authHookPatch
+import io.github.nexalloy.morphe.youtube.misc.commandrouter.CommandRouterExecuteCommandFingerprint
+import io.github.nexalloy.morphe.youtube.misc.commandrouter.commandRouterHookPatch
 import io.github.nexalloy.morphe.youtube.misc.contexthook.Endpoint
 import io.github.nexalloy.morphe.youtube.misc.contexthook.addOSNameHook
 import io.github.nexalloy.morphe.youtube.misc.contexthook.clientContextHookPatch
@@ -132,6 +136,7 @@ val NavigationBar = patch(
         toolBarHookPatch,
         elementProtoParserHookPatch,
         authHookPatch,
+        commandRouterHookPatch,
     )
 
     val buttonPreferences = setOf(
@@ -634,6 +639,21 @@ val NavigationBar = patch(
             @Suppress("UNCHECKED_CAST")
             val countIds = it.args[countIdsIndex] as List<String>
             it.args[countIdsIndex] = NavigationBarPatch.getToolbarButtonCountIds(updated, countIds)
+        }
+    }
+
+    // The create buttons of the Android Automotive layout, which is used to swap the buttons.
+    if (Settings.SWAP_CREATE_WITH_NOTIFICATIONS_BUTTON.get()) {
+        CommandRouterExecuteCommandFingerprint.hookMethod {
+            before {
+                val router = it.thisObject.boundProxy() as? CommandRouterPatch.CommandRouter ?: return@before
+                val command = it.args[0] ?: return@before
+                @Suppress("UNCHECKED_CAST")
+                val context = it.args[1] as Map<String, Any>?
+                if (NavigationBarPatch.onCommand(router, command.callMethod("toByteArray") as ByteArray, context)) {
+                    it.result = null
+                }
+            }
         }
     }
 

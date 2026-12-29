@@ -7,12 +7,19 @@
 
 package io.github.nexalloy.morphe.youtube.layout.captions
 
+import app.morphe.extension.shared.Logger
+import app.morphe.extension.shared.Utils
+import app.morphe.extension.youtube.patches.VideoInformation
 import app.morphe.extension.youtube.patches.captions.AutoCaptionsPatch
+import app.morphe.extension.youtube.patches.captions.CaptionVisibility.ManualVisibility
+import app.morphe.extension.youtube.settings.Settings
 import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_02_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_30_or_greater
 import io.github.nexalloy.scopedHook
+import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicReference
 
 /** Resolve both viewer entry points before injecting either. A partial pair can forget explicit CC OFF. */
 internal fun PatchExecutor.installViewerCaptionCommands(
@@ -52,6 +59,41 @@ internal fun PatchExecutor.installViewerCaptionCommands(
         }
     }
 
+    // YouTube can select captions before publishing the channel. Retain only the last
+    // automatic event and verify its catalog and playback nonce before dispatching it again.
+    class Pending(manager: Any, tracks: Any, val event: Any, val applied: ManualVisibility) {
+        val owner = WeakReference(manager)
+        val catalog = WeakReference(tracks)
+    }
+    val pending = AtomicReference<Pending>()
+    val dispatch = SubtitleManagerFingerprint.method
+    fun reapply() {
+        val saved = pending.get() ?: return
+        if (!Settings.CAPTION_CHANNEL_MEMORY.get()) return
+        val manager = saved.owner.get() ?: return
+        val tracks = saved.catalog.get() ?: return
+        if (tracks !== catalog.get(manager)) return
+        val player = playerScope(manager, saved.event) ?: return
+        if (player.shorts || player.hasManualChoice(manager)) return
+        val current = player.channelVisibility()
+        if (current == saved.applied || VideoInformation.getRegularChannelId().isEmpty()) return
+        if (pending.compareAndSet(saved, null)) dispatch.invoke(manager, saved.event)
+    }
+    fun onPublication() {
+        if (pending.get() == null) return
+        Utils.runOnMainThread {
+            try {
+                reapply()
+            } catch (ex: Exception) {
+                Logger.printException({ "reapplyPendingChannelVisibility failure" }, ex)
+            }
+        }
+    }
+    val observers by lazy {
+        VideoInformation.onChannelIdChange.addObserver { onPublication() }
+        VideoInformation.onVideoIdChange.addObserver { onPublication() }
+    }
+
     fun viewerChoice() = scopedHook(select) {
         before {
             if (innerDepth != 0) return@before
@@ -66,6 +108,7 @@ internal fun PatchExecutor.installViewerCaptionCommands(
                     !AutoCaptionsPatch.isCurrentCaptionTrack(url.get(current) as String?)
                 ) return@before
             }
+            pending.get()?.takeIf { it.owner.get() === manager }?.let { pending.compareAndSet(it, null) }
             player.remember(manager, enabled)
         }
     }
@@ -104,6 +147,15 @@ internal fun PatchExecutor.installViewerCaptionCommands(
             val manager = it.thisObject
             val player = playerScope(manager, event) ?: return@before
             player.observeSelection(manager)
+            if (is_21_30_or_greater && !player.shorts && Settings.CAPTION_CHANNEL_MEMORY.get() &&
+                (selectionReason == 2 || (selectionReason == 0 && choice(track.get(event)) == true))
+            ) {
+                val tracks = catalog.get(manager)
+                if (tracks != null) {
+                    observers
+                    pending.set(Pending(manager, tracks, event, player.channelVisibility()))
+                }
+            }
             if (selectionReason != 2) return@before // Tracks loaded, never a clear or a manual selection.
             if (choice(track.get(event)) == true) return@before
             if (!AutoCaptionsPatch.enableCaptionsOnLoad(false, player.shorts, player.visibility(manager))) return@before

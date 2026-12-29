@@ -27,6 +27,7 @@ import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPat
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_39_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_25_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_49_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.shared.overrideRelatedVideoOverlay
@@ -141,6 +142,13 @@ internal val restoreOldVideoActionBarPatch = patch(
 
     // fix: related video overlay is broken due to patch.
     overrideRelatedVideoOverlay(RestoreOldVideoActionBarPatch::fixRelatedVideoOverlay)
+
+    // fix: The comment of the fullscreen quick actions is only in the response for the current config.
+    // Without it, a loading spinner is shown in its place until the video is closed.
+    if (is_21_49_or_greater) {
+        insertLiteralOverride(45901975L, RestoreOldVideoActionBarPatch::useFullscreenPivot)
+        insertLiteralOverride(45901976L, RestoreOldVideoActionBarPatch::useFullscreenPivot)
+    }
 }
 
 private fun PatchExecutor.hookTwoRows() {
