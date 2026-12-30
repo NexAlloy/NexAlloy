@@ -9,6 +9,7 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
+import io.github.nexalloy.morphe.newInstance
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findFieldListDirect
@@ -460,29 +461,12 @@ internal val captionCatalog = findFieldDirect {
     }
 }
 
-@get:RequireAppVersion(maxVersion = "21.30.000")
 internal val selectedCaptionTrack = findFieldDirect {
     Fingerprint(filters = listOf(
         fieldAccess(reference = { captionEventTrack() }),
         fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = { captionTrackType },
             location = MatchAfterWithin(3))
     )).matchOrNull(SubtitleManagerFingerprint())!!.instructionMatches.last().instruction.fieldRef!!
-}
-
-@get:RequireAppVersion(maxVersion = "21.30.000")
-internal val captionTrackUrl = findFieldDirect {
-    Fingerprint(
-        classFingerprint = CaptionTracksManagerDirectTracksFingerprint,
-        accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-        returnType = "Ljava/util/List;",
-        parameters = emptyList(),
-        filters = listOf(
-            fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Ljava/lang/String;"),
-            methodCall(smali = "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
-                location = MatchAfterImmediately()),
-            string("&tlang=", location = MatchAfterImmediately())
-        )
-    ).match().instructionMatches.first().instruction.fieldRef!!
 }
 
 private fun DexKitBridge.captionLanguageAccess(legacy: Boolean) = Fingerprint(
@@ -523,7 +507,7 @@ internal val captionLanguage = findFieldDirect { captionLanguageAccess(false).fi
 @get:RequireAppVersion("21.02.000")
 internal val captionVss = findFieldDirect { captionVssAccess(false).fieldRef!! }
 
-private object DefaultCaptionTrackFingerprint : Fingerprint(
+internal object DefaultCaptionTrackFingerprint : Fingerprint(
     classFingerprint = SubtitleManagerFingerprintClassFingerprint,
     returnType = { captionTrackType },
     parameters = emptyList(),
@@ -584,3 +568,245 @@ internal object SeekbarOnTouchEventFingerprint : Fingerprint(
     returnType = "Z",
     parameters = listOf("Landroid/view/MotionEvent;"),
 )
+
+internal object PreferredCaptionsTrackFingerprint : Fingerprint(
+    classFingerprint = DefaultCaptionTrackFingerprint,
+    // 21.23+ also has a method without parameters that returns the default track.
+    // 21.49+ adds a parameter.
+    returnType = "V",
+    filters = listOf(
+        methodCall(reference = { DefaultCaptionTrackFingerprint() }),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately())
+    )
+)
+
+internal object SetSubtitleTrackFingerprint : Fingerprint(
+    classFingerprint = SubtitleManagerFingerprintClassFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    filters = listOf(
+        // 21.40+ removed the "setSubtitleTrack name:%s languageCode:%s ..." log string,
+        // but the Throwable used for the log statement remains.
+        newInstance("Ljava/lang/Throwable;")
+    )
+)
+
+internal object CaptionTracksManagerAutoTranslateTracksFingerprint : Fingerprint(
+    classFingerprint = CaptionTracksManagerDirectTracksFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Ljava/util/List;",
+    parameters = listOf(),
+    filters = listOf(
+        // Url of the source caption track.
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            type = "Ljava/lang/String;"
+        ),
+        methodCall(
+            smali = "Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+            location = MatchAfterImmediately()
+        ),
+        string("&tlang=", location = MatchAfterImmediately())
+    )
+)
+
+internal val captionTrackUrl = findFieldDirect {
+    CaptionTracksManagerAutoTranslateTracksFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+internal object CaptionTrackBuilderBuildFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "L",
+    parameters = listOf(),
+    filters = listOf(
+        // Display name.
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            definingClass = "this",
+            type = "Ljava/lang/CharSequence;"
+        ),
+        string(" languageCode"),
+        string(" vssId"),
+        string(" url")
+    )
+)
+
+internal val captionBuilderLabel = findFieldDirect {
+    CaptionTrackBuilderBuildFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+internal object CaptionTrackBuilderCopyConstructorFingerprint : Fingerprint(
+    classFingerprint = CaptionTrackBuilderBuildFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
+    parameters = listOf("L"),
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = "this",
+            type = "Ljava/lang/CharSequence;"
+        )
+    )
+)
+
+internal class CaptionTrackBuilderSetterFingerprint(nullValueMessage: String) : Fingerprint(
+    classFingerprint = CaptionTrackBuilderBuildFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;"),
+    filters = listOf(
+        string(nullValueMessage)
+    )
+)
+
+internal val captionSetLanguage = CaptionTrackBuilderSetterFingerprint("Null languageCode")
+internal val captionSetUrl = CaptionTrackBuilderSetterFingerprint("Null url")
+internal val captionSetVss = CaptionTrackBuilderSetterFingerprint("Null vssId")
+
+internal object CaptionTracksManagerTranslationSourceFingerprint : Fingerprint(
+    classFingerprint = CaptionTracksManagerDirectTracksFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Ljava/util/List;",
+    parameters = listOf(),
+    filters = listOf(
+        // Caption metadata.
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this"),
+        // Current audio track.
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this"),
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        // Source of the translation language.
+        methodCall(opcode = Opcode.INVOKE_DIRECT, definingClass = "this", parameters = listOf("L")),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        // Indices of the general translation sources.
+        fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(4)),
+        methodCall(smali = "Ljava/util/List;->iterator()Ljava/util/Iterator;", location = MatchAfterImmediately()),
+        methodCall(smali = "Ljava/lang/Integer;->intValue()I", location = MatchAfterWithin(7)),
+        // Caption track indices of the current audio track.
+        fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(1)),
+        methodCall(smali = "Ljava/util/List;->contains(Ljava/lang/Object;)Z", location = MatchAfterImmediately()),
+        // Caption tracks.
+        fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(2)),
+        methodCall(name = "get", parameters = listOf("I"), returnType = "Ljava/lang/Object;",
+            location = MatchAfterImmediately()),
+        // Converts the caption track metadata to a caption track.
+        methodCall(opcode = Opcode.INVOKE_DIRECT, definingClass = "this", parameters = listOf("L"),
+            location = MatchAfterWithin(2))
+    )
+)
+
+internal val captionMetadata = findFieldDirect {
+    CaptionTracksManagerTranslationSourceFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+internal val captionCurrentAudio = findFieldDirect {
+    CaptionTracksManagerTranslationSourceFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+internal val captionSourceIndices = findFieldDirect {
+    CaptionTracksManagerTranslationSourceFingerprint.instructionMatches[5].instruction.fieldRef!!
+}
+
+internal val captionAudioIndices = findFieldDirect {
+    CaptionTracksManagerTranslationSourceFingerprint.instructionMatches[8].instruction.fieldRef!!
+}
+
+internal val captionTracks = findFieldDirect {
+    CaptionTracksManagerTranslationSourceFingerprint.instructionMatches[10].instruction.fieldRef!!
+}
+
+internal val convertCaptionTrack = findMethodDirect {
+    CaptionTracksManagerTranslationSourceFingerprint.instructionMatches[12].instruction.methodRef!!
+}
+
+/** Identifies the audio list checked by the direct-caption getter. */
+@get:RequireAppVersion("21.23.000")
+internal val captionAudioCatalog = findFieldDirect {
+    val metadata = captionMetadata()
+    Fingerprint(filters = listOf(
+        fieldAccess(reference = metadata),
+        fieldAccess(reference = captionTracks(), location = MatchAfterImmediately()),
+        methodCall(name = "size", parameters = emptyList(), returnType = "I", location = MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = metadata.typeSign, location = MatchAfterImmediately()),
+        methodCall(name = "size", parameters = emptyList(), returnType = "I", location = MatchAfterImmediately()),
+        fieldAccess(reference = captionCurrentAudio(), location = MatchAfterWithin(4)),
+    )).matchOrNull(CaptionTracksManagerDirectTracksFingerprint())!!.instructionMatches[5].instruction.fieldRef!!
+}
+
+@RequireAppVersion("21.23.000")
+internal object CaptionAudioTrackConstructorFingerprint : Fingerprint(
+    definingClass = { CaptionTracksManagerTranslationSourceFingerprint.instructionMatches[1].instruction.fieldRef!!.typeSign },
+    name = "<init>",
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = "Ljava/lang/String;"),
+    )
+)
+
+@get:RequireAppVersion("21.23.000")
+internal val captionAudioId = findFieldDirect {
+    CaptionAudioTrackConstructorFingerprint.instructionMatches[0].instruction.fieldRef!!
+}
+
+/** The native Auto-translate option follows the translation count and a playback restriction. */
+private object CaptionTranslationOptionFingerprint : Fingerprint(
+    classFingerprint = CaptionTracksManagerDirectTracksFingerprint,
+    parameters = emptyList(),
+    returnType = "Ljava/util/List;",
+    filters = listOf(
+        opcode(Opcode.IF_LEZ),
+        fieldAccess(opcode = Opcode.IGET_BOOLEAN, definingClass = "this", location = MatchAfterImmediately()),
+        opcode(Opcode.IF_NEZ, location = MatchAfterImmediately()),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = "Ljava/lang/String;"),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = "Ljava/lang/String;"),
+        string("AUTO_TRANSLATE_CAPTIONS_OPTION"),
+        methodCall(reference = { captionSetLanguage() }, location = MatchAfterImmediately()),
+        methodCall(parameters = listOf("Ljava/lang/String;"), returnType = "V", location = MatchAfterImmediately())
+    )
+)
+
+internal val captionOptionBlocked = findFieldDirect {
+    CaptionTranslationOptionFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+internal val captionOptionVideo = findFieldDirect {
+    CaptionTranslationOptionFingerprint.instructionMatches[3].instruction.fieldRef!!
+}
+
+internal val captionOptionLabel = findFieldDirect {
+    CaptionTranslationOptionFingerprint.instructionMatches[4].instruction.fieldRef!!
+}
+
+internal val captionSetVideo = findMethodDirect {
+    CaptionTranslationOptionFingerprint.instructionMatches[7].instruction.methodRef!!
+}
+
+@RequireAppVersion("21.30.000")
+private object CaptionTrackBuilderVideoIdFingerprint : Fingerprint(
+    classFingerprint = CaptionTrackBuilderBuildFingerprint,
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", type = "Ljava/lang/String;"),
+        string("Null videoId"),
+    )
+)
+
+@RequireAppVersion("21.30.000")
+internal object CaptionTrackVideoIdFingerprint : Fingerprint(
+    classFingerprint = CaptionTrackBuilderBuildFingerprint,
+    name = "<init>",
+    parameters = { listOf(captionTrackType) },
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = { captionTrackType }, type = "Ljava/lang/String;"),
+        fieldAccess(
+            reference = { CaptionTrackBuilderVideoIdFingerprint.instructionMatches[0].instruction.fieldRef!! },
+            opcode = Opcode.IPUT_OBJECT,
+            location = MatchAfterImmediately()
+        ),
+    )
+)
+
+@get:RequireAppVersion("21.30.000")
+internal val captionTrackVideoId = findFieldDirect {
+    CaptionTrackVideoIdFingerprint.instructionMatches.first().instruction.fieldRef!!
+}

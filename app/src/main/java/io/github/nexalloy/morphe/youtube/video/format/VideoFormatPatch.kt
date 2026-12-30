@@ -1,6 +1,8 @@
 package io.github.nexalloy.morphe.youtube.video.format
 
 import app.morphe.extension.shared.patches.VideoFormat.FormatInterface
+import app.morphe.extension.youtube.patches.captions.CaptionOriginalLanguage
+import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.patch
 import java.lang.reflect.Field
 
@@ -9,7 +11,19 @@ private lateinit var height: Field
 private lateinit var mimeType: Field
 private lateinit var itag: Field
 
-internal class FormatProxy(private val format: Any) : FormatInterface {
+private lateinit var audio: Field
+private lateinit var audioId: Field
+private lateinit var dubbed: Field
+
+internal fun PatchExecutor.installCaptionAudioFields() {
+    audio = ::captionFormatAudio.field
+    audioId = ::captionFormatAudioId.field
+    dubbed = ::captionFormatDubbed.field
+}
+
+internal class FormatProxy(private val format: Any) : FormatInterface, CaptionOriginalLanguage.Format {
+    override fun patch_getCaptionAudioTrackId() = audio.get(format)?.let { audioId.get(it) as String? }
+    override fun patch_isCaptionAudioAutoDubbed() = audio.get(format)?.let(dubbed::getBoolean) ?: false
     override fun patch_getWidth() = width.getInt(format)
     override fun patch_getHeight() = height.getInt(format)
     override fun patch_getMimeType() = mimeType.get(format) as String?

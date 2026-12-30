@@ -107,6 +107,10 @@ class PlaybackController(
 
     val obj = WeakReference(obj)
 
+    // Installed only for local players with a caption session (21.30+).
+    internal var captionSession: ((Any) -> Any?)? = null
+    override fun patch_getCaptionSession() = obj.get()?.let { captionSession?.invoke(it) }
+
     override fun patch_seekTo(videoTime: Long): Boolean {
         return seekTo(obj.get(), videoTime, seekSourceNone) as Boolean
     }

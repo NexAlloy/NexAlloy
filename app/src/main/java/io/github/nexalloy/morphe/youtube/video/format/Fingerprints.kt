@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.youtube.video.format
 
+import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
@@ -60,4 +61,39 @@ internal val adaptiveFormatsField = findFieldDirect {
 internal val currentFormatItagMethod = findMethodDirect {
     val model = FormatStreamModelToStringFingerprint()
     model.findMethodFromToString("itag")
+}
+
+context(dexkit: DexKitBridge)
+private fun captionAudioField(label: String, read: Opcode, result: Opcode) =
+    FormatStreamModelToStringFingerprint().let { model ->
+        val getter = model.findMethodFromToString(label)
+        val format = FormatStreamModelToStringFingerprint.instructionMatches[5].instruction.fieldRef!!
+        Fingerprint(
+            classFingerprint = FormatStreamModelToStringFingerprint,
+            name = getter.name,
+            returnType = getter.returnType!!.descriptor,
+            filters = listOf(
+                fieldAccess(reference = format),
+                fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = format.typeSign, location = MatchAfterImmediately()),
+                fieldAccess(opcode = read, type = getter.returnType!!.descriptor),
+                opcode(result, location = MatchAfterImmediately())
+            )
+        ).instructionMatches
+    }
+
+@get:RequireAppVersion("21.23.000")
+internal val captionFormatAudio = findFieldDirect {
+    captionAudioField("audioTrackId=", Opcode.IGET_OBJECT, Opcode.RETURN_OBJECT)[1].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.23.000")
+internal val captionFormatAudioId = findFieldDirect {
+    captionAudioField("audioTrackId=", Opcode.IGET_OBJECT, Opcode.RETURN_OBJECT)[2].instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.23.000")
+internal val captionFormatDubbed = findFieldDirect {
+    val fields = captionAudioField("isAutoDubbedAudioTrack=", Opcode.IGET_BOOLEAN, Opcode.RETURN)
+    check(fields[1].instruction.fieldRef!! == captionFormatAudio())
+    fields[2].instruction.fieldRef!!
 }

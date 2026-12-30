@@ -27,6 +27,7 @@ import io.github.nexalloy.morphe.youtube.layout.branding.header.changeHeaderPatc
 import io.github.nexalloy.morphe.youtube.layout.buttons.action.HideVideoActionButtons
 import io.github.nexalloy.morphe.youtube.layout.buttons.navigation.NavigationBar
 import io.github.nexalloy.morphe.youtube.layout.captions.AutoCaptions
+import io.github.nexalloy.morphe.youtube.layout.captions.captionLanguagesPatch
 import io.github.nexalloy.morphe.youtube.layout.captions.captionsInPipPatch
 import io.github.nexalloy.morphe.youtube.layout.captions.transcriptSearchPatch
 import io.github.nexalloy.morphe.youtube.layout.dearrow.deArrowPatch
@@ -131,6 +132,7 @@ val YouTubePatches = arrayOf(
     PlaybackSpeed,
     AutoCaptions,
     captionsInPipPatch,
+    captionLanguagesPatch,
     transcriptSearchPatch,
     ForceOriginalAudio,
     ignoreAudioFocusPatch,

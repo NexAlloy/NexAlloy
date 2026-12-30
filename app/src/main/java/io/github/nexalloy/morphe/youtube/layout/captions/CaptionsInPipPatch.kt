@@ -39,6 +39,8 @@ internal val captionsInPipPatch = patch(
                 //     tag = CaptionAppearancePreference::class.java,
                 //     selectable = true,
                 // ),
+                // TODO: Stable blocks require the native line measurement and reflow hooks.
+                // if (is_21_15_or_greater) add(SwitchPreference("morphe_stable_caption_blocks", summary = true))
                 add(SwitchPreference("morphe_captions_in_pip"))
                 add(SwitchPreference("morphe_captions_in_miniplayer"))
                 // Older versions always hide captions while dragging, and do not have community captions.

@@ -74,3 +74,14 @@
 -keep class app.morphe.extension.shared.settings.preference.SharedPrefCategory { public *; protected *; }
 -keep interface kotlin.jvm.functions.Function0 { *; }
 -keep interface kotlin.jvm.functions.Function1 { *; }
+
+# These Morphe injection points are replaced by runtime hooks.
+-keepclassmembers class app.morphe.extension.youtube.patches.captions.CaptionOriginalLanguage {
+    public static boolean isPatchIncluded();
+}
+-keepclassmembers class app.morphe.extension.youtube.patches.captions.AutoCaptionsPatch {
+    private static *** captionScope(app.morphe.extension.youtube.patches.VideoInformation$PlaybackController);
+}
+-keepclassmembers class app.morphe.extension.youtube.patches.captions.AutoTranslateCaptionsPatch {
+    private static boolean isPatchIncluded();
+}

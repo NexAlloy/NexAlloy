@@ -13,7 +13,9 @@ import app.morphe.extension.shared.patches.BaseVideoInformation.isVideoId
 import app.morphe.extension.youtube.patches.VideoInformation
 import app.morphe.extension.youtube.patches.captions.CaptionVisibility.ManualVisibility
 import app.morphe.extension.youtube.patches.captions.AutoCaptionsPatch
+import app.morphe.extension.youtube.patches.captions.CaptionRuntime
 import io.github.nexalloy.PatchExecutor
+import io.github.nexalloy.hookMethod
 import io.github.nexalloy.morphe.youtube.misc.playertype.PlayerTypeFingerprint
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_42_or_greater
 import io.github.nexalloy.morphe.youtube.shared.StartVideoInformerFingerprint
@@ -30,6 +32,8 @@ private class CaptionStartup : AutoCaptionsPatch.CaptionStartup {
     override fun patch_getCaptionStartupDeadline() = deadline
     override fun patch_setCaptionStartupDeadline(deadline: Long) { this.deadline = deadline }
 }
+
+internal var captionSessionForManager: ((Any) -> AutoCaptionsPatch.CaptionSession?)? = null
 
 // NexAlloy: capture the native binding used by CaptionTracks.PlaybackCatalog without
 // adding interfaces to the host's manager, session and controller classes.
@@ -98,6 +102,7 @@ internal class CaptionPlayer(
     }
 
     fun visibility(manager: Any): ManualVisibility {
+        captionAdapters?.let { return CaptionRuntime.visibility(it.manager(manager)) }
         val choice = synchronized(choices) { choices[session ?: manager] }
         return if (choice != null && choice.matches(manager, this)) choice.visibility else channelVisibility()
     }
@@ -131,10 +136,6 @@ internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any?) -> CaptionPl
     // start concurrently, so give each regular player its own zero-initialized deadline.
     val players = WeakHashMap<Any, CaptionStartup>()
     fun startup(player: Any) = synchronized(players) { players.getOrPut(player, ::CaptionStartup) }
-    onCreateHook { proxy ->
-        // PlaybackController only holds a weak reference to the host.
-        if (proxy is PlaybackController) proxy.obj.get()?.let { startup(it).controller = proxy }
-    }
     val parameters = StartVideoInformerFingerprint.method.parameterTypes
     val ownerIndex = parameters.indices.single { parameters[it] in controller.interfaces }
     StartVideoInformerFingerprint.hookMethod {
@@ -155,6 +156,13 @@ internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any?) -> CaptionPl
     val unwrap = if (is_21_42_or_greater) ::unwrapCaptionSession.method else null
     fun unwrapSession(value: Any?) = if (unwrap == null || value == null) value else unwrap.invoke(null, value)
 
+    fun activeSession(player: Any): Any? = try {
+        unwrapSession(currentSession.invoke(player))
+    } catch (ex: InvocationTargetException) {
+        // The current session getter can fail while the player is being released.
+        if (ex.cause is NullPointerException) null else throw ex
+    }
+
     fun owner(session: Any): Any? {
         // A session keeps its controller in fields of the callback interfaces of the controller.
         // Several fields can hold the same controller. A session with different controllers has no owner.
@@ -167,14 +175,7 @@ internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any?) -> CaptionPl
             player = candidate
         }
         if (player == null) return null
-        val active = try {
-            currentSession.invoke(player)
-        } catch (ex: InvocationTargetException) {
-            // The current session getter can fail while the player is being released.
-            if (ex.cause is NullPointerException) return null
-            throw ex
-        }
-        return player.takeIf { unwrapSession(active) === session }
+        return player.takeIf { activeSession(it) === session }
     }
 
     fun shortsPlayer(player: Any): Boolean? {
@@ -190,6 +191,32 @@ internal fun PatchExecutor.installCaptionPlayerScope(): (Any, Any?) -> CaptionPl
         }
         return shorts
     }
+
+    // PlaybackCatalog compares the two session references by identity. Neither the
+    // controller nor its adapter may keep a released host session alive.
+    val sessions = WeakHashMap<Any, AutoCaptionsPatch.CaptionSession>()
+    fun adapt(session: Any) = synchronized(sessions) {
+        sessions.getOrPut(session) {
+            val ref = WeakReference(session)
+            AutoCaptionsPatch.CaptionSession { ref.get()?.let(::owner)?.let(::startup)?.controller }
+        }
+    }
+    captionSessionForManager = { unwrapSession(managerSession.get(it))?.let(::adapt) }
+    onCreateHook { proxy ->
+        if (proxy is PlaybackController) {
+            proxy.captionSession = { activeSession(it)?.let(::adapt) }
+            proxy.obj.get()?.let { startup(it).controller = proxy }
+        }
+    }
+    // NexAlloy: host views cannot implement CaptionHost. Use the same parent walk
+    // as the visibility hooks, after the extension has checked session ownership.
+    AutoCaptionsPatch::class.java.getDeclaredMethod("captionScope", VideoInformation.PlaybackController::class.java)
+        .hookMethod {
+            before {
+                val proxy = it.args[0] as? PlaybackController ?: return@before
+                it.result = CaptionRuntime.scope(proxy.obj.get()?.let(::shortsPlayer))
+            }
+        }
 
     val eventNonce = ::captionEventNonce.field
     val managerNonce = ::captionManagerNonce.method
