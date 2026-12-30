@@ -18,6 +18,7 @@ import io.github.nexalloy.morphe.youtube.interaction.channelsearch.channelSearch
 import io.github.nexalloy.morphe.youtube.interaction.copytext.copyTextPatch
 import io.github.nexalloy.morphe.youtube.interaction.copyvideolink.CopyVideoLinkButtonPatch
 import io.github.nexalloy.morphe.youtube.interaction.downloads.Downloads
+import io.github.nexalloy.morphe.youtube.interaction.openchannel.openChannelFromFeedMenuPatch
 import io.github.nexalloy.morphe.youtube.interaction.postimages.postImageDownloadPatch
 import io.github.nexalloy.morphe.youtube.interaction.posttranslate.postTranslatePatch
 import io.github.nexalloy.morphe.youtube.interaction.seekbar.seekbarPatch
@@ -46,6 +47,7 @@ import io.github.nexalloy.morphe.youtube.misc.settings.SettingsHook
 import io.github.nexalloy.morphe.youtube.misc.whitelist.channelWhitelistPatch
 import io.github.nexalloy.morphe.youtube.shared.YOUTUBE_MAIN_ACTIVITY_CLASS_TYPE
 import io.github.nexalloy.morphe.youtube.video.audio.ForceOriginalAudio
+import io.github.nexalloy.morphe.youtube.video.audio.ignoreAudioFocusPatch
 import io.github.nexalloy.morphe.youtube.video.codecs.DisableVideoCodecs
 import io.github.nexalloy.morphe.youtube.video.quality.VideoQuality
 import io.github.nexalloy.morphe.youtube.video.speed.PlaybackSpeed
@@ -131,11 +133,13 @@ val YouTubePatches = arrayOf(
     captionsInPipPatch,
     transcriptSearchPatch,
     ForceOriginalAudio,
+    ignoreAudioFocusPatch,
     DisableVideoCodecs,
     deArrowPatch,
     openSystemShareSheetPatch,
     seekbarPatch,
     addToQueuePatch,
+    openChannelFromFeedMenuPatch,
     BypassImageRegionRestrictionsPatch,
     CheckRecycleBitmapMediaSession,
     changeStartPagePatch,

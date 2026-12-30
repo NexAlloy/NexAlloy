@@ -12,6 +12,7 @@ import io.github.nexalloy.morphe.music.misc.backgroundplayback.BackgroundPlaybac
 import io.github.nexalloy.morphe.music.misc.debugging.EnableDebugging
 import io.github.nexalloy.morphe.music.misc.privacy.SanitizeSharingLinks
 import io.github.nexalloy.morphe.music.misc.settings.SettingsHook
+import io.github.nexalloy.morphe.music.video.audio.ignoreAudioFocusPatch
 import io.github.nexalloy.morphe.shared.misc.CheckRecycleBitmapMediaSession
 import io.github.nexalloy.patch
 
@@ -30,6 +31,7 @@ val YTMusicPatches = arrayOf(
     downloadsPatch,
     smartDownloadsPatch,
     EnableExclusiveAudioPlayback,
+    ignoreAudioFocusPatch,
     CheckRecycleBitmapMediaSession,
     EnableDebugging,
     SanitizeSharingLinks,
