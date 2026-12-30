@@ -6,21 +6,20 @@ import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findFieldDirect
-import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
+import io.github.nexalloy.morphe.newx.models.resolveNewXIconDescriptor
 import io.github.nexalloy.morphe.resourceLiteral
 
 private const val HOST = "Lcom/x/perfdiagnostics/ui/PerfDiagnosticsActivity;"
 private const val BUNDLE = "Landroid/os/Bundle;"
 internal const val FUNCTION = "Lkotlin/jvm/functions/Function0;"
 private const val OBJECT = "Ljava/lang/Object;"
-internal const val ICON = "Lcom/x/icons/"
 private const val STRING = "Ljava/lang/String;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
 private const val MODIFIER = "Landroidx/compose/ui/Modifier;"
 private const val DRAWER = "Lcom/x/main/drawer/"
 
-private object PikoHostOnCreateFingerprint : Fingerprint(
+internal object PikoHostOnCreate : Fingerprint(
     definingClass = HOST,
     name = "onCreate",
     parameters = listOf(BUNDLE),
@@ -28,12 +27,10 @@ private object PikoHostOnCreateFingerprint : Fingerprint(
     filters = listOf(methodCall(opcode = Opcode.INVOKE_SUPER, name = "onCreate", parameters = listOf(BUNDLE))),
 )
 
-internal val PikoHostOnCreate = findMethodDirect { PikoHostOnCreateFingerprint.match().method }
-
 internal object DrawerFooterRow : Fingerprint(
     definingClass = DRAWER,
     returnType = "V",
-    parameters = listOf(ICON, DRAWER, FUNCTION, STRING, MODIFIER, COMPOSER, "I"),
+    parameters = { listOf(resolveNewXIconDescriptor(), DRAWER, FUNCTION, STRING, MODIFIER, COMPOSER, "I") },
 )
 
 internal object DrawerFooter : Fingerprint(
@@ -44,27 +41,20 @@ internal object DrawerFooter : Fingerprint(
     filters = listOf(methodCall(reference = { DrawerFooterRow() })),
 )
 
-private val SettingsIconInitializer = Fingerprint(
-    definingClass = ICON,
+private fun iconInitializer(drawable: String) = Fingerprint(
     name = "<clinit>",
     filters = listOf(
-        resourceLiteral(ResourceType.DRAWABLE, "ic_vector_settings_stroke"),
-        fieldAccess(opcode = Opcode.SPUT_OBJECT, type = ICON, location = MatchAfterWithin(4)),
+        resourceLiteral(ResourceType.DRAWABLE, drawable),
+        fieldAccess(opcode = Opcode.SPUT_OBJECT, type = { resolveNewXIconDescriptor() }, location = MatchAfterWithin(4)),
     ),
 )
+
+private val SettingsIconInitializer = iconInitializer("ic_vector_settings_stroke")
+private val ProfileIconInitializer = iconInitializer("ic_vector_person_stroke")
 
 internal val NativeSettingsIcon = findFieldDirect {
     SettingsIconInitializer.instructionMatches[1].instruction.fieldRef!!
 }
-
-private val ProfileIconInitializer = Fingerprint(
-    definingClass = ICON,
-    name = "<clinit>",
-    filters = listOf(
-        resourceLiteral(ResourceType.DRAWABLE, "ic_vector_person_stroke"),
-        fieldAccess(opcode = Opcode.SPUT_OBJECT, type = ICON, location = MatchAfterWithin(4)),
-    ),
-)
 
 internal val NativeProfileIcon = findFieldDirect {
     ProfileIconInitializer.instructionMatches[1].instruction.fieldRef!!

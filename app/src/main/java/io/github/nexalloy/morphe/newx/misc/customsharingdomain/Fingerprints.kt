@@ -14,7 +14,9 @@ import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.string
+import org.luckypray.dexkit.result.MethodData
 
 private const val STRING = "Ljava/lang/String;"
 private const val INTENT = "Landroid/content/Intent;"
@@ -22,9 +24,16 @@ private const val STATUS_URL_PREFIX = "https://x.com/i/status/"
 
 internal object AppendShareSource : Fingerprint(
     isStatic = true,
-    parameters = listOf(STRING, "Lcom/x/share/impl/attribution/"),
+    parameters = listOf(STRING, "L"),
     returnType = STRING,
-    strings = listOf("?", "&", "s="),
+    filters = listOf(
+        methodCall(name = "getCode", parameters = emptyList(), returnType = STRING),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        string("s="),
+        methodCall(opcode = Opcode.INVOKE_STATIC, returnType = STRING, location = MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        opcode(Opcode.RETURN_OBJECT, MatchAfterImmediately()),
+    ),
 )
 
 internal object ShareSheetUrlConstructor : Fingerprint(
@@ -54,24 +63,40 @@ private object PostNavigationUrl : Fingerprint(
 )
 
 internal val PostNavigationUrls = findMethodListDirect {
-    PostNavigationUrl.matchAllOrNull().orEmpty().map { it.method }.also { check(it.size == 2) }
+    PostNavigationUrl.matchAll(2..2).map { it.method }
 }
 
 private object ShareImplIntentBuilder : Fingerprint(
-    definingClass = "Lcom/x/share/impl/",
-    parameters = listOf("Lcom/x/share/api/"),
     returnType = INTENT,
-    strings = listOf(STATUS_URL_PREFIX),
+    filters = listOf(string(STATUS_URL_PREFIX)),
+) {
+    override fun matchesMethod(method: MethodData) = method.parameters.any { it.startsWith("L") }
+}
+
+internal object MovedShareIntentBuilder : Fingerprint(
+    isStatic = true,
+    parameters = listOf(STRING, STRING),
+    returnType = INTENT,
     filters = listOf(
+        string("android.intent.action.SEND"),
         methodCall(
-            opcode = Opcode.INVOKE_STATIC,
-            parameters = listOf(STRING, STRING),
-            returnType = INTENT,
+            definingClass = INTENT, name = "<init>", parameters = listOf(STRING),
+            location = MatchAfterImmediately(),
+        ),
+        string("android.intent.extra.TEXT"),
+        methodCall(
+            definingClass = INTENT, name = "putExtra", parameters = listOf(STRING, STRING),
+            location = MatchAfterImmediately(),
         ),
     ),
 )
 
+// The helper can be shared with unrelated features. Only rewrite calls from X's share implementation.
+private object ShareIntentCaller : Fingerprint(
+    definingClass = { ShareImplIntentBuilder().declaredClass!!.descriptor },
+    filters = listOf(methodCall(reference = { MovedShareIntentBuilder() })),
+)
+
 internal val ShareIntentBuilders = findMethodListDirect {
-    val match = ShareImplIntentBuilder.match()
-    listOf(match.method, match.instructionMatches.single().instruction.methodRef!!)
+    ShareIntentCaller.matchAll().map { it.method }
 }

@@ -11,7 +11,9 @@ import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.getResourceId
+import io.github.nexalloy.morphe.newx.models.resolveNewXIconDescriptor
 import io.github.nexalloy.morphe.opcodeEnum
+import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.resourceLiteral
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.InstructionData
@@ -28,11 +30,15 @@ internal object ItemTitleMapper : Fingerprint(
     returnType = "Ljava/lang/String;",
     filters = listOf(resourceLiteral(ResourceType.STRING, "drawer_profile_title")),
 ) {
-    // Compose lowering adds and drops trailing parameters across releases.
-    override fun matchesMethod(method: MethodData): Boolean {
-        val types = method.paramTypes.map { it.descriptor }
-        return types.firstOrNull()?.startsWith("L") == true && types.first() != COMPOSER &&
-            types.count { it == COMPOSER } == 1
+    override fun matchesMethod(method: MethodData) =
+        method.parameters.count { it == COMPOSER } == 1 && method.dispatchedItemParameterIndex() != null
+}
+
+// R8 can reorder the item and add other parameters to both mappers.
+private fun MethodData.dispatchedItemParameterIndex(): Int? {
+    val types = parameters
+    return types.indices.singleOrNull { index ->
+        types[index].startsWith("L") && types[index] != COMPOSER && itemBranchStarts(index).isNotEmpty()
     }
 }
 
@@ -41,24 +47,29 @@ internal data class DrawerItemModel(val itemType: String, val communitiesItem: S
 
 internal val DrawerIconMapper = findMethodDirect {
     val mapper = ItemTitleMapper()
-    val base = mapper.paramTypes.first()
+    val base = mapper.parameters[mapper.dispatchedItemParameterIndex()!!]
+    val icon = resolveNewXIconDescriptor()
     mapper.declaredClass!!.methods.single {
-        Modifier.isStatic(it.accessFlags) && it.returnType?.descriptor?.startsWith("Lcom/x/icons/") == true &&
-            it.paramTypes.singleOrNull() == base
+        Modifier.isStatic(it.accessFlags) && it.returnType?.descriptor == icon &&
+            it.parameters.count { type -> type == base } == 1
     }
 }
 
 internal fun DexKitBridge.resolveDrawerItemModel(): DrawerItemModel {
+    val titleMapper = ItemTitleMapper()
+    val titleIndex = titleMapper.dispatchedItemParameterIndex()!!
+    val base = titleMapper.parameters[titleIndex]
     val renderer = DrawerMenu.match()
     val iconMapper = renderer.instructionMatches.first().instruction.methodRef!!
+    val itemWord = iconMapper.parameterWord(iconMapper.parameters.indexOf(base))
     val origins = renderer.method.registerFlow
     val parameters = renderer.method.paramTypes
     val itemIndex = renderer.method.instructions.mapNotNull { call ->
-        if (call.methodRef != iconMapper || call.registerCount != 1) return@mapNotNull null
-        origins.parameterIndexAt(call, call.register(0))
+        if (call.methodRef != iconMapper) return@mapNotNull null
+        origins.parameterIndexAt(call, call.register(itemWord))
     }.distinct().single()
 
-    val branches = parseItemBranches(ItemTitleMapper())
+    val branches = parseItemBranches(titleMapper, titleIndex)
     val profile = getResourceId(ResourceType.STRING, "drawer_profile_title")
     check(branches.values.any { profile in it })
     val title = getResourceId(ResourceType.STRING, "drawer_communities_title")
@@ -66,11 +77,10 @@ internal fun DexKitBridge.resolveDrawerItemModel(): DrawerItemModel {
     return DrawerItemModel(parameters[itemIndex].descriptor, communities)
 }
 
-/** Follow the true arm of each item test and collect the titles loaded directly on that arm. */
-private fun parseItemBranches(mapper: MethodData): Map<String, Set<Int>> {
-    val code = mapper.instructions
-    val origins = mapper.registerFlow
-    fun InstructionData.isItem(register: Int) = origins.parameterIndexAt(this, register) == 0
+private fun MethodData.itemBranchStarts(itemIndex: Int): Map<String, List<Int>> {
+    val code = instructions
+    val origins = registerFlow
+    fun InstructionData.isItem(register: Int) = origins.parameterIndexAt(this, register) == itemIndex
 
     val starts = mutableMapOf<String, MutableList<Int>>()
     for (test in code) {
@@ -108,7 +118,13 @@ private fun parseItemBranches(mapper: MethodData): Map<String, Set<Int>> {
             ) break
         }
     }
-    return starts.mapValues { (_, branchStarts) ->
+    return starts
+}
+
+/** Follow the true arm of each item test and collect the titles loaded directly on that arm. */
+private fun parseItemBranches(mapper: MethodData, itemIndex: Int): Map<String, Set<Int>> {
+    val code = mapper.instructions
+    return mapper.itemBranchStarts(itemIndex).mapValues { (_, branchStarts) ->
         val titles = mutableSetOf<Int>()
         val seen = mutableSetOf<Int>()
         val pending = ArrayDeque(branchStarts)

@@ -19,6 +19,7 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.newx.timeline.NewXTimelineSuccessFingerprint
 import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.string
+import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.MethodData
 
@@ -28,6 +29,15 @@ private const val LIST = "Ljava/util/List;"
 private const val STRING = "Ljava/lang/String;"
 private const val ITERABLE = "Ljava/lang/Iterable;"
 private const val IMMUTABLE = "Lkotlinx/collections/immutable/"
+
+private object NewXIconModel : Fingerprint(
+    name = "toString",
+    returnType = STRING,
+    parameters = emptyList(),
+    filters = listOf(string("Icon(drawableRes=")),
+)
+
+internal fun DexKitBridge.resolveNewXIconDescriptor() = NewXIconModel().declaredClass!!.descriptor
 
 // 12.52 R8 moved the converter from an X utility class into kotlinx.collections.immutable.
 // The Success constructor identifies the exact immutable list interface the host expects.

@@ -7,7 +7,7 @@ internal const val REMOVE_SHARE_TRACKING = "newx.links.remove_share_tracking_que
 
 internal val ClearTrackingParams: Patch = patch(
     name = "NewX: Remove share tracking parameters",
-    description = "Adds a Links setting to remove the a= and s= attribution parameters from shared X URLs.",
+    description = "Adds a Links setting to remove tracking parameters from shared X URLs.",
 ) {
     dependsOn(RewriteSharedUrls)
 }

@@ -14,6 +14,7 @@ import io.github.nexalloy.morphe.constructorParameterIndex
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
+import io.github.nexalloy.morphe.newx.models.resolveNewXIconDescriptor
 import io.github.nexalloy.morphe.parameters
 import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.string
@@ -28,7 +29,7 @@ private object SettingsListItem : Fingerprint(
         string("SettingsListItem(title="),
         fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this"),
         string(", icon="),
-        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = ICON),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = { resolveNewXIconDescriptor() }),
         string(", onClick="),
         fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = FUNCTION),
         string(", navigationTarget="),
@@ -70,6 +71,8 @@ internal object SettingsItemConstructor : Fingerprint(classFingerprint = Setting
 // Map the labeled fields to the full constructor, independently of the mask used by the menu.
 internal val SettingsRowParameters: DexKitBridge.() -> List<Int> = {
     val constructor = SettingsItemConstructor()
+    val icon = resolveNewXIconDescriptor()
+    check(constructor.parameters.count { it == icon } == 1 && constructor.parameters.count { it == FUNCTION } == 1)
     val fields = SettingsListItem.instructionMatches.mapNotNull { it.instruction.fieldRef }
     val indices = fields.map(constructor::constructorParameterIndex)
     check(fields.first().type == SettingsTitleConstructor().declaredClass!!.superClass)

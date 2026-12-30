@@ -34,8 +34,8 @@ internal val RewriteSharedUrls: Patch = patch {
         }
     }
 
-    val (shareIntent, intentBuilder) = ::ShareIntentBuilders.dexMethodList
-    shareIntent.hookMethod(scopedHook(intentBuilder.toMember()) {
+    val rewriteIntent = scopedHook(MovedShareIntentBuilder.method) {
         before { it.args[0] = ShareUrlResolver.rewriteSharedUrl(it.args[0] as? String) }
-    })
+    }
+    for (caller in ::ShareIntentBuilders.dexMethodList) caller.hookMethod(rewriteIntent)
 }

@@ -30,7 +30,7 @@ import java.lang.reflect.Proxy
 private const val OPEN_PIKO_SETTINGS = "io.github.nexalloy.action.PIKO_SETTINGS"
 
 internal val PikoSettings = patch(name = "<PikoSettings>") {
-    val host = ::PikoHostOnCreate.method.declaringClass
+    val host = PikoHostOnCreate.method.declaringClass
     val moduleLoader = NewXSettingsActivity::class.java.classLoader!!
     hookExtensionClassLoading(moduleLoader)
     dependsOn(ExtensionResourceHook)

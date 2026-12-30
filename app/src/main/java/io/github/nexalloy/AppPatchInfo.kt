@@ -25,8 +25,8 @@ private val youtubeVersions = RecommendedVersions(stable = "21.40.166", experime
 private val musicVersions = RecommendedVersions(stable = "9.40.51", experimental = "9.51.51")
 private val redditVersions = RecommendedVersions(stable = "2026.40.0", experimental = "2026.52.0")
 
-// Latest supported Piko NewX target.
-private val xVersions = RecommendedVersions(stable = "12.54.2-prod.01")
+// Latest stable and experimental targets from Piko NewX.
+private val xVersions = RecommendedVersions(stable = "12.54.3-prod.01", experimental = "12.57.0-alpha.02")
 
 class AppPatchInfo(
     val appName: String,

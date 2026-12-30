@@ -38,11 +38,11 @@ tasks.withType<JavaCompile>().configureEach {
     // Bookmark folders are wired by upstream patches and use the inline downloader.
     exclude("app/morphe/extension/newx/bookmarks/**")
 
-    // These sources require upstream inline-action and folder-picker hooks.
-    val unsupportedDownloads = listOf(
+    // FeatureSwitchStore needs InlineActionFilter. Keep the local InlineDownloadButton
+    // implementation for builds without the upstream downloader and its Media3 dependency.
+    val unsupportedDownloads = setOf(
         "DownloadOptionsFragment",
         "DownloadRemuxer",
-        "InlineActionFilter",
         "InlineDownloadButton",
         "Media3GifRemuxer",
         "MediaMerger",
@@ -53,7 +53,10 @@ tasks.withType<JavaCompile>().configureEach {
         "NewXDownloader",
         "ResolutionChooserDialog",
     )
-    exclude(unsupportedDownloads.map { "app/morphe/extension/newx/misc/$it.java" })
+    exclude {
+        it.file.nameWithoutExtension in unsupportedDownloads &&
+            it.file.invariantSeparatorsPath.contains("/piko/extensions/newx/src/main/java/app/morphe/extension/newx/misc/")
+    }
 }
 
 dependencies {

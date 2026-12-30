@@ -106,9 +106,9 @@ private fun MethodData.timelineStateCalls(timelineList: String) = instructions.a
     val owner = getTypeSign(constructor.className)
     if (constructor.name != "<init>" || !owner.startsWith(URT_UI_SCOPE)) return@filter false
     val types = constructor.parameters
-    types.firstOrNull() == FUNCTION3 && types.count { it == timelineList } == 1 &&
+    FUNCTION3 in types && types.count { it == timelineList } == 1 &&
         MODIFIER !in types && types.any { it.startsWith(PAGING) } && FUNCTION1 in types &&
-        instructions.subList(maxOf(0, call.index - 32), call.index).any {
+        instructions.subList(0, call.index).any {
             it.opcodeEnum == Opcode.NEW_INSTANCE && it.classRef?.descriptor == owner
         }
 }
@@ -123,9 +123,10 @@ internal object NewXTimelineBodyFingerprint : Fingerprint(
         val parameters = method.parameters
         val timelineList = parameters.singleOrNull { isDirectDescriptorInScope(it, IMMUTABLE_COLLECTIONS) }
             ?: return false
+        val trailing = parameters.drop(parameters.indexOf(COMPOSER) + 1)
         return parameters.count { isDirectDescriptorInScope(it, TIMELINE_MODEL_SCOPE) } == 1 &&
             parameters.count { it == MODIFIER } == 1 && parameters.count { it == COMPOSER } == 1 &&
-            parameters.takeLast(2) == listOf(COMPOSER, "I") && method.timelineStateCalls(timelineList).any()
+            trailing.isNotEmpty() && trailing.all { it == "I" } && method.timelineStateCalls(timelineList).any()
     }
 }
 
@@ -162,7 +163,15 @@ private fun ClassData.isPaddingValues(): Boolean {
         direction.fields.filter { it.type == direction }.map { it.name }.toSet() == setOf("Ltr", "Rtl")
 }
 
+private object PaddingValuesModel : Fingerprint(
+    name = "toString",
+    parameters = emptyList(),
+    returnType = STRING,
+    strings = listOf("PaddingValues(start="),
+)
+
 private object PaddingValuesConstructor : Fingerprint(
+    classFingerprint = PaddingValuesModel,
     name = "<init>",
     parameters = List(4) { "F" },
 ) {

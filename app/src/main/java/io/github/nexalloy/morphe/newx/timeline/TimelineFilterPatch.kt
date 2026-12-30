@@ -16,7 +16,7 @@ internal val FilterTimelineEntries: Patch = patch {
     dependsOn(TimelineModelAdapter)
 
     NewXTimelineSuccessFingerprint.hookMethod {
-        // p2 follows the receiver and timeline type in the Success constructor.
-        before { it.args[1] = NewXTimelineFilter.filterTimelineItems(it.args[1]) }
+        // The filter needs the timeline type to preserve the opened post and its parents.
+        before { it.args[1] = NewXTimelineFilter.filterTimelineItems(it.args[0], it.args[1]) }
     }
 }
