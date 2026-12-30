@@ -7,8 +7,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import app.morphe.extension.shared.ResourceUtils
-import app.morphe.extension.shared.sponsorblock.objects.SegmentCategoryPreference
-import app.morphe.extension.shared.sponsorblock.ui.SponsorBlockAboutPreference
 import app.morphe.extension.youtube.settings.preference.ChannelWhitelistPreference
 import app.morphe.extension.youtube.sponsorblock.SponsorBlockUtils
 import app.morphe.extension.youtube.sponsorblock.YouTubeSponsorBlockConfig
@@ -22,7 +20,9 @@ import app.morphe.extension.youtube.sponsorblock.ui.SponsorBlockButton
 import app.morphe.extension.youtube.sponsorblock.ui.SponsorBlockStatsPreferenceCategory
 import app.morphe.extension.youtube.sponsorblock.ui.SponsorBlockViewController
 import app.morphe.extension.youtube.videoplayer.PlayerButton
-import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
+import io.github.nexalloy.morphe.shared.layout.sponsorblock.sponsorBlockAboutPreferenceCategory
+import io.github.nexalloy.morphe.shared.layout.sponsorblock.sponsorBlockGeneralPreferenceCategory
+import io.github.nexalloy.morphe.shared.layout.sponsorblock.sponsorBlockSegmentsPreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.InputType
 import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
@@ -30,7 +30,6 @@ import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCateg
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.TextPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.screenInfoPreferenceCategory
 import io.github.nexalloy.morphe.youtube.interaction.downloads.OfflineVideoEndpointFingerprint
 import io.github.nexalloy.morphe.youtube.misc.playercontrols.addPlayerTopButton
 import io.github.nexalloy.morphe.youtube.misc.playercontrols.disableNewPlayerControlsFeatureFlag
@@ -49,17 +48,6 @@ import io.github.nexalloy.morphe.youtube.video.videoid.hookVideoId
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 import org.luckypray.dexkit.wrap.DexMethod
-
-public fun categoryPreference(settingKey: String): BasePreference =
-    object : BasePreference(
-        settingKey,
-        null,
-        null,
-        null,
-        null,
-        null,
-        SegmentCategoryPreference::class.java
-    ) {}
 
 private val overlayCallbacks = mutableListOf<(ViewGroup) -> Unit>()
 
@@ -117,22 +105,7 @@ val SponsorBlock = patch(
                 SwitchPreference("morphe_sb_square_layout", summary = true)
             )
         ),
-        PreferenceCategory(
-            key = "morphe_sb_diff_segments",
-            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
-            preferences = setOf(
-                categoryPreference("morphe_sb_sponsor_color"),
-                categoryPreference("morphe_sb_selfpromo_color"),
-                categoryPreference("morphe_sb_interaction_color"),
-                categoryPreference("morphe_sb_highlight_color"),
-                categoryPreference("morphe_sb_intro_color"),
-                categoryPreference("morphe_sb_outro_color"),
-                categoryPreference("morphe_sb_preview_color"),
-                categoryPreference("morphe_sb_hook_color"),
-                categoryPreference("morphe_sb_filler_color"),
-                categoryPreference("morphe_sb_music_offtopic_color")
-            )
-        ),
+        sponsorBlockSegmentsPreferenceCategory(includeHighlight = true),
         PreferenceCategory(
             key = "morphe_sb_create_segment_category",
             sorting = PreferenceScreenPreference.Sorting.UNSORTED,
@@ -150,40 +123,33 @@ val SponsorBlock = patch(
                 )
             )
         ),
-        PreferenceCategory(
-            key = "morphe_sb_general",
-            titleKey = "morphe_general_title",
-            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
-            preferences = setOf(
-                SwitchPreference("morphe_sb_offline_segments", summary = true),
-                SwitchPreference("morphe_sb_toast_on_connection_error", titleKey = "morphe_toast_on_connection_error_title", summary = true),
-                SwitchPreference("morphe_sb_track_skip_count", summary = true),
-                TextPreference(
-                    key = "morphe_sb_min_segment_duration",
-                    inputType = InputType.NUMBER_DECIMAL
-                ),
-                TextPreference(
-                    key = "morphe_sb_private_user_id_Do_Not_Share",
-                    titleKey = "morphe_private_user_id_title",
-                    tag = SponsorBlockPrivateUserIdPreference::class.java,
-                ),
-                NonInteractivePreference(
-                    key = "morphe_sb_api_url",
-                    tag = SponsorBlockApiUrlPreference::class.java,
-                    selectable = true
-                ),
-                NonInteractivePreference(
-                    key = "morphe_sb_channel_whitelist",
-                    tag = ChannelWhitelistPreference::class.java,
-                    selectable = true
-                ),
-                SwitchPreference("morphe_sb_toast_on_whitelisted_channel", summary = true),
-                TextPreference(
-                    key = null,
-                    titleKey = "morphe_sb_settings_ie_title",
-                    summaryKey = "morphe_sb_settings_ie_summary",
-                    tag = SponsorBlockImportExportPreference::class.java,
-                )
+        sponsorBlockGeneralPreferenceCategory(
+            SwitchPreference("morphe_sb_track_skip_count", summary = true),
+            TextPreference(
+                key = "morphe_sb_min_segment_duration",
+                inputType = InputType.NUMBER_DECIMAL
+            ),
+            TextPreference(
+                key = "morphe_sb_private_user_id_Do_Not_Share",
+                titleKey = "morphe_private_user_id_title",
+                tag = SponsorBlockPrivateUserIdPreference::class.java,
+            ),
+            NonInteractivePreference(
+                key = "morphe_sb_api_url",
+                tag = SponsorBlockApiUrlPreference::class.java,
+                selectable = true
+            ),
+            NonInteractivePreference(
+                key = "morphe_sb_channel_whitelist",
+                tag = ChannelWhitelistPreference::class.java,
+                selectable = true
+            ),
+            SwitchPreference("morphe_sb_toast_on_whitelisted_channel", summary = true),
+            TextPreference(
+                key = null,
+                titleKey = "morphe_sb_settings_ie_title",
+                summaryKey = "morphe_sb_settings_ie_summary",
+                tag = SponsorBlockImportExportPreference::class.java,
             )
         ),
         PreferenceCategory(
@@ -192,17 +158,7 @@ val SponsorBlock = patch(
             preferences = emptySet(), // Preferences are added by custom class at runtime.
             tag = SponsorBlockStatsPreferenceCategory::class.java
         ),
-        screenInfoPreferenceCategory(
-            key = "morphe_sb_about",
-            preferences = setOf(
-                NonInteractivePreference(
-                    key = "morphe_sb_about_api",
-                    titleKey = null,
-                    tag = SponsorBlockAboutPreference::class.java,
-                    selectable = true,
-                )
-            )
-        )
+        sponsorBlockAboutPreferenceCategory()
     )
 
     // Hook the video time methods.

@@ -138,6 +138,16 @@ private fun PatchExecutor.registerTextUnits() {
 private fun PatchExecutor.registerImageUnits() {
     // Before 21.42 icon loading does not receive the image source.
     val sourceType = if (is_21_42_or_greater) {
+        // An image source with the name of a resource, such as the icons of some feed cards, is also loaded
+        // without the method of the fingerprint, but every load gets the id of the resource.
+        ::imageSourceResourceGetter.hookMethod {
+            after {
+                if (it.hasThrowable()) return@after
+                RenderNextElementsPatch.setLoadingImageSource(it.args[1])
+                RenderNextElementsPatch.setLoadingResource(it.result as Int)
+            }
+        }
+
         ImageSourceIconFingerprint.hookMethod(scopedHook(::imageSourceIconGetter.method) {
             after {
                 if (innerDepth != 0 || it.hasThrowable()) return@after

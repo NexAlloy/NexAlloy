@@ -3,31 +3,44 @@ package io.github.nexalloy.morphe.youtube.layout.buttons.action
 import android.view.View
 import android.view.ViewGroup
 import app.morphe.extension.shared.ResourceUtils.getIdIdentifier
+import app.morphe.extension.youtube.patches.PortraitActionButtonsPatch
 import app.morphe.extension.youtube.patches.QuickActionsMarginPatch
 import app.morphe.extension.youtube.patches.components.QuickActionButtonsFilter
 import app.morphe.extension.youtube.patches.components.VideoActionButtonsFilter
+import app.morphe.extension.youtube.settings.Settings
+import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
 import io.github.nexalloy.morphe.shared.misc.litho.filter.addLithoFilter
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
+import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceCategory
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.seekBarPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.switchesDialogPreference
+import io.github.nexalloy.morphe.shared.misc.textcomponent.hookLithoSpannableString
+import io.github.nexalloy.morphe.shared.misc.textcomponent.lithoSpannableStringPatch
+import io.github.nexalloy.morphe.youtube.misc.feedcards.hookComponentHostLayout
 import io.github.nexalloy.morphe.youtube.misc.fix.videoactionbar.restoreOldVideoActionBarPatch
 import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextSpannableString
+import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.renderNextHookPatch
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
+import io.github.nexalloy.morphe.youtube.video.information.VideoInformationPatch
 import io.github.nexalloy.patch
 import io.github.nexalloy.scopedHook
 
 val HideVideoActionButtons = patch(
     name = "Hide video action buttons",
-    description = "Adds options to hide video action buttons in fullscreen and portrait modes.",
+    description = "Adds options to customize portrait action buttons and hide buttons in portrait and fullscreen modes.",
 ) {
     dependsOn(
         LithoFilter,
         elementProtoParserHookPatch,
-        restoreOldVideoActionBarPatch
+        restoreOldVideoActionBarPatch,
+        VideoInformationPatch,
+        lithoSpannableStringPatch,
+        renderNextHookPatch,
     )
 
     // Inject a configurable top margin into the quick actions container view.
@@ -35,7 +48,7 @@ val HideVideoActionButtons = patch(
     val findViewById = View::class.java.getDeclaredMethod("findViewById", Int::class.javaPrimitiveType)
     QuickActionsElementSyntheticFingerprint.hookMethod(scopedHook(findViewById) {
         after {
-            if (innerDepth == 0 && it.args[0] == quickActions) {
+            if (!it.hasThrowable() && innerDepth == 0 && it.args[0] == quickActions) {
                 QuickActionsMarginPatch.setQuickActionsMargin(it.result as? ViewGroup ?: return@after)
             }
         }
@@ -48,6 +61,18 @@ val HideVideoActionButtons = patch(
                 PreferenceCategory(
                     titleKey = "morphe_portrait_buttons",
                     preferences = setOf(
+                        SwitchPreference("morphe_customize_portrait_buttons"),
+                        SwitchPreference("morphe_show_action_bar_subscribers", summary = true),
+                        SwitchPreference("morphe_portrait_subscribers_suffix", summary = true),
+                        SwitchPreference("morphe_portrait_single_row", summary = true),
+                        SwitchPreference("morphe_compact_portrait_single_row", summary = true),
+                        ListPreference("morphe_portrait_subscriber_count_position"),
+                        ListPreference("morphe_portrait_rating_shape"),
+                        ListPreference("morphe_portrait_subscribe_shape"),
+                        SwitchPreference("morphe_compact_portrait_bell", summary = true),
+                        SwitchPreference("morphe_compact_action_button_spacing", summary = true),
+                        SwitchPreference("morphe_hide_action_button_labels", summary = true),
+                        ListPreference("morphe_portrait_button_shape"),
                         SwitchPreference("morphe_disable_like_subscribe_glow", summary = true),
                         SwitchPreference("morphe_hide_action_bar"),
                         SwitchPreference("morphe_hide_ask_button"),
@@ -112,4 +137,10 @@ val HideVideoActionButtons = patch(
 
     // Before 'Hide view count', which adds a space only if the line below the title has a like count.
     hookElement(VideoActionButtonsFilter::hideSubtitleLikeCount, beforeOtherHooks = true)
+
+    setExtensionIsPatchIncluded(PortraitActionButtonsPatch::class.java)
+    if (!Settings.CUSTOMIZE_PORTRAIT_BUTTONS.get()) return@patch
+    hookLithoSpannableString(PortraitActionButtonsPatch::onLithoTextLoaded)
+    hookRenderNextSpannableString(PortraitActionButtonsPatch::onLithoTextLoaded)
+    hookComponentHostLayout(PortraitActionButtonsPatch::onLayout)
 }

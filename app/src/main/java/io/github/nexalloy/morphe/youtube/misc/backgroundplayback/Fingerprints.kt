@@ -1,5 +1,6 @@
 package io.github.nexalloy.morphe.youtube.misc.backgroundplayback
 
+import io.github.nexalloy.AllowAbstract
 import io.github.nexalloy.RequireAppVersion
 import io.github.nexalloy.SkipTest
 import io.github.nexalloy.morphe.AccessFlags
@@ -19,6 +20,11 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.string
+import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ReelWatchFragmentClassFingerprint
+import io.github.nexalloy.morphe.youtube.layout.shortsautoplay.ReelEnumConstructorFingerprint
+import io.github.nexalloy.morphe.youtube.misc.fix.mediasession.BackgroundPlaybackStopFingerprint
+import java.lang.reflect.Modifier
+import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.MethodData
 
 internal object BackgroundPlaybackManagerFingerprint : Fingerprint(
@@ -466,4 +472,252 @@ internal object MediaSessionArtworkStateFingerprint : Fingerprint(
     // The state class implements the interface of the state. Some versions have a class
     // with the same method for a second state, which implements nothing.
     override fun matchesMethod(method: MethodData) = method.declaredClass!!.interfaces.isNotEmpty()
+}
+
+/**
+ * If the Shorts player keeps its listeners in the picture in picture window.
+ */
+internal const val SHORTS_KEEP_LISTENERS_FEATURE_FLAG = 45621798L
+
+/**
+ * onPause of the Shorts watch fragment. Removes the listeners of the Shorts player,
+ * except in the picture in picture window.
+ */
+@RequireAppVersion("21.51.000")
+internal object ReelWatchFragmentOnPauseFingerprint : Fingerprint(
+    classFingerprint = ReelWatchFragmentClassFingerprint,
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        literal(SHORTS_KEEP_LISTENERS_FEATURE_FLAG),
+        // Picture in picture window.
+        fieldAccess(opcode = Opcode.IGET_BOOLEAN, definingClass = "this", type = "Z"),
+        // Removes the listeners.
+        methodCall(opcode = Opcode.INVOKE_DIRECT, definingClass = "this", parameters = listOf(), returnType = "V"),
+        // If the listeners are added again when the picture in picture window opens.
+        fieldAccess(opcode = Opcode.IPUT_BOOLEAN, definingClass = "this", type = "Z")
+    )
+)
+
+/**
+ * onStop of the Shorts watch fragment. Always pauses the Short.
+ */
+@RequireAppVersion("21.51.000")
+internal object ReelWatchFragmentOnStopFingerprint : Fingerprint(
+    classFingerprint = ReelWatchFragmentClassFingerprint,
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        literal(SHORTS_KEEP_LISTENERS_FEATURE_FLAG),
+        // Removes the listeners.
+        methodCall(opcode = Opcode.INVOKE_DIRECT, definingClass = "this", parameters = listOf(), returnType = "V"),
+        // Pauses the player.
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("Z", "I"), returnType = "V"),
+        methodCall(smali = "Landroid/app/Activity;->isFinishing()Z"),
+        // Detaches the player from the activity.
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("Z"), returnType = "V")
+    )
+)
+
+/**
+ * onResume of the Shorts watch fragment.
+ */
+@RequireAppVersion("21.51.000")
+internal object ReelWatchFragmentOnResumeFingerprint : Fingerprint(
+    classFingerprint = ReelWatchFragmentClassFingerprint,
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        string("r_fr")
+    )
+)
+
+/**
+ * Sets if the player repeats the Short.
+ */
+@RequireAppVersion("21.51.000")
+internal object ReelWatchFragmentUpdateRepeatFingerprint : Fingerprint(
+    classFingerprint = ReelWatchFragmentClassFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf(),
+    filters = listOf(
+        methodCall(
+            definingClass = "this",
+            parameters = listOf("L", "L"),
+            returnType = { ReelEnumConstructorFingerprint().declaredClass!!.descriptor }
+        ),
+        methodCall(opcode = Opcode.INVOKE_INTERFACE, parameters = listOf("Z"), returnType = "V")
+    )
+)
+
+/**
+ * Starts the transition of the playback to the background, if the video can play in the background.
+ */
+@RequireAppVersion("21.51.000")
+internal object BackgroundTransitionFingerprint : Fingerprint(
+    classFingerprint = BackgroundPlaybackStopFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
+    returnType = "L",
+    parameters = listOf()
+)
+
+/**
+ * If the Shorts player uses the background player service and the media notification.
+ */
+@RequireAppVersion("21.51.000")
+internal object ShortsBackgroundServiceFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Z",
+    parameters = listOf(),
+    filters = listOf(
+        literal(45840961L),
+        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf(), returnType = "Z")
+    )
+)
+
+/**
+ * If the controls of the media session work for Shorts. They do nothing if the flag is off.
+ */
+internal const val SHORTS_MEDIA_SESSION_CONTROLS_FLAG = 45728291L
+
+/**
+ * If the object that updates the information of a media session uses the events of its own player.
+ * If the flag is off it uses the event bus of the app, that does not have the events of the Shorts player.
+ */
+internal const val MEDIA_SESSION_UPDATER_PLAYER_EVENTS_FLAG = 45673165L
+
+/**
+ * If the changes of the media session information are collected, and then sent together to the media session
+ * and to the media notification. If the flag is off they get each change from the information itself.
+ */
+internal const val MEDIA_SESSION_UPDATE_BATCHING_FLAG = 45737166L
+
+/**
+ * If the media session gets the collected changes of [MEDIA_SESSION_UPDATE_BATCHING_FLAG].
+ * It only gets them from the watch player, also if another player is the owner of the session.
+ */
+internal const val MEDIA_SESSION_UPDATE_BATCHING_LISTENER_FLAG = 45740757L
+
+/**
+ * Called with the image of the media session and of the media notification, or null while they are loaded.
+ * Sets them for the watch player.
+ */
+@RequireAppVersion("21.51.000")
+internal object MediaSessionImagesLoadedFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Landroid/graphics/Bitmap;", "Landroid/graphics/Bitmap;"),
+    filters = listOf(
+        // Object that updates the information of the media session.
+        methodCall(
+            opcode = Opcode.INVOKE_INTERFACE,
+            parameters = listOf("Landroid/graphics/Bitmap;", "Landroid/graphics/Bitmap;"),
+            returnType = "V"
+        ),
+        // Information of the media session.
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            parameters = listOf("Landroid/graphics/Bitmap;", "Landroid/graphics/Bitmap;"),
+            returnType = "I"
+        )
+    )
+)
+
+/**
+ * Sets the title and the subtitle of the media session.
+ */
+@RequireAppVersion("21.51.000")
+internal object MediaSessionInformationSetTitleFingerprint : Fingerprint(
+    definingClass = { MediaSessionImagesLoadedFingerprint.instructionMatches.last().instruction.methodRef!!.declaredClass!!.descriptor },
+    returnType = "V",
+    parameters = listOf("Ljava/lang/CharSequence;", "Ljava/lang/CharSequence;")
+)
+
+/**
+ * Method of the player that calls [BackgroundTransitionFingerprint].
+ */
+@RequireAppVersion("21.51.000")
+internal object PlayerMoveToBackgroundFingerprint : Fingerprint(
+    definingClass = { ReelWatchFragmentOnStopFingerprint.instructionMatches[2].instruction.methodRef!!.declaredClass!!.descriptor },
+    returnType = "L",
+    parameters = listOf(),
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            definingClass = "this",
+            type = { BackgroundTransitionFingerprint().declaredClass!!.descriptor }
+        ),
+        methodCall(reference = { BackgroundTransitionFingerprint() })
+    )
+)
+
+// Component of each player, that creates its objects when they are first used.
+private fun ClassData.interfaceMethods(): Sequence<MethodData> =
+    methods.asSequence() + interfaces.asSequence().flatMap { it.interfaceMethods() }
+
+private fun MethodData.isGetterOf(type: ClassData) = paramCount == 0 && returnType == type
+
+@get:RequireAppVersion("21.51.000")
+internal val shortsPlayerComponent = findFieldDirect {
+    val updater = MediaSessionImagesLoadedFingerprint.instructionMatches.first().instruction.methodRef!!.declaredClass!!
+    ReelWatchFragmentOnStopFingerprint().declaredClass!!.fields.single { field ->
+        Modifier.isInterface(field.type.modifiers) && field.type.interfaceMethods().any { it.isGetterOf(updater) }
+    }
+}
+
+@get:AllowAbstract
+@get:RequireAppVersion("21.51.000")
+internal val shortsMediaSessionUpdater = findMethodDirect {
+    val type = MediaSessionImagesLoadedFingerprint.instructionMatches.first().instruction.methodRef!!.declaredClass!!
+    shortsPlayerComponent().type.interfaceMethods().filter { it.isGetterOf(type) }.distinctBy { it.descriptor }.single()
+}
+
+@get:AllowAbstract
+@get:RequireAppVersion("21.51.000")
+internal val shortsMediaSessionInformation = findMethodDirect {
+    val type = MediaSessionImagesLoadedFingerprint.instructionMatches.last().instruction.methodRef!!.declaredClass!!
+    shortsPlayerComponent().type.interfaceMethods().filter { it.isGetterOf(type) }.distinctBy { it.descriptor }.single()
+}
+
+@get:RequireAppVersion("21.51.000")
+internal val shortsPlayer = findFieldDirect {
+    val stop = ReelWatchFragmentOnStopFingerprint.match()
+    val pause = stop.instructionMatches[2]
+    val player = pause.instruction.methodRef!!.declaredClass!!
+    stop.method.instructions.take(pause.index).last {
+        it.opcode == Opcode.IGET_OBJECT.opCode && it.fieldRef!!.type == player
+    }.fieldRef!!
+}
+
+@get:RequireAppVersion("21.51.000")
+internal val shortsBackgroundTransition = findFieldDirect {
+    PlayerMoveToBackgroundFingerprint.instructionMatches.first().instruction.fieldRef!!
+}
+
+@get:RequireAppVersion("21.51.000")
+internal val shortsPlayerInBackground = findMethodDirect {
+    // The player is not detached from the activity if it is in the background.
+    val detach = ReelWatchFragmentOnStopFingerprint.instructionMatches.last().instruction.methodRef!!
+    val player = shortsPlayer().type
+    detach.instructions.mapNotNull { it.methodRef }.single {
+        it.declaredClass == player && it.paramCount == 0 && it.returnTypeName == "boolean"
+    }
+}
+
+@get:RequireAppVersion("21.51.000")
+internal val shortsRemoveListeners = findMethodDirect {
+    val remove = ReelWatchFragmentOnStopFingerprint.instructionMatches[1].instruction.methodRef!!
+    check(remove == ReelWatchFragmentOnPauseFingerprint.instructionMatches[2].instruction.methodRef)
+    remove
+}
+
+@get:RequireAppVersion("21.51.000")
+internal val shortsPlayerPause = findMethodDirect {
+    ReelWatchFragmentOnStopFingerprint.instructionMatches[2].instruction.methodRef!!
+}
+
+@get:RequireAppVersion("21.51.000")
+internal val shortsListenersRemoved = findFieldDirect {
+    ReelWatchFragmentOnPauseFingerprint.instructionMatches.last().instruction.fieldRef!!
 }

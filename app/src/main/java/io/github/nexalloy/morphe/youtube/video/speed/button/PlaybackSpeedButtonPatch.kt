@@ -3,8 +3,8 @@ package io.github.nexalloy.morphe.youtube.video.speed.button
 import app.morphe.extension.youtube.settings.preference.PlaybackSpeedCyclePreference
 import app.morphe.extension.youtube.videoplayer.PlaybackSpeedDialogButton
 import app.morphe.extension.youtube.videoplayer.PlayerButton
+import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.NonInteractivePreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
 import io.github.nexalloy.morphe.shared.misc.settings.preference.noTitleUnsortedPreferenceCategory
 import io.github.nexalloy.morphe.youtube.layout.buttons.overlay.addPlayerOverlayPreferences
 import io.github.nexalloy.morphe.youtube.layout.player.buttons.addPlayerBottomButton
@@ -26,8 +26,10 @@ val PlaybackSpeedButton = patch(
 
     addPlayerOverlayPreferences(
         noTitleUnsortedPreferenceCategory(
-            SwitchPreference("morphe_playback_speed_dialog_button", summary = true),
-            SwitchPreference("morphe_playback_speed_button_cycle", summary = true),
+            ListPreference(
+                key = "morphe_playback_speed_button",
+                titleKey = "morphe_playback_speed_dialog_button_title"
+            ),
             NonInteractivePreference(
                 "morphe_playback_speed_button_cycle_speeds",
                 summaryKey = null,

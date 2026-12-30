@@ -183,7 +183,7 @@ val NavigationBar = patch(
     }
 
     // TODO: Port the glass style measurement, translation, padding and tint bridges.
-    // val glassPreferences = setOf(
+    // PreferenceScreen.GLASS_NAVIGATION_BAR.addPreferences(
     //     SwitchPreference("morphe_navigation_bar_glass", summary = true),
     //     seekBarPreference("morphe_navigation_bar_glass_opacity", titleKey = "morphe_glass_opacity_title"),
     //     SwitchPreference("morphe_navigation_bar_glass_round", summary = true),
@@ -216,13 +216,7 @@ val NavigationBar = patch(
                     titleKey = "morphe_appearance_title",
                     sorting = Sorting.UNSORTED,
                     preferences = appearancePreferences
-                ),
-                // PreferenceCategory(
-                //     key = "morphe_navigation_bar_glass_category",
-                //     titleKey = "morphe_glass_category_title",
-                //     sorting = Sorting.UNSORTED,
-                //     preferences = glassPreferences
-                // )
+                )
             )
         )
     )

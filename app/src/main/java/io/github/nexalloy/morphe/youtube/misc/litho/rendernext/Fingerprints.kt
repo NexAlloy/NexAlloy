@@ -266,7 +266,9 @@ internal object ImageSourceIconFingerprint : Fingerprint(
             returnType = "Landroid/graphics/drawable/Drawable;",
             parameters = listOf("Landroid/content/Context;", "L"),
             location = MatchAfterWithin(10)
-        )
+        ),
+        // Gets the resource id of an image source that has the name of a resource, or 0.
+        methodCall(returnType = "I", parameters = listOf("Landroid/content/Context;", "L"))
     )
 )
 
@@ -557,6 +559,11 @@ internal val textLayout = findFieldDirect {
 @get:RequireAppVersion(minVersion = "21.42.000")
 internal val imageSourceIconGetter = findMethodDirect {
     ImageSourceIconFingerprint.instructionMatches.first().instruction.methodRef!!
+}
+
+@get:RequireAppVersion(minVersion = "21.42.000")
+internal val imageSourceResourceGetter = findMethodDirect {
+    ImageSourceIconFingerprint.instructionMatches.last().instruction.methodRef!!
 }
 
 internal val paintUnitOwnerLayouts = findMethodListDirect {

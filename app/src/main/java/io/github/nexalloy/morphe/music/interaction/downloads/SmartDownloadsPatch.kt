@@ -47,7 +47,7 @@ internal val smartDownloadsPatch = patch(
 ) {
     dependsOn(downloadsPatch, musicVideoInformationPatch, mediaSessionHookPatch, buildRequestPatch, libraryItemsHookPatch)
 
-    PreferenceScreen.PLAYER.addPreferences(
+    PreferenceScreen.DOWNLOADS.addPreferences(
         PreferenceScreenPreference(
             key = "morphe_music_smart_downloads_screen",
             sorting = Sorting.UNSORTED,

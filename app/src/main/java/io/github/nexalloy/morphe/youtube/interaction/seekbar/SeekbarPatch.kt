@@ -2,11 +2,11 @@ package io.github.nexalloy.morphe.youtube.interaction.seekbar
 
 import android.view.MotionEvent
 import android.view.ViewGroup
+import app.morphe.extension.shared.settings.preference.ExplainedListPreference
 import app.morphe.extension.youtube.patches.FeedThumbnailScrubPatch
 import app.morphe.extension.youtube.patches.FeedVideoActionsPatch
 import io.github.nexalloy.morphe.setExtensionIsPatchIncluded
-import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.ListPreference
 import io.github.nexalloy.morphe.youtube.interaction.feedactions.FeedComponentHostTouchFingerprint
 import io.github.nexalloy.morphe.youtube.misc.feedcards.feedVideoCardsHookPatch
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextTouch
@@ -38,16 +38,11 @@ val seekbarPatch = patch(
     )
 
     PreferenceScreen.FEED_THUMBNAILS.addPreferences(
-        PreferenceScreenPreference(
-            key = "morphe_feed_thumbnail_scrub_screen",
+        ListPreference(
+            key = "morphe_feed_thumbnail_scrub_mode",
             titleKey = "morphe_feed_thumbnail_scrub_title",
-            summaryKey = "morphe_feed_thumbnail_scrub_summary",
-            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
-            preferences = setOf(
-                SwitchPreference("morphe_feed_thumbnail_scrub", summary = true),
-                SwitchPreference("morphe_feed_thumbnail_scrub_open_on_release", summary = true),
-            ),
-        ),
+            tag = ExplainedListPreference::class.java
+        )
     )
     setExtensionIsPatchIncluded(FeedThumbnailScrubPatch::class.java)
 

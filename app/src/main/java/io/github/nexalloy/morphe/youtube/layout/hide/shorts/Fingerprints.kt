@@ -1,6 +1,7 @@
 package io.github.nexalloy.morphe.youtube.layout.hide.shorts
 
 import io.github.nexalloy.RequireAppVersion
+import io.github.nexalloy.SkipTest
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
@@ -16,6 +17,18 @@ import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
 import io.github.nexalloy.morphe.string
+
+/**
+ * The Shorts watch fragment. 21.47+ no longer uses the layout reel_watch_fragment.
+ */
+// NexAlloy: two initializers contain this key. The lifecycle methods narrow the class.
+@SkipTest
+internal object ReelWatchFragmentClassFingerprint : Fingerprint(
+    name = "<clinit>",
+    filters = listOf(
+        string("\$ReelSequenceControllerStateKey")
+    )
+)
 
 /**
  * Sets up the Shorts player when its layout is created. The first parameter is the layout.

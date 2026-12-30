@@ -152,17 +152,22 @@ abstract class BasePreferenceScreen(
         preferences: MutableSet<BasePreference> = mutableSetOf(),
         private val sorting: Sorting = Sorting.BY_TITLE,
         val group: Group? = null,
-        val parent: Screen? = null,
+        parent: Screen? = null,
+        // Category of another screen that shows this screen, in place of a parent.
+        val parentCategory: Category? = null,
     ) : BasePreferenceCollection(key, titleKey, icon, iconBold, layout, preferences), PreferenceContainer {
+        val parent: Screen? = parentCategory?.screen ?: parent
         private val declaredCategories = mutableListOf<Category>()
 
         init {
             declaredScreens += this
         }
 
-        override fun transform(): PreferenceScreenPreference {
-            val nestedScreens = declaredScreens.filter { it.parent == this && it in root }
+        private fun nestedScreens(category: Category?) = declaredScreens.filter {
+            it.parent == this && it.parentCategory == category && it in root
+        }
 
+        override fun transform(): PreferenceScreenPreference {
             return PreferenceScreenPreference(
                 key,
                 titleKey,
@@ -176,9 +181,8 @@ abstract class BasePreferenceScreen(
                 // Categories are shown in the order they are declared, if anything was added to them.
                 preferences = buildSet {
                     addAll(this@Screen.preferences)
-                    this@Screen.declaredCategories.filter {
-                        it.preferences.isNotEmpty() }.mapTo(this) { it.transform() }
-                    nestedScreens.mapTo(this) { it.transform() }
+                    declaredCategories.map { it.transform() }.filterTo(this) { it.preferences.isNotEmpty() }
+                    nestedScreens(null).mapTo(this) { it.transform() }
                 },
             )
         }
@@ -207,6 +211,8 @@ abstract class BasePreferenceScreen(
             preferences: MutableSet<BasePreference> = mutableSetOf(),
             private val categorySorting: Sorting? = null,
         ) : BasePreferenceCollection(key, titleKey, icon, iconBold, layout, preferences), PreferenceContainer {
+            val screen get() = this@Screen
+
             init {
                 declaredCategories += this
             }
@@ -220,7 +226,10 @@ abstract class BasePreferenceScreen(
                     layout = layout,
                     sorting = categorySorting ?: sorting,
                     tag = TitledPreferenceCategory::class.java,
-                    preferences = preferences,
+                    preferences = buildSet {
+                        nestedScreens(this@Category).mapTo(this) { it.transform() }
+                        addAll(this@Category.preferences)
+                    },
                 )
             }
 

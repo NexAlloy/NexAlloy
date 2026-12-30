@@ -129,6 +129,7 @@ internal val fixMediaSessionStopPatch = patch {
                 object : FixMediaSessionStopPatch.BackgroundPlayback {
                     override fun patch_isIdle() = ref.get()?.let { state.getInt(it) == idle } == true
                     override fun patch_isPlaying() = ref.get()?.let { isPlaying.getBoolean(it) } == true
+                    override fun patch_setPlaying(playing: Boolean) { ref.get()?.let { isPlaying.setBoolean(it, playing) } }
                     override fun patch_prepare() { ref.get()?.let { prepare.invoke(it) } }
                     override fun patch_stop() { ref.get()?.let { stop.invoke(it) } }
 

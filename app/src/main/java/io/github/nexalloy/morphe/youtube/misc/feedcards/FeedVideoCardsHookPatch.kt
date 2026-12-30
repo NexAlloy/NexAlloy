@@ -2,6 +2,7 @@ package io.github.nexalloy.morphe.youtube.misc.feedcards
 
 import android.view.ViewGroup
 import app.morphe.extension.youtube.patches.utils.FeedVideoCardsPatch
+import io.github.nexalloy.PatchExecutor
 import io.github.nexalloy.morphe.shared.misc.proto.hookElement
 import io.github.nexalloy.morphe.youtube.layout.originaltitles.hookCompactVideoTitle
 import io.github.nexalloy.morphe.youtube.misc.litho.rendernext.hookRenderNextLayout
@@ -42,16 +43,22 @@ internal val feedVideoCardsHookPatch = patch(
 
     // Feed videos are Litho components and have no views of their own,
     // so the root host of each video is found when it is laid out.
-    FeedCardComponentHostLayoutFingerprint.hookMethod {
-        after {
-            if (!it.hasThrowable()) {
-                FeedVideoCardsPatch.onComponentHostLayout(it.thisObject as ViewGroup)
-            }
-        }
-    }
-    // RenderNext draws the feed videos too, with a view group for each node of the element.
-    hookRenderNextLayout(FeedVideoCardsPatch::onComponentHostLayout)
+    hookComponentHostLayout(FeedVideoCardsPatch::onComponentHostLayout)
 
     // Compact videos are not drawn by Litho, such as the videos of the watch history.
     hookCompactVideoTitle(FeedVideoCardsPatch::onCompactVideoBound)
+}
+
+private val layoutHooks = mutableListOf<(ViewGroup) -> Unit>()
+
+// Both feed cards and portrait buttons are drawn by Litho or RenderNext.
+internal fun PatchExecutor.hookComponentHostLayout(hook: (ViewGroup) -> Unit) {
+    hookRenderNextLayout(hook)
+    layoutHooks.add(hook)
+    if (layoutHooks.size > 1) return
+    FeedCardComponentHostLayoutFingerprint.hookMethod {
+        after { param ->
+            if (!param.hasThrowable()) layoutHooks.forEach { it(param.thisObject as ViewGroup) }
+        }
+    }
 }

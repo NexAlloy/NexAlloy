@@ -20,9 +20,9 @@ import io.github.nexalloy.morphe.shared.misc.settings.AddPreferencesFromResource
 import io.github.nexalloy.morphe.shared.misc.settings.SettingsNameHook
 import io.github.nexalloy.morphe.shared.misc.settings.morpheSettingsPreferences
 import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreference
-import io.github.nexalloy.morphe.shared.misc.settings.preference.BasePreferenceScreen
 import io.github.nexalloy.morphe.shared.misc.settings.preference.PreferenceScreenPreference.Sorting
 import io.github.nexalloy.morphe.shared.misc.settings.preference.SwitchPreference
+import io.github.nexalloy.morphe.shared.misc.settings.preference.YouTubePreferenceScreen
 import io.github.nexalloy.morphe.shared.settings.preferences
 import io.github.nexalloy.morphe.youtube.insertLiteralOverride
 import io.github.nexalloy.morphe.youtube.layout.buttons.overlay.PlayerOverlayButtonsSettings
@@ -212,30 +212,17 @@ val SettingsHook = patch(
     PreferenceScreen.close()
 }
 
-object PreferenceScreen : BasePreferenceScreen(
+object PreferenceScreen : YouTubePreferenceScreen(
     rootScreenLayout = "@layout/preference_with_icon",
     groupLayout = "@layout/preference_group_title",
     // The bold app icons are found starting in 20.31, the first version that shows bold icons.
     hasAppBoldIcons = { is_20_31_or_greater }
 ) {
-    // Groups and the screens of a group are shown in the order they are declared.
+    // The screens of a group are shown in the order they are declared.
     // If no preferences are added to a screen, the screen will not be added to the settings.
-    private val CONTENT = Group("morphe_settings_group_content")
-    private val PLAYBACK = Group("morphe_settings_group_playback")
-    private val INTEGRATIONS = Group("morphe_settings_group_integrations")
-    private val APP = Group("morphe_settings_group_app")
-    val MISCELLANEOUS = Group("morphe_settings_group_miscellaneous", titleKey = "morphe_misc_screen_title")
-
-    val ADS = rootScreen(
-        key = "morphe_ads_screen",
-        icon = "ads",
-        group = CONTENT
-    )
-    val FEED = rootScreen(
-        key = "morphe_feed_screen",
-        icon = "feed",
-        appIconBold = "@drawable/yt_outline_experimental_play_square_stack_vd_theme_24",
-        group = CONTENT
+    val ADS = adsScreen()
+    val FEED = feedScreen(
+        appIconBold = "@drawable/yt_outline_experimental_play_square_stack_vd_theme_24"
     )
     val SHORTS = rootScreen(
         key = "morphe_shorts_screen",
@@ -251,14 +238,7 @@ object PreferenceScreen : BasePreferenceScreen(
         appIconBold = "@drawable/yt_outline_experimental_text_bubble_vd_theme_24",
         group = CONTENT
     )
-    val DOWNLOADS = rootScreen(
-        key = "morphe_external_downloader_screen",
-        icon = "general",
-        appIcon = "@drawable/yt_outline_download_vd_theme_24",
-        appIconBold = "@drawable/yt_outline_experimental_download_vd_theme_24",
-        sorting = Sorting.UNSORTED,
-        group = CONTENT
-    )
+    val DOWNLOADS = downloadsScreen()
     val PLAYER = rootScreen(
         key = "morphe_player_screen",
         icon = "player",
@@ -287,12 +267,7 @@ object PreferenceScreen : BasePreferenceScreen(
         sorting = Sorting.UNSORTED,
         group = PLAYBACK
     )
-    val SPONSORBLOCK = rootScreen(
-        key = "morphe_sponsorblock_screen",
-        icon = "sponsorblock",
-        sorting = Sorting.UNSORTED,
-        group = INTEGRATIONS
-    )
+    val SPONSORBLOCK = sponsorBlockScreen()
     val DEARROW = rootScreen(
         key = "morphe_dearrow_screen",
         icon = "dearrow",
@@ -300,20 +275,10 @@ object PreferenceScreen : BasePreferenceScreen(
         sorting = Sorting.UNSORTED,
         group = INTEGRATIONS
     )
-    val RETURN_YOUTUBE_DISLIKE = rootScreen(
-        key = "morphe_return_youtube_dislike_screen",
-        icon = "return_youtube_dislike",
-        appIconBold = "@drawable/yt_outline_experimental_thumb_down_vd_theme_24",
-        titleKey = "morphe_ryd_screen_title",
-        sorting = Sorting.UNSORTED,
-        group = INTEGRATIONS
+    val RETURN_YOUTUBE_DISLIKE = returnYouTubeDislikeScreen(
+        appIconBold = "@drawable/yt_outline_experimental_thumb_down_vd_theme_24"
     )
-    val DISCORD_RPC = rootScreen(
-        key = "morphe_discord_rpc_screen",
-        icon = "discord_rpc",
-        sorting = Sorting.UNSORTED,
-        group = INTEGRATIONS
-    )
+    val DISCORD_RPC = discordRpcScreen()
     val GENERAL = rootScreen(
         key = "morphe_general_screen",
         icon = "general",
@@ -322,27 +287,10 @@ object PreferenceScreen : BasePreferenceScreen(
         titleKey = "morphe_general_title",
         group = APP
     )
-    val APPEARANCE = rootScreen(
-        key = "morphe_appearance_screen",
-        icon = "appearance",
-        titleKey = "morphe_appearance_title",
-        group = APP
-    )
-    val NAVIGATION = rootScreen(
-        key = "morphe_navigation_screen",
-        icon = "navigation",
-        group = APP
-    )
-    val PRIVACY = rootScreen(
-        key = "morphe_privacy_screen",
-        icon = "privacy",
-        group = APP
-    )
-    val MORPHE_SETTINGS = rootScreen(
-        key = "morphe_morphe_settings_screen",
-        icon = "morphe",
-        group = MISCELLANEOUS
-    )
+    val APPEARANCE = appearanceScreen()
+    val NAVIGATION = navigationScreen()
+    val PRIVACY = privacyScreen()
+    val MORPHE_SETTINGS = morpheSettingsScreen()
     val MISC = rootScreen(
         key = "morphe_advanced_screen",
         icon = "advanced",
@@ -366,17 +314,31 @@ object PreferenceScreen : BasePreferenceScreen(
         sorting = Sorting.UNSORTED,
         parent = GESTURES
     )
-    val TRANSLATION = Screen(
-        key = "morphe_translation_screen",
-        titleKey = "morphe_niconico_comments_translation_title",
-        sorting = Sorting.UNSORTED,
-        parent = GENERAL
+    val TRANSLATION = translationScreen(
+        parent = GENERAL,
+        titleKey = "morphe_niconico_comments_translation_title"
+    )
+    val GLASS = glassScreen(parent = APPEARANCE)
+    val GLASS_PLACES = glassPlacesCategory(GLASS)
+    val GLASS_NAVIGATION_BAR = glassPlaceScreen(
+        key = "morphe_glass_navigation_bar_screen",
+        places = GLASS_PLACES,
+        titleKey = "morphe_navigation_bar_screen_title"
+    )
+    val GLASS_TOP_BAR = glassPlaceScreen(
+        key = "morphe_glass_top_bar_screen",
+        places = GLASS_PLACES
+    )
+    val GLASS_MENUS = glassPlaceScreen(
+        key = "morphe_glass_menus_screen",
+        places = GLASS_PLACES
+    )
+    val GLASS_PLAYER_CONTROLS = glassPlaceScreen(
+        key = "morphe_glass_player_controls_screen",
+        places = GLASS_PLACES
     )
 
-    val VIDEO_QUALITY = VIDEO.Category(
-        key = "morphe_video_quality_category",
-        categorySorting = Sorting.UNSORTED
-    )
+    val VIDEO_QUALITY = videoQualityCategory(VIDEO)
     val VIDEO_SPEED = VIDEO.Category(
         key = "morphe_video_speed_category",
         categorySorting = Sorting.UNSORTED
@@ -385,10 +347,7 @@ object PreferenceScreen : BasePreferenceScreen(
         key = "morphe_video_audio_category",
         categorySorting = Sorting.BY_TITLE
     )
-    val VIDEO_PICTURE = VIDEO.Category(
-        key = "morphe_video_picture_category",
-        categorySorting = Sorting.BY_TITLE
-    )
+    val VIDEO_PICTURE = videoPictureCategory(VIDEO)
     val VIDEO_PLAYBACK = VIDEO.Category(
         key = "morphe_video_playback_category",
         titleKey = "morphe_settings_group_playback_title",
@@ -400,7 +359,6 @@ object PreferenceScreen : BasePreferenceScreen(
     val PLAYER_BACKGROUND = PLAYER.Category(key = "morphe_player_background_category")
     val PLAYER_END_SCREEN = PLAYER.Category(key = "morphe_player_end_screen_category")
     val PLAYER_COMPONENTS = PLAYER.Category(key = "morphe_player_components_category")
-
     val PLAYER_PANELS = PLAYER.Category(key = "morphe_player_panels_category")
 
     val GENERAL_PLAYLISTS = GENERAL.Category(
